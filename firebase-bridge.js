@@ -1,4 +1,4 @@
-/* Mörkervalv · Firebase-brygga
+/* Sista Ljuset · Firebase-brygga (eget projekt sista-ljuset)
    Ersätter Claudes window.claude.use('room' | 'db' | 'user') med Firebase:
    - user: Firebase Authentication (Google eller gäst)
    - db:   Cloud Firestore (samma doc/collection-anrop som spelet redan använder)
@@ -23,7 +23,7 @@ const clone=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
 function loginUI(F,auth){return new Promise(res=>{
  const css='#mvLogin{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:radial-gradient(circle at 50% 30%,#3a1414,#0b0606);font-family:system-ui,sans-serif;color:#f3ead8}#mvLogin .b{width:min(380px,90vw);text-align:center;padding:22px;border:2px solid #8a6a3a;border-radius:14px;background:#140c0aee}#mvLogin h1{font:800 30px Georgia,serif;color:#e9b85a;margin:0 0 6px;letter-spacing:1px}#mvLogin p{margin:6px 0 14px;opacity:.85;line-height:1.4}#mvLogin button{display:block;width:100%;margin:8px 0;padding:13px;border-radius:10px;border:1px solid #c9a26a;font:700 16px system-ui;cursor:pointer}#mvLogin .g{background:#e9b85a;color:#2a1608}#mvLogin .a{background:#2a1a14;color:#f3ead8}#mvLogin .e{color:#ff9c9c;min-height:1.2em;font-size:14px}';
  const st=document.createElement('style');st.textContent=css;document.head.append(st);
- const box=document.createElement('div');box.id='mvLogin';box.innerHTML='<div class="b"><h1>MÖRKERVALV</h1><p>Logga in för att spela online med andra. Som gäst sparas hjälten på den här enheten.</p><button class="g" type="button">Logga in med Google</button><button class="a" type="button">Spela som gäst</button><div class="e"></div></div>';
+ const box=document.createElement('div');box.id='mvLogin';box.innerHTML='<div class="b"><h1>SISTA LJUSET</h1><p>Logga in för att spela online med andra. Som gäst sparas hjälten på den här enheten, men du syns online för andra.</p><button class="g" type="button">Logga in med Google</button><button class="a" type="button">Spela som gäst</button><div class="e"></div></div>';
  const err=t=>{box.querySelector('.e').textContent=t};
  box.querySelector('.g').onclick=async()=>{err('');const p=new F.au.GoogleAuthProvider();try{await F.au.signInWithPopup(auth,p)}catch(e){if(e&&(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment'))try{await F.au.signInWithRedirect(auth,p);return}catch(e2){}err('Inloggningen avbröts')}};
  box.querySelector('.a').onclick=async()=>{err('');try{await F.au.signInAnonymously(auth)}catch(e){err('Gästläget är inte påslaget')}};
@@ -31,7 +31,7 @@ function loginUI(F,auth){return new Promise(res=>{
 })}
 
 async function boot(){
- if(!CFG.apiKey||!CFG.projectId){console.warn('Mörkervalv: ingen Firebase-konfiguration, spelar offline');ok({});return}
+ if(!CFG.apiKey||!CFG.projectId){console.warn('Sista Ljuset: ingen Firebase-konfiguration, spelar offline');ok({});return}
  const F=window.MV_FB_MOCK||{app:await import(SDK+'firebase-app.js'),au:await import(SDK+'firebase-auth.js'),fs:await import(SDK+'firebase-firestore.js'),rd:await import(SDK+'firebase-database.js')};
  const app=F.app.initializeApp(CFG),auth=F.au.getAuth(app),fdb=F.fs.getFirestore(app),rdb=F.rd.getDatabase(app);
  const u=await loginUI(F,auth);const UID=u.uid,MAIL=String(u.email||'').toLowerCase();
@@ -233,5 +233,5 @@ async function boot(){
 /* uppdateringsruta: version.json på servern jämförs med spelets BUILD */
 function verCheck(){if(document.hidden)return;/* 9: ingen versionskoll i dold flik */fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{try{if(j&&typeof BUILD!=='undefined'&&(+j.v|0)>BUILD&&typeof showUpd==='function')showUpd(+j.v|0,String(j.note||'').slice(0,200))}catch(e){}}).catch(()=>{})}
 setTimeout(verCheck,20000);setInterval(verCheck,5*60000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')verCheck()});
-boot().catch(e=>{console.error('Mörkervalv: Firebase kunde inte starta',e);ok({})});
+boot().catch(e=>{console.error('Sista Ljuset: Firebase kunde inte starta',e);ok({})});
 })();

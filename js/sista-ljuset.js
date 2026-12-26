@@ -1,5 +1,5 @@
-/* Sista Ljuset v2: Morkervalvs motor/karaktarer, Alvudden testyta.
-   Lokalt/gast tills eget Firebase finns. Inga valvmonster/foljeslagare. */
+/* Sista Ljuset v3: Morkervalvs motor/karaktarer, Alvudden testyta.
+   Eget Firebase (sista-ljuset) for konton/sparfiler/chatt/multiplayer. Inga valvmonster/foljeslagare. */
 (function(){
 'use strict';
 const SL_KEY='sl_state_v2';
