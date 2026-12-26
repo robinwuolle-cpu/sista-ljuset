@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 32,
- "version": 32,
- "label": "v32 — zombies klassiskt långsamma, ingen cirkling",
- "note": "ZOMBIEHASTIGHET (Robin: zombies springer runt väldigt snabbt när de attackerar). Rotorsak: v28-flanken flyttade zombie 2+ 16 px var 50:e ms mot sidan/ryggen = 320 px/s cirkling, v31:s move-budget 14 px/frame tillät ~875 px/s separation/knuffar, ansiktet snappade mot spelaren och gånganimationen gick fort. Nu: flank är långsam shuffle, hård fartgräns 62 px/s totalt per zombie (kluster 44), basfart 38-40 och kluster 28 långsammast, trög vändning ~2 rad/s, släpande gång. Spelaren går 185 px/s — ensam zombie gås ifrån, farligheten är antal/grepp/utmattning."
+ "v": 33,
+ "version": 33,
+ "label": "v33 — jeepen skyddar föraren, en banner i taget",
+ "note": "BUGGAR FRAN ROBINS VIDEO 2026-12-27. 1) I jeep greppar/kloser zombies spelaren genom bilen med rivsar och TRYCK BLOCK: rotorsak v19:s hurtP-wrapper var en no-op och grepp-intervallet saknade bil-koll (bett-infektion satts fore hurtP). Nu landar zombie-slag pa jeepen (platskada, bilen vaggar, ljud) med 0 skada/rivsar/grepp/infektion pa foraren; PvP oforandrat. 2) ZOMBIE-rutan uppe (namn/niva/health) var motorns malram #tgtF — borttagen helt, lilla baren over zombien 4 s efter traff kvar. 3) Banners staplas inte: en i taget i samma lilla slot (grepp > inbrott > plundring > meddelande), kropp-pilen klams sa den aldrig tacker Ga ur/BROMS/GAS. 4) Metatext i varlden bort (omkull/reser sig om X s, Din kropp bag). 5) Blodpolar krympta och oregelbundna under figurer. 6) Farttak stramat 62 till 50 px/s (kluster 38), benen gar i takt med verklig stracka — ingen rusning, ingen cirkling runt jeep/grupp."
 }

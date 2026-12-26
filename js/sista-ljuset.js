@@ -707,7 +707,8 @@ setInterval(()=>{
 setInterval(()=>{
  try{
   if(!hero||!P||P.dead>0||!document.body.classList.contains('playing')
-   ||typeof mobs==='undefined'||!Z||(Z.z!=='lindbyn'&&inHouse()<0)){slGrabT=0;return}
+   ||typeof mobs==='undefined'||!Z||(Z.z!=='lindbyn'&&inHouse()<0)
+   ||(typeof slInJeep!=='undefined'&&slInJeep>=0)){slGrabT=0;return} /* v33 aldrig grepp i jeep */
   const now=Date.now();
   let speed=999;
   if(slLastPos)speed=Math.hypot(P.x-slLastPos.x,P.y-slLastPos.y)/Math.max(.05,(now-slLastPos.t)/1000);
@@ -870,7 +871,9 @@ function drawJeep(j){
  const d=slJeepDmg(j);slJeepHpSync(j);
  const angIdx=((Math.round(j.a/(Math.PI/9))%18)+18)%18;
  const spr=slJeepSprite(j.col,angIdx,j);
- const x=Math.round(j.x),y=Math.round(j.y);
+ const sh33=j.slShake33?Math.max(0,1-(Date.now()-j.slShake33)/420):0;
+ const x=Math.round(j.x+Math.sin(Date.now()/26)*3.2*sh33),
+       y=Math.round(j.y+Math.cos(Date.now()/31)*1.8*sh33); /* v33 vaggar när zombies slår på den */
  const tm=performance.now()/1000;
  g.save();g.translate(x,y);
  const fx=Math.cos(j.a),fy=Math.sin(j.a),sx=-fy,sy=fx;
@@ -1136,10 +1139,7 @@ function drawCorpse(c){
  g.strokeStyle='#3d2c17';g.lineWidth=2;g.beginPath();g.roundRect(-8,12,30,24,7);g.stroke();
  g.fillStyle='#8a6f45';g.beginPath();g.roundRect(-3,17,20,10,4);g.fill();
  g.font='16px system-ui';g.textAlign='center';g.fillText('🎒',7,34);
- g.font='700 11px system-ui';g.lineWidth=3;g.strokeStyle='rgba(0,0,0,.75)';
- const _l=slCorpseLeft(c),_t=Math.floor(_l/60000)+':'+String(Math.floor(_l%60000/1000)).padStart(2,'0');
- g.strokeText('Din kropp · bag · '+_t,0,-22);g.fillStyle=_l<60000?'#ff8a7a':'#ffd97a';
- g.fillText('Din kropp · bag · '+_t,0,-22);
+ /* v33: ingen metatext i världen — kroppen/bagen syns, pilen i HUD bär tid/meter */
  g.restore();
 }
 try{const _ve2=v5Ents;v5Ents=function(ents,vis,tm){_ve2.apply(this,arguments);
@@ -1963,7 +1963,7 @@ try{const _dmi=drawMobIcons;drawMobIcons=function(){
    const fade=age>5?Math.max(0,1-(age-5)/1.5):1;
    g.save();g.globalAlpha=fade;
    /* blodpöl växer lite */
-   const pr=10+Math.min(26,age*7);
+   const pr=6+Math.min(12,age*3.4);
    g.fillStyle='rgba(64,6,10,.55)';
    g.beginPath();g.ellipse(c.x+Math.cos(c.ang)*16,c.y+6,pr,pr*.42,c.ang,0,7);g.fill();
    /* kroppen ramlar åt slagets håll och ligger kvar */
@@ -3135,10 +3135,14 @@ try{const _dm18=drawMob;drawMob=function(m,tm){
   const f=m.slFace!=null?m.slFace:(m.aggro?Math.atan2(P.y-m.y,P.x-m.x):(m.wa||0)); /* v32 trög vändning */
   const step=Math.round(f/(Math.PI/9));
   const idx=((9-step)%18+18)%18;
-  const moved=m.slPx==null||Math.hypot(m.x-m.slPx,m.y-m.slPy)>.15;
+  const dist33=m.slPx==null?0:Math.hypot(m.x-m.slPx,m.y-m.slPy);
   m.slPx=m.x;m.slPy=m.y;
-  const phase=(moved||m.aggro)?tm*(m.slCluster?1.7:2.2)+(m.ph||0) /* v32 släpande gång */
-   :tm*.8+(m.ph||0);
+  /* v33: benen går i takt med verklig fart — fasen ackumuleras av
+     tillryggalagd sträcka (steglängd ~44 px), aldrig springande ben
+     på långsam kropp och aldrig gång på stället vid aggro. */
+  if(m.slPhase33==null)m.slPhase33=(m.ph||0);
+  m.slPhase33+=Math.min(dist33,3)*(Math.PI*2/44);
+  const phase=m.slPhase33+(dist33<.05?Math.sin(tm*.7+(m.ph||0))*.06:0);
   const phaseB=((Math.floor(phase/(Math.PI*2)*10)%10)+10)%10;
   const flash=(m.hit>0)||(m.slHitT&&now-m.slHitT<130);
   /* zombies faller ur klustret en efter en när liv sjunker */
@@ -3396,7 +3400,7 @@ setInterval(()=>{
     hurtP(m.dmg);
    }
    /* farligare grepp: snabbare uppbyggnad nära klustret */
-   if(d<118&&now>=slGrabCd&&(speed<60||P.hp<(S&&S.mhp?S.mhp*.35:45))){
+   if(slInJeep<0&&d<118&&now>=slGrabCd&&(speed<60||P.hp<(S&&S.mhp?S.mhp*.35:45))){ /* v33 */
     slGrabT=Math.min(3.2,slGrabT+.07);
     const grabEl=hudEl?hudEl.querySelector('#slGrab'):null;
     if(grabEl&&slGrabT>.25){
@@ -4113,8 +4117,8 @@ function slzDrawCorpse(c,now){
  const drawOne=(x,y,varKey,ang,seed)=>{
   g.save();g.globalAlpha=fade;
   /* blodpöl som växer */
-  const pr=Math.min(42,8+age*9);
-  g.fillStyle='rgba(58,4,8,.6)';g.beginPath();
+  const pr=Math.min(19,5+age*4);
+  g.fillStyle='rgba(58,4,8,.48)';g.beginPath();
   g.ellipse(x+Math.cos(ang)*16,y+7,pr,pr*.4,ang,0,7);g.fill();
   g.fillStyle='rgba(88,8,14,.5)';g.beginPath();
   g.ellipse(x+Math.cos(ang)*10,y+5,pr*.55,pr*.24,ang,0,7);g.fill();
@@ -7716,7 +7720,7 @@ function sl27AddBlood(x,y,big){
  try{
   const hi=inHouse();
   const stain={z:Z?Z.z:'lindbyn',x:Math.round(x),y:Math.round(y),
-   r:big?26+Math.random()*14:13+Math.random()*9,
+   r:big?12+Math.random()*7:6+Math.random()*5,
    seed:Math.round(Math.random()*1e6),
    wall:(hi>=0&&y<5.2*T)?1:0};
   if(hi>=0&&hi===SL2.baseHouse){
@@ -7755,10 +7759,15 @@ function sl27DrawBloodStain(s){
    g.fillRect(dx,-12,3.4,16+rnd(i+9)*30);
    g.beginPath();g.arc(dx+1.7,6+rnd(i+9)*30,2.6,0,7);g.fill()}
  }else{
-  g.fillStyle='rgba(52,5,9,.66)';
-  g.beginPath();g.ellipse(0,0,s.r*1.55,s.r*.62,rnd(3)*.8,0,7);g.fill();
-  g.fillStyle='rgba(70,8,13,.55)';
-  g.beginPath();g.ellipse(s.r*.5,3,s.r*.8,s.r*.4,0,0,7);g.fill();
+  /* v33: liten oregelbunden fläck av flera blobbar, aldrig stor oval.
+     s.r skalas ner även för gamla sparade fläckar (r upp till 40). */
+  const rr=Math.min(s.r,17);
+  g.fillStyle='rgba(52,5,9,.58)';
+  for(let i=0;i<5;i++){const a=rnd(i+3)*6.28,dd=rnd(i+11)*rr*.75;
+   g.beginPath();g.ellipse(Math.cos(a)*dd,Math.sin(a)*dd*.45,
+    rr*(.42+rnd(i+7)*.4),rr*(.2+rnd(i+13)*.2),rnd(i+5)*.9,0,7);g.fill()}
+  g.fillStyle='rgba(70,8,13,.5)';
+  g.beginPath();g.ellipse(rr*.35,2,rr*.5,rr*.24,0,0,7);g.fill();
   for(let i=0;i<7;i++){
    g.beginPath();
    g.arc((rnd(i)-.5)*s.r*3.1,(rnd(i+20)-.5)*s.r*1.15,
@@ -8552,8 +8561,8 @@ setInterval(()=>{
    slGrabT+=.085*(sl28Hammer-1);
    sl28Msg('hammer','⚠️ Du står kvar och hamrar på samma plats — greppet hårdnar! Rör dig mellan slagen!',5000);
   }
-  if(near.some(m=>m.aggro&&!sl28Down(m))&&P.hp>0)
-   P.hp=Math.max(1,P.hp-.024); /* ingen liv-regen mitt i strid */
+  if(slInJeep<0&&near.some(m=>m.aggro&&!sl28Down(m))&&P.hp>0)
+   P.hp=Math.max(1,P.hp-.024); /* ingen liv-regen mitt i strid (v33: aldrig i jeep) */
   /* flank: andra zombien cirklar mot sidan/ryggen */
   const aggro=mobs.filter(m=>!m.dead&&m.t<=1&&m.aggro&&!sl28Down(m)
    &&Math.hypot(m.x-P.x,m.y-P.y)<330);
@@ -8597,10 +8606,7 @@ try{const _dm28=drawMob;drawMob=function(m,tm){
   g.save();
   const left=Math.max(0,(m.slDown.until-Date.now())/1000);
   /* v29: knockad-pölen ritas i marklagret under figuren */
-  g.fillStyle='#ffe38a';g.font='900 13px system-ui';g.textAlign='center';
-  g.fillText('💤 knockad · reser sig om '+left.toFixed(1)+' s',m.x,m.y-34);
-  g.fillStyle='rgba(0,0,0,.55)';g.fillRect(m.x-26,m.y-28,52,5);
-  g.fillStyle='#ffe38a';g.fillRect(m.x-26,m.y-28,52*Math.min(1,left/3.4),5);
+  /* v33: ingen metatext — liggande kropp + långsam uppstigning visar det */
   g.restore();return r;
  }
  if(m&&m.t<=1&&m.slLeg){ /* halt gång: kroppen lutar i takt */
@@ -9455,15 +9461,19 @@ function sl29GroundBlood(){
    for(const s of e.blood)sl27DrawBloodStain(s)}
   /* stänk på marken */
   for(const s of slStains){
-   const a=Math.max(0,.5*(1-(now-s.t0)/s.life));
+   const a=Math.max(0,.42*(1-(now-s.t0)/s.life));
    if(a<=0)continue;
    g.fillStyle='rgba(74,8,12,'+a+')';
-   g.beginPath();g.ellipse(s.x,s.y,s.r*1.7,s.r*.7,0,0,7);g.fill();
+   const rr=Math.min(s.r,11);
+   g.beginPath();g.ellipse(s.x,s.y,rr*1.25,rr*.52,0,0,7);g.fill();
+   g.beginPath();g.ellipse(s.x+rr*.8,s.y+2,rr*.55,rr*.3,.5,0,7);g.fill();
   }
   /* knockade zombies blodpöl under kroppen */
   for(const m of mobs)if(m&&m.t<=1&&!m.dead&&sl28Down(m)){
-   g.fillStyle='rgba(90,6,12,.55)';g.beginPath();
-   g.ellipse(m.x,m.y+8,30,11,0,0,7);g.fill();
+   g.fillStyle='rgba(90,6,12,.45)';g.beginPath();
+   g.ellipse(m.x,m.y+8,16,6,0,0,7);g.fill();
+   g.beginPath();g.ellipse(m.x+11,m.y+11,8,3.4,.4,0,7);g.fill();
+   g.beginPath();g.ellipse(m.x-12,m.y+10,6,2.8,-.3,0,7);g.fill();
   }
   /* fallna zombies: pöl + kropp under fötter */
   for(const c of slCorpses){
@@ -9828,13 +9838,13 @@ try{const _mv31=move;move=function(e,dx,dy,mob){
  try{
   if(e&&e!==P&&e.t!=null&&e.t<=1&&!sl31PhysFlag){
    if(typeof slInJeep!=='undefined'&&slInJeep>=0&&P
-    &&Math.hypot(e.x-P.x,e.y-P.y)<95)return; /* jeep träffar, puttar inte */
+    &&Math.hypot(e.x-P.x,e.y-P.y)<42)return; /* v33: shufflar fram till jeepen och klöser den, går aldrig in i hytten */
    /* v32: hård fartgräns. Token bucket: zombie max ~62 px/s totalt
       (egen gång + separation + knuffar), kluster ~44. Spelaren går 185. */
    const nowB=performance.now();
-   const rate=e.slCluster?44:62;
+   const rate=e.slCluster?38:50; /* v33 stramare shuffle-tak */
    if(e.slMoveT==null){e.slMoveT=nowB;e.slMoveTok=3}
-   e.slMoveTok=Math.min(3,(e.slMoveTok||0)+rate*(nowB-e.slMoveT)/1000);
+   e.slMoveTok=Math.min(2,(e.slMoveTok||0)+rate*(nowB-e.slMoveT)/1000);
    e.slMoveT=nowB;
    const budget=Math.max(0,e.slMoveTok);
    const d=Math.hypot(dx,dy);
@@ -9957,14 +9967,7 @@ try{const _dm31=drawMob;drawMob=function(m,tm){
     const r=_dm31.apply(this,arguments);
     m.slDown=saveDown;
     g.restore();
-    if(v&&(v.phase==='lie'||v.phase==='rise')){
-     const left=Math.max(0,(v.lieUntil-Date.now())/1000);
-     g.save();g.fillStyle='#ffe38a';g.font='900 13px system-ui';
-     g.textAlign='center';
-     g.fillText(v.phase==='rise'?'reser sig…'
-      :'💤 omkull · reser sig om '+left.toFixed(1)+' s',m.x,m.y-34);
-     g.restore();
-    }
+    /* v33: ingen metatext över omkull-zombie */
     return r;
    }
   }
@@ -10478,5 +10481,131 @@ window.SL32={
  speeds:()=>mobs.filter(m=>!m.dead&&m.t<=1)
   .map(m=>({sp:m.sp,cluster:!!m.slCluster,aggro:!!m.aggro})),
 };
+
+
+/* ================= v33: jeep skyddar föraren + banner-ordning =================
+   Robin video 2026-12-27 (v31/v32):
+   1) I jeep greppar/klöser zombies spelaren genom bilen, rivsår +
+      "TRYCK BLOCK" i bil. ROTORSAK: v19:s hurtP-wrapper med kommentaren
+      "grepp/bett ska inte nå föraren" var en NO-OP (returnerade bara
+      vidare), och grepp-intervallet (200 ms) saknade bil-koll helt —
+      bettets infektion sätts dessutom FÖRE hurtP. Klusterklösning och
+      motorns mobAI-klösning gick samma väg.
+   2) "ZOMBIE · NV 3, 78%"-ruta uppe hela tiden = motorns målram #tgtF,
+      aldrig borttagen i Sista Ljuset (regeln: aldrig namn/nivå, bar
+      bara 4 s efter träff — den lilla baren över zombien finns kvar).
+   3) Banners staplas: #msg (top 15%), #slGrab (top 18%), #slBreachWarn
+      (top 11%), .evt och kropp-pilen hade egna platser och visades
+      samtidigt; pilen kunde landa över Gå ur/BROMS.
+   4) Metatext i världen ("omkull · reser sig om X s", "Din kropp · bag")
+      borttagen i ritkoden ovan.
+   5) Blodpölar enorma ovaler (pr upp till 42 = 84 px, sparade fläckar
+      r 26-40 × 1,55) — krympta/oregelbundna ovan, kvar under figurer.
+   6) Fart: videon är v31-flanken; v32-taket stramas 62->50 px/s
+      (kluster 44->38) och benen går i takt med verklig sträcka. */
+try{
+ const st33=document.createElement('style');st33.id='sl33Css';
+ st33.textContent=
+  '#tgtF{display:none!important}'
+  /* en bannerplats: samma slot för alla, liten, aldrig över HUD-knappar */
+  +'#msg,#slGrab,#slBreachWarn,#slRaidWarn{position:fixed!important;'
+  +'left:50%!important;right:auto!important;transform:translateX(-50%)!important;'
+  +'top:calc(max(6px,env(safe-area-inset-top)) + 52px)!important;'
+  +'max-width:min(92vw,430px)!important;width:auto!important;'
+  +'white-space:normal!important;text-align:center!important;'
+  +'font-size:12.5px!important;line-height:1.3!important;'
+  +'padding:5px 11px!important;border-radius:10px!important;z-index:46!important}'
+  +'#slGrab{font-weight:800!important}'
+  +'.evt{display:none!important}';
+ document.head.append(st33);
+}catch(e){}
+/* --- 1) Föraren nås aldrig av zombie i jeep --- */
+let sl33CarHitT=0,sl33CarHits=0,sl33CarMsgT=0;
+function sl33ZombieHitsJeep(d){
+ const j=SL2.jeeps&&SL2.jeeps[slInJeep];if(!j)return;
+ const now=Date.now();
+ if(now-sl33CarHitT<850)return; /* ett slag i taget mot plåten */
+ sl33CarHitT=now;sl33CarHits++;
+ /* närmaste zombie avgör var slaget landar på bilen */
+ let best=null,bd=1e9;
+ try{for(const m of mobs){if(m.dead||m.t>1)continue;
+  const dd=Math.hypot(m.x-j.x,m.y-j.y);if(dd<bd){bd=dd;best=m}}}catch(e){}
+ const lx=best?Math.max(-46,Math.min(46,(best.x-j.x)*Math.cos(j.a)+(best.y-j.y)*Math.sin(j.a))):0;
+ const ly=best?Math.max(-26,Math.min(26,-(best.x-j.x)*Math.sin(j.a)+(best.y-j.y)*Math.cos(j.a))):24;
+ try{
+  const dm=slJeepDmg(j);
+  const amt=.55+Math.min(1.1,(+d||8)*.05); /* plåtskada, aldrig spelarskada */
+  if(ly>6){dm.right+=amt;dm.door+=amt*.8}
+  else if(ly<-6){dm.left+=amt;dm.door+=amt*.5}
+  else if(lx>10){dm.front+=amt;dm.hood+=amt*.6}
+  else{dm.rear+=amt;dm.trunk+=amt*.6}
+  dm.glass+=amt*.22;
+  for(const k in dm)dm[k]=Math.max(0,Math.min(100,dm[k]));
+  slJeepHpSync(j);j.slShake33=now; /* bilen vaggar */
+  slJeepCrashFx(j,lx,ly,.14);
+  slCarCrashSound(.16,false,ly>6);
+  saveSL();
+ }catch(e){}
+ if(now-sl33CarMsgT>6000){sl33CarMsgT=now;
+  try{msg('🧟 Zombies slår på jeepen — du är skyddad inne i bilen, men plåten tar stryk. Kör ifrån dem!')}catch(e){}}
+}
+try{const _hp33=hurtP;hurtP=function(d,pvp,src,dot){
+ /* zombie (icke-PvP) når aldrig föraren: slaget landar på jeepen.
+    PvP är oförändrat (annan spelare kan skjuta — det är PvP-regeln). */
+ if(!pvp&&typeof slInJeep!=='undefined'&&slInJeep>=0){
+  window.SLlastBlocked={d,t:Date.now(),why:'v33 zombie når inte föraren i jeep'};
+  sl33ZombieHitsJeep(d);
+  return 0;
+ }
+ return _hp33.apply(this,arguments)}}catch(e){}
+/* grepp byggs aldrig upp i bil (bett-infektion sätts före hurtP) */
+setInterval(()=>{
+ try{
+  if(typeof slInJeep!=='undefined'&&slInJeep>=0){
+   if(slGrabT>0)slGrabT=0;
+   if(typeof slClusterGrabEnd!=='undefined'&&slClusterGrabEnd)slClusterGrabEnd=0;
+   const ge=hudEl?hudEl.querySelector('#slGrab'):null;
+   if(ge&&!ge.hidden)ge.hidden=true;
+  }
+  /* målramen ska aldrig synas (namn/nivå/health) */
+  try{if(typeof TGT!=='undefined'&&TGT)TGT=null}catch(e){}
+  const tf=document.getElementById('tgtF');
+  if(tf&&!tf.hidden)tf.hidden=true;
+ }catch(e){}
+},60);
+/* --- 3) En banner i taget + kropp-pilen täcker aldrig knappar --- */
+let sl33BannerShown=null;
+setInterval(()=>{
+ try{
+  const cand=[
+   ['grab',hudEl?hudEl.querySelector('#slGrab'):null],
+   ['breach',typeof slBreachWarnEl!=='undefined'?slBreachWarnEl:null],
+   ['raid',document.getElementById('slRaidWarn')],
+   ['msg',document.getElementById('msg')],
+  ].filter(([,el])=>el&&!el.hidden&&
+    (el.id!=='msg'||el.classList.contains('on'))&&
+    (el.textContent||'').trim().length>0);
+  const win=cand.length?cand[0][0]:null;
+  sl33BannerShown=win;
+  for(const [k,el] of cand)
+   el.style.visibility=(k===win)?'visible':'hidden';
+  /* kropp-pilen: kläm in den så den aldrig ligger över bilknapparna
+     (Gå ur/BROMS/GAS) eller attack/block nere till höger */
+  const ar=document.getElementById('slCorpseArrow');
+  if(ar&&ar.style.display!=='none'){
+   const r=ar.getBoundingClientRect();
+   const inCar=typeof slInJeep!=='undefined'&&slInJeep>=0;
+   const maxX=innerWidth-(inCar?215:120);
+   const maxY=innerHeight-(inCar?205:120);
+   let x=parseFloat(ar.style.left)||r.left+r.width/2;
+   let y=parseFloat(ar.style.top)||r.top+r.height/2;
+   x=Math.max(90,Math.min(maxX,x));
+   y=Math.max(64,Math.min(maxY,y));
+   ar.style.left=x+'px';ar.style.top=y+'px';
+  }
+ }catch(e){}
+},120);
+window.SL33={carHits:()=>sl33CarHits,banner:()=>sl33BannerShown,
+ inCar:()=>typeof slInJeep!=='undefined'&&slInJeep>=0};
 
 })();
