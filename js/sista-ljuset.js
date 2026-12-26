@@ -1,4 +1,5 @@
-/* Sista Ljuset v4 · Fas 2 steg 1: Älvudden på riktigt.
+/* Sista Ljuset v5 · HUD: ikoner runt karaktären (Robins val 3), ingen stor äta/dricka-ruta.
+   Fas 2 steg 1: Älvudden på riktigt.
    En stor zon (210x210) med älv och bro, alla hus går att gå in i,
    loot kommer tillbaka långsamt, många långsamma zombies farliga i grupp.
    Ingen koloni/säker zon i Älvudden (kolonin ligger senare i Norrhamn),
@@ -138,7 +139,15 @@ try{GEN11.lindbyn=(Z,R,carve,P2)=>{
  Z.sx=START.x*T;Z.sy=START.y*T;Z.safe=null;
  Z.gm=1;Z.pvp=1;
 }}catch(e){}
+let slOutMobs=null,slOutHouse=-1,slOutAt=0;
 try{const _tr=travel;travel=function(to,o){
+ const fromZ=typeof Z!=='undefined'&&Z?Z.z:null;
+ if(fromZ==='lindbyn'&&typeof to==='string'&&to.startsWith('lindhus:')){
+  /* Robin bugg v4: jagande zombies försvann vid husin/ut — travel() nollar mobs.
+     Spara utomhus-zombies (position/hälsa/aggro) och återställ vid dörren. */
+  slOutMobs=(typeof mobs!=='undefined'?mobs:[]).filter(m=>m&&!m.dead&&m.t<=1);
+  slOutHouse=+to.slice(8);slOutAt=Date.now();
+ }
  if(typeof to==='string'&&to.startsWith('lindhus:')){
   const i=+to.slice(8);
   if(!ZONES[to]||!ZONES[to].slIn){
@@ -155,11 +164,35 @@ try{const _tr=travel;travel=function(to,o){
   try{msg('Vägen mot Norrhamn är låst ännu. Älvudden är världen — tills vidare.')}catch(e){}
   return _tr.call(this,'lindbyn',{x:START.x*T,y:START.y*T});
  }
- return _tr.apply(this,arguments);
+ const r=_tr.apply(this,arguments);
+ try{
+  if(fromZ&&String(fromZ).startsWith('lindhus:')&&to==='lindbyn'&&slOutMobs&&slOutMobs.length){
+   const hi=slOutHouse>=0?slOutHouse:+String(fromZ).slice(8);
+   const h=HOUSES[hi];
+   const doorX=h?(h[0]+Math.floor(h[2]/2)+.5)*T:P.x, doorY=h?(h[1]+h[3])*T+46:P.y;
+   const waited=Math.min(120,(Date.now()-slOutAt)/1000);
+   let i=0;
+   for(const m of slOutMobs){
+    if(m.dead)continue;
+    if(m.aggro){
+     /* jagande zombies samlas/väntar utanför dörren i stället för att resetas */
+     const a=(i++)*2.399, rad=54+Math.min(70,waited)+((i*37)%46);
+     m.x=doorX+Math.cos(a)*rad;m.y=doorY+Math.abs(Math.sin(a))*rad*.55+18;
+     m.hx=m.x;m.hy=m.y;m.aggro=1;m.acd=Math.max(m.acd||0,.35);
+    }
+    if(!mobs.includes(m))mobs.push(m);
+   }
+   const chasing=slOutMobs.filter(m=>!m.dead&&m.aggro).length;
+   if(chasing)msg(chasing+' zombie'+(chasing>1?'s':'')+' väntar utanför huset!');
+   slOutMobs=null;slOutHouse=-1;
+  }
+ }catch(e){}
+ return r;
 }}catch(e){}
 try{const _nh=newHero;newHero=function(){const h=_nh.apply(this,arguments);
- h.loc={z:'lindbyn',x:START.x*T,y:START.y*T};h.lstart=0;return h}}catch(e){}
+ h.cls='krigare';h.slSurvivor=1;h.loc={z:'lindbyn',x:START.x*T,y:START.y*T};h.lstart=0;return h}}catch(e){}
 try{const _bg=begin;begin=function(h){
+ try{if(h){h.cls='krigare';h.slSurvivor=1;if(h.tal)h.tal.spec=''}}catch(e){}
  const r=_bg.apply(this,arguments);
  try{if(h)h.tut=99;if(h&&Z&&Z.z==='lindbyn'&&Math.hypot(P.x/T-105.5,P.y/T-109.5)<3){
   P.x=START.x*T;P.y=START.y*T;h.loc={z:'lindbyn',x:P.x,y:P.y};
@@ -256,34 +289,72 @@ try{const _rs=respawn;respawn=function(){
   SL2.hunger=Math.max(SL2.hunger,45);SL2.thirst=Math.max(SL2.thirst,45);saveSL();drawHUD();
  }catch(e){}
  return r}}catch(e){}
-let hudEl=null;
+let hudEl=null,slIcons={},slClock=null;
+function slUse(k){
+ const info={food:['Hunger',SL2.hunger,'mat'],water:['Törst',SL2.thirst,'vatten'],med:['Infektion',SL2.inf,'medicin']}[k];
+ if(k==='food'&&SL2.food>0){SL2.food--;SL2.hunger=Math.min(100,SL2.hunger+38);msg('Du äter. Hunger '+Math.round(SL2.hunger)+'% · mat kvar '+SL2.food)}
+ else if(k==='water'&&SL2.water>0){SL2.water--;SL2.thirst=Math.min(100,SL2.thirst+42);msg('Du dricker. Törst '+Math.round(SL2.thirst)+'% · vatten kvar '+SL2.water)}
+ else if(k==='med'&&SL2.med>0){SL2.med--;SL2.inf=Math.max(0,SL2.inf-55);msg('Medicin tagen. Infektion '+Math.round(SL2.inf)+'% · medicin kvar '+SL2.med)}
+ else msg(info[0]+' '+Math.round(info[1])+'% · ingen '+info[2]+' i väskan — loota mataffären, apoteket och älven.');
+ saveSL();drawHUD();
+}
 function drawHUD(){
  if(!hudEl){
   hudEl=document.createElement('div');hudEl.id='slHud';
-  hudEl.style.cssText='position:fixed;left:8px;top:118px;z-index:60;background:rgba(10,14,10,.72);border:1px solid rgba(255,210,120,.45);border-radius:10px;padding:7px 9px;color:#ffe9c4;font:600 12px system-ui;min-width:178px;pointer-events:auto';
+  hudEl.style.cssText='position:fixed;inset:0;z-index:4;pointer-events:none';
+  hudEl.innerHTML=
+   '<style>@keyframes slPulse{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.18)}}'
+   +'.slIco{position:fixed;width:38px;height:38px;border:0;border-radius:50%;padding:3px;pointer-events:auto;cursor:pointer;transform:translate(-50%,-50%);box-shadow:0 2px 8px rgba(0,0,0,.55)}'
+   +'.slIco span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:rgba(12,16,12,.82);color:#8fd14a;font-weight:800;font-size:17px;line-height:1}'
+   +'.slIco.warn{animation:slPulse .8s ease-in-out infinite}'
+   +'#slClock{position:fixed;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);pointer-events:auto;cursor:pointer;border:1px solid rgba(255,210,120,.4);background:rgba(10,14,10,.55);color:#ffe9c4;border-radius:999px;padding:2px 9px;font:600 11px system-ui;white-space:nowrap}</style>'
+   +'<button class="slIco" data-sl="food" aria-label="Hunger, ät"><span>🍗</span></button>'
+   +'<button class="slIco" data-sl="water" aria-label="Törst, drick"><span>💧</span></button>'
+   +'<button class="slIco" data-sl="med" aria-label="Infektion, ta medicin"><span>☣</span></button>'
+   +'<button id="slClock" aria-label="Plundringstid och bas"></button>';
   document.body.appendChild(hudEl);
+  hudEl.querySelectorAll('.slIco').forEach(b=>{slIcons[b.dataset.sl]=b;
+   b.onclick=e=>{e.stopPropagation();slUse(b.dataset.sl)}});
+  slClock=hudEl.querySelector('#slClock');
+  slClock.onclick=e=>{e.stopPropagation();
+   const baseTxt=SL2.baseHouse<0?'ingen bas ännu (gå in i ett hus, ta över)'
+    :'bas: '+HOUSES[SL2.baseHouse][4]+(SL2.baseLocked?' · LÅST — rensa + generator':SL2.gen?' · generator på':' · starta generatorn')+' · barrikader '+SL2.barr;
+   msg('Plundring 20:00–22:30 svensk tid'+(raidOpen()?' — PLUNDRINGSTID NU!':' · basen skyddad nu')
+    +' · '+baseTxt+' · mat '+SL2.food+' vatten '+SL2.water+' medicin '+SL2.med
+    +' material '+SL2.mat+' bok '+SL2.book+' ammo '+SL2.ammo+' · närstrid '+SL2.skill.toFixed(1))};
  }
- const bar=(label,v,col)=>'<div style="display:flex;align-items:center;gap:6px;margin:2px 0"><span style="width:62px">'+label+'</span><span style="flex:1;height:8px;background:#222;border-radius:4px;overflow:hidden"><span style="display:block;height:100%;width:'+Math.max(0,Math.min(100,v))+'%;background:'+col+'"></span></span><span style="width:30px;text-align:right">'+Math.round(v)+'</span></div>';
- const baseTxt=SL2.baseHouse<0?'ingen (gå in i ett hus, ta över)'
-  :HOUSES[SL2.baseHouse][4]+(SL2.baseLocked?' · LÅST — rensa + generator':SL2.gen?' · generator på':' · starta generatorn')
-   +' · barrikader '+SL2.barr;
- hudEl.innerHTML='<div style="font-weight:800;letter-spacing:.04em">SISTA LJUSET · ÄLVUDDEN</div>'
-  +bar('🍞 Hunger',SL2.hunger,'#e8a33d')+bar('💧 Törst',SL2.thirst,'#4aa3d8')+bar('☣ Infektion',SL2.inf,'#8fd14a')
-  +'<div style="margin-top:4px">Mat '+SL2.food+' · Vatten '+SL2.water+' · Medicin '+SL2.med+' · Material '+SL2.mat+' · Bok '+SL2.book+' · Ammo '+SL2.ammo+'</div>'
-  +'<div>Bas: '+baseTxt+'</div>'
-  +'<div>Närstrid '+SL2.skill.toFixed(1)+' · '+(raidOpen()?'⚠️ PLUNDRINGSTID 20:00–22:30':'Plundring 20:00–22:30 · basen skyddad nu')+'</div>'
-  +'<div style="display:flex;gap:5px;margin-top:5px">'
-  +'<button data-sl="food" style="flex:1">Ät</button><button data-sl="water" style="flex:1">Drick</button><button data-sl="med" style="flex:1">Medicin</button></div>';
- hudEl.querySelectorAll('button').forEach(b=>b.onclick=()=>{
-  const k=b.dataset.sl;
-  if(k==='food'&&SL2.food>0){SL2.food--;SL2.hunger=Math.min(100,SL2.hunger+38);msg('Du äter. Hunger '+Math.round(SL2.hunger))}
-  else if(k==='water'&&SL2.water>0){SL2.water--;SL2.thirst=Math.min(100,SL2.thirst+42);msg('Du dricker. Törst '+Math.round(SL2.thirst))}
-  else if(k==='med'&&SL2.med>0){SL2.med--;SL2.inf=Math.max(0,SL2.inf-55);msg('Medicin tagen. Infektion '+Math.round(SL2.inf)+'%')}
-  else msg('Du har inget att använda. Loota mataffären, apoteket och älven.');
-  saveSL();drawHUD();
- });
+ const ring=(k,v,col,warn)=>{const b=slIcons[k];if(!b)return;
+  const pct=Math.max(0,Math.min(100,v));
+  b.style.background='conic-gradient('+col+' '+pct+'%, rgba(255,255,255,.18) '+pct+'%)';
+  b.classList.toggle('warn',!!warn);
+  b.title={food:'Hunger ',water:'Törst ',med:'Infektion '}[k]+Math.round(v)+'%';};
+ ring('food',SL2.hunger,SL2.hunger<15?'#ff5a4d':SL2.hunger<30?'#ffd23d':'#e8a33d',SL2.hunger<15);
+ ring('water',SL2.thirst,SL2.thirst<15?'#ff5a4d':SL2.thirst<30?'#ffd23d':'#4db6e8',SL2.thirst<15);
+ ring('med',SL2.inf,SL2.inf>=75?'#ff5a4d':SL2.inf>=40?'#ffd23d':'#8fd14a',SL2.inf>=75);
+ if(slIcons.med)slIcons.med.style.display=SL2.inf>0?'':'none';
+ if(slClock){slClock.textContent=raidOpen()?'⚠️🕗 20:00–22:30':'🕗 20:00–22:30';
+  slClock.style.borderColor=raidOpen()?'#ff5a4d':'rgba(255,210,120,.4)';
+  slClock.style.color=raidOpen()?'#ffb1a1':'#ffe9c4';}
+ slPlace();
 }
-window.SLdrawHUD=drawHUD;
+function slPlace(){
+ if(!hudEl)return;
+ try{
+  const panelOpen=[...document.querySelectorAll('.panel,#askBox,#helpModal,#delModal,#start,#updBox')]
+   .some(e=>{if(!e||e.hidden)return false;const cs=getComputedStyle(e);const r=e.getBoundingClientRect();
+    return cs.display!=='none'&&cs.visibility!=='hidden'&&r.width>0&&r.height>0});
+  const show=document.body.classList.contains('playing')&&!panelOpen&&typeof P!=='undefined'&&P&&P.dead<=0;
+  hudEl.style.display=show?'':'none';
+  if(!show)return;
+  const cvEl=document.querySelector('canvas');if(!cvEl)return;
+  const r=cvEl.getBoundingClientRect();
+  const sx=r.left+(P.x-camX)/W*r.width, sy=r.top+(P.y-34-camY)/H*r.height;
+  const put=(k,dx,dy)=>{const b=slIcons[k];if(b){b.style.left=(sx+dx)+'px';b.style.top=(sy+dy)+'px'}};
+  put('food',-58,-52);put('water',58,-52);put('med',0,54);
+ }catch(e){}
+}
+(function slLoop(){requestAnimationFrame(slLoop);slPlace()})();
+window.SLdrawHUD=drawHUD;window.SLuse=slUse;
 let tick=0;
 setInterval(()=>{
  tick++;
@@ -325,7 +396,57 @@ try{loreShow=function(){}}catch(e){}
 setInterval(()=>{const e=document.querySelector('#lindIntro,#loreOv,#lqTrack,#lqBox');if(e)e.remove()},400);
 try{lindRoads=function(){}}catch(e){}
 try{lindWell=function(){}}catch(e){}
+
+/* v5 tillägg (Robin): Poison-silhuett, zombies bara närstrid, inga spells, ingen klass. */
+try{
+ CL.krigare.n='Överlevare';CL.krigare.d='Ingen klass, ingen bakgrund — fria kunskaper. Närstrid och vapen.';
+ CL.krigare.sk='';CL.krigare.rng=64;CL.krigare.st='m';
+ for(const k in CL)if(k!=='krigare')CL[k].hidden=1;
+ MT[0].n='Zombie';MT[1].n='Zombie';MT[0].deb=null;MT[1].deb=null;
+}catch(e){}
+try{const _sk=skill;skill=function(){return false}}catch(e){}
+try{const _ua=useAb;useAb=function(){return false}}catch(e){}
+try{const _uu=ultUse;ultUse=function(){return false}}catch(e){}
+try{const _op=openPnl;openPnl=function(k){
+ if(k==='spb'||k==='tal'||k==='trad'){msg('Inga spells eller klasser i Sista Ljuset — närstrid, vapen och kunskaper.');return}
+ return _op.apply(this,arguments)}}catch(e){}
+try{PANELS.spb=function(T2){T2.textContent='Kunskaper';pnlB.append(el('p',{textContent:'Inga spells. Du lär dig genom att göra — böcker snabbar upp.'}))}}catch(e){}
+try{const _lk=lkFull;lkFull=function(){const o=_lk.apply(this,arguments);
+ try{if(o&&SL2.inf>0)o.slInf=Math.round(SL2.inf)}catch(e){}return o}}catch(e){}
+try{const _dh=drawHero;drawHero=function(x,y,cls,race,lk,f,wk,sw,spin,hurt,dead,tm,ref){
+ const poison=!dead&&((ref===P&&SL2.inf>0)||(lk&&lk.slInf>0));
+ if(!poison)return _dh.apply(this,arguments);
+ try{
+  g.save();
+  const pu=.65+.35*Math.sin(tm*5);
+  const gr=g.createRadialGradient(x,y-36,6,x,y-36,58);
+  gr.addColorStop(0,'rgba(80,255,90,'+(.42*pu)+')');
+  gr.addColorStop(.65,'rgba(40,200,60,'+(.22*pu)+')');
+  gr.addColorStop(1,'rgba(40,200,60,0)');
+  g.fillStyle=gr;g.beginPath();g.ellipse(x,y-36,46,62,0,0,6.29);g.fill();
+  g.strokeStyle='rgba(110,255,110,'+(.75*pu)+')';g.lineWidth=3;
+  g.shadowColor='#39ff4d';g.shadowBlur=16;
+  g.beginPath();g.ellipse(x,y-36,34,52,0,0,6.29);g.stroke();
+  g.restore();
+  g.save();g.shadowColor='#39ff4d';g.shadowBlur=20;
+  const r=_dh.apply(this,arguments);g.restore();return r;
+ }catch(e){return _dh.apply(this,arguments)}
+}}catch(e){}
+setInterval(()=>{
+ try{cls='krigare'}catch(e){}
+ try{
+  if(typeof roster!=='undefined'&&Array.isArray(roster)){
+   let changed=false;
+   for(const h of roster)if(h&&h.cls!=='krigare'){h.cls='krigare';h.slSurvivor=1;changed=true}
+   if(changed&&typeof renderRoster==='function'&&!document.body.classList.contains('playing'))renderRoster();
+  }
+  document.querySelectorAll('#start *').forEach(e=>{if(e.children.length===0&&/Namn & klass/.test(e.textContent))e.textContent=e.textContent.replace('Namn & klass','Namn')});
+  document.querySelectorAll('.cat').forEach(e=>{if(/Klass/.test(e.textContent))e.style.display='none'});
+  document.querySelectorAll('button').forEach(e=>{
+   if(/Spellbok|Talanger|Förmågeträd/.test(e.textContent))e.style.display='none'});
+ }catch(e){}
+},600);
 const st=document.createElement('style');
-st.textContent='#chat,#bChat,#qtrack{display:none!important}';
+st.textContent='#chat,#bChat,#qtrack,#bA0,#bA1,#bA2,#bA3,#bA4,#bUlt,.mpb{display:none!important}#bAtk::after{display:none!important}';
 document.head.appendChild(st);
 })();

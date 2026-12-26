@@ -1,5 +1,14 @@
 # Arbetslogg · Sista Ljuset
 
+## v5 — 2026-12-26 · Muse (Baxter) · HUD-ikoner, Poison, inga spells/klasser, zombie-minne
+- Stora hunger/törst/infektion-rutan borttagen helt (Robins val 3): små runda ring-ikoner runt karaktären 🍗/💧, ☣ bara när infektion >0. Gul under 30 %, röd/pulserande under 15 %. Tryck på ikon äter/dricker/tar medicin och visar exakt procent. Plundring 20:00–22:30 som liten klocka upptill, tryck visar bas/förråd.
+- Biten/infekterad: grön Poison-silhuett/glöd runt karaktären i alla vinklar, synk via lk.slInf till andra spelare, försvinner när infektionen är borta.
+- Zombies bara närstrid/bett, inga projektiler/spells/range. Alla Mörkervalv-spells borttagna ur UI och användning: spellknappar, ultimat, manabar, spellbok/talanger/förmågeträd dolda/blockerade. Bara närstrid/vapen/kunskaper.
+- Ingen klassval/registrering: alla börjar som Överlevare utan klass/bakgrund, fria kunskaper. Gamla hjältar migreras till Överlevare med namn/utseende/level kvar.
+- Buggfix: jagande utomhus-zombies försvinner inte längre när spelaren går in i hus och ut igen. Rotorsak: travel() nollade mobs vid zonbyte. Nu sparas position/hälsa/aggro, zombies samlas/väntar utanför dörren och fortsätter jaga. Hus är ingen gratis reset.
+- Att veta: headless-testat 844x390 + 390x844 (ingen stor ruta, ikoner/varning, infektion av/på, äta/dricka/medicin, panel döljer ikoner, Poison på/av, zombie ingen skada på avstånd, spells dolda/blockerade, skapare utan klasser, gammal hjälte migrerar, zombiegrupp in/ut hus med samma cid/hälsa/aggro kvar). Riktig iPhone/multiplayer återstår Robins test.
+- Filer: js/sista-ljuset.js, index.html, version.json, LOGG.md
+
 ## v4 — 2026-12-26 · Muse (Baxter) · Fas 2 steg 1: Älvudden på riktigt
 - Älvudden en stor zon (210x210) med slingrande älv och bro, 30 hus alla med insida: villaområde, centrum (mataffär/apotek/skola/bibliotek/polis), öster om älven sjukhus/vårdcentral/verkstad/industri/lager/hamn, bondgårdar och öde hus, väg norrut mot Norrhamn låst.
 - Start i skogsbrynet sydväst, ingen säker zon, PvP överallt i Älvudden (även inne i hus). Kolonin släppt tillsvidare — den ligger senare i Norrhamn.
