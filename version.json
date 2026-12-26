@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 31,
- "version": 31,
- "label": "v31 — Steg 4/4: natten + jeepbuggfix",
- "note": "STEG 4/4 NATTEN + JEEPBUGGFIX (Robin godkände 1-4 + Zomboid + jeepbugg). JEEP: rotorsak var träff varje frame inom 72 px (skada/stagger skrevs över, riktning från bilens centrum) + motorns direkta 7 px + separation som knuffade ut hela överlappet i en frame = snap/teleport-känsla. Nu en träff per passage, impuls efter fart i bilens riktning, mjuk fysik (kast/rull med friktion/ligger/reser sig långsamt på samma plats) för jeep, slag, skott, pil och knockdown; ingen positions-snap någonstans; zombie väjer aldrig för bil utan går mot ljudet. NATTEN: zombies dras till ljus/ljud/bas (generator/eld/ficklampa/skott/jeep), fler i centrum på natten, klustret vandrar centrum/sjukhus/bas, minne av senast sedda plats + gruppen drar varandra, riktigt mörker med begränsad sikt, ficklampans kon med skuggor, svagt månljus, ljus genom fönster/dörr och gardiner som blockerar, ficklampa+batterier som loot (tar slut, blinkar, byt batteri; knapp/F/R3), dimma/regn/snö påverkar sikt (regn fyller tunnor, snöspår), haltar/blöder synligt vid rivsår/lågt liv, panik värre på natten, skymningsvarning och gryning som lugnar. Dag loota, natt håll bas. Detta avslutar steg 1-4."
+ "v": 32,
+ "version": 32,
+ "label": "v32 — zombies klassiskt långsamma, ingen cirkling",
+ "note": "ZOMBIEHASTIGHET (Robin: zombies springer runt väldigt snabbt när de attackerar). Rotorsak: v28-flanken flyttade zombie 2+ 16 px var 50:e ms mot sidan/ryggen = 320 px/s cirkling, v31:s move-budget 14 px/frame tillät ~875 px/s separation/knuffar, ansiktet snappade mot spelaren och gånganimationen gick fort. Nu: flank är långsam shuffle, hård fartgräns 62 px/s totalt per zombie (kluster 44), basfart 38-40 och kluster 28 långsammast, trög vändning ~2 rad/s, släpande gång. Spelaren går 185 px/s — ensam zombie gås ifrån, farligheten är antal/grepp/utmattning."
 }

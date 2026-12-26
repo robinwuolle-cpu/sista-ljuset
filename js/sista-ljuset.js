@@ -68,7 +68,7 @@ try{
  LIND_IN.length=0;for(const h of HOUSES)LIND_IN.push({f:FURN[h[5]]||FURN.villa});
  try{LIND_SIGN.length=0;for(const h of HOUSES)LIND_SIGN.push(h[4])}catch(e){}
  ZN.lindbyn='Älvudden';ZN.stad='Älvudden';
- MT[1].n='Zombie';MT[1].sp=46;MT[1].col='#5f7a3a';MT[0].n='Zombie';MT[0].sp=44;
+ MT[1].n='Zombie';MT[1].sp=40;MT[1].col='#5f7a3a';MT[0].n='Zombie';MT[0].sp=38; /* v32 klassiskt långsamma */
  ZLV.lindbyn=[1,8];ZMOB.lindbyn=[1,1,1];RARES.lindbyn=[];
 }catch(e){}
 const RESPAWN_H={food:4,med:4,water:1,book:24,mat:24,ammo:168,weapon:168,arrows:24,cloth:48};
@@ -731,7 +731,7 @@ setInterval(()=>{
    msg('Zombie-bett! Infektion '+Math.round(SL2.inf)+'% — grön silhuett, ta medicin.');
    try{snd('hurt')}catch(e){}
    for(const m of near){const a=Math.atan2(m.y-P.y,m.x-P.x);
-    for(let i=0;i<4;i++)move(m,Math.cos(a)*16,Math.sin(a)*16,1)}
+    slStagger(m,a,190)} /* v32: knuff = hastighet, inte snap */
    saveSL();drawHUD();
   }
  }catch(e){}
@@ -2658,7 +2658,7 @@ setInterval(()=>{
     try{
      const src=(typeof slOutMobs!=='undefined'&&slOutMobs&&
       slOutMobs.find(m=>m&&!m.dead))||null;
-     const m=src?Object.assign({},src):{t:1,lv:2,hp:60,mhp:60,r:14,ph:0,db:{},dmg:9,sp:52,acd:.4,xp:11,aggro:1};
+     const m=src?Object.assign({},src):{t:1,lv:2,hp:60,mhp:60,r:14,ph:0,db:{},dmg:9,sp:40,acd:.4,xp:11,aggro:1};
      m.dead=0;m.aggro=1;
      if(slBreach.winHp<=0){const w=slHouseWindows(slBreach.house)[0];
       if(w&&w.wall==='vast'){m.x=3.7*T;m.y=w.y*T}
@@ -3112,7 +3112,7 @@ try{const _mk18=mkMobFrom;mkMobFrom=function(t,lv,x,y,o){
  const m=_mk18.apply(this,arguments);
  try{if(m&&t<=1){
   if(o&&String(o.cid||'').startsWith('alv:kluster')){
-   m.slCluster=1;m.el=0;m.r=22;m.sp=34; /* långsam mur */
+   m.slCluster=1;m.el=0;m.r=22;m.sp=28; /* långsam mur */
    m.mhp=m.hp=Math.round(MT[1].hp*(1+.35*(lv-1))*7.5); /* ~8 zombies liv */
    m.dmg=MT[1].dmg*(1+.25*(lv-1))*2; /* hårdare klösning */
    m.xp=Math.round(MT[1].xp*(1+.3*(lv-1))*8);
@@ -3132,12 +3132,12 @@ try{const _dm18=drawMob;drawMob=function(m,tm){
  if(!m||m.t>1||m.arb)return _dm18.apply(this,arguments);
  try{
   const now=Date.now();
-  const f=m.aggro?Math.atan2(P.y-m.y,P.x-m.x):(m.wa||0);
+  const f=m.slFace!=null?m.slFace:(m.aggro?Math.atan2(P.y-m.y,P.x-m.x):(m.wa||0)); /* v32 trög vändning */
   const step=Math.round(f/(Math.PI/9));
   const idx=((9-step)%18+18)%18;
   const moved=m.slPx==null||Math.hypot(m.x-m.slPx,m.y-m.slPy)>.15;
   m.slPx=m.x;m.slPy=m.y;
-  const phase=(moved||m.aggro)?tm*(m.slCluster?2.5:3.4)+(m.ph||0)
+  const phase=(moved||m.aggro)?tm*(m.slCluster?1.7:2.2)+(m.ph||0) /* v32 släpande gång */
    :tm*.8+(m.ph||0);
   const phaseB=((Math.floor(phase/(Math.PI*2)*10)%10)+10)%10;
   const flash=(m.hit>0)||(m.slHitT&&now-m.slHitT<130);
@@ -3356,7 +3356,7 @@ setInterval(()=>{
    slOutMobs.sort((a,b2)=>(a.slCluster?1:0)-(b2.slCluster?1:0));
    if(!slOutMobs.some(m=>m&&!m.dead&&!m.slCluster)){
     const cl=slOutMobs.find(m=>m&&m.slCluster);
-    slOutMobs.unshift({t:1,lv:3,hp:55,mhp:55,r:15,ph:1,db:{},aggro:1,dmg:11,sp:52,xp:11,
+    slOutMobs.unshift({t:1,lv:3,hp:55,mhp:55,r:15,ph:1,db:{},aggro:1,dmg:11,sp:40,xp:11,
      dead:0,x:cl?cl.x:P.x,y:cl?cl.y:P.y,hx:P.x,hy:P.y,acd:.4,
      slVar:SLZ_CLUSTER[slzHash('breach'+slBreach.house)%8][0]});
    }
@@ -5118,7 +5118,7 @@ function slSanitize22(){
     if(!m||m.t>1||m.arb||m.boss||m.wb||m.rare){mobs.splice(i,1);continue}
     m.lv=Math.max(1,Math.min(5,slFin(m.lv,2)));
     m.dmg=Math.max(1,Math.min(30,slFin(m.dmg,7*(1+.25*(m.lv-1))*(m.slCluster?2:1))));
-    m.sp=Math.max(10,Math.min(90,slFin(m.sp,m.slCluster?34:52)));
+    m.sp=Math.max(10,Math.min(m.slCluster?28:42,slFin(m.sp,m.slCluster?28:40))); /* v32 farttak */
     m.mhp=Math.max(10,slFin(m.mhp,60));m.hp=Math.max(0,Math.min(m.mhp,slFin(m.hp,m.mhp)));
     m.x=slFin(m.x,P.x+300);m.y=slFin(m.y,P.y);m.hx=slFin(m.hx,m.x);m.hy=slFin(m.hy,m.y);
     m.acd=slFin(m.acd,.5);m.r=slFin(m.r,m.slCluster?22:15);if(!m.db)m.db={};
@@ -8192,8 +8192,8 @@ window.SL27={house:sl27House,totalBarr:sl27TotalBarr,
 const SL28_COST={hander:9,kniv:7,kofot:10,tra:12,hammare:14,yxa:16,machete:11};
 const SL28_DMG={hander:.25,kniv:.55,kofot:.7,tra:.85,hammare:1,yxa:1.25,machete:1.05};
 const SL28_HP=[46,62],SL28_ZDMG=[7,9];
-try{MT[0].hp=SL28_HP[0];MT[0].dmg=SL28_ZDMG[0];MT[0].sp=42;
- MT[1].hp=SL28_HP[1];MT[1].dmg=SL28_ZDMG[1];MT[1].sp=44;
+try{MT[0].hp=SL28_HP[0];MT[0].dmg=SL28_ZDMG[0];MT[0].sp=38;
+ MT[1].hp=SL28_HP[1];MT[1].dmg=SL28_ZDMG[1];MT[1].sp=40;
  for(const k in SL28_DMG)if(SLWEAPONS[k]){SLWEAPONS[k].dmg=SL28_DMG[k];
   SLWEAPONS[k].wear=(SLWEAPONS[k].wear||0)*2.3} /* slits snabbare */
  SLWEAPONS.tra.d='tungt trä — knockdown, kan slå av käke/arm vid huvudträff';
@@ -8562,7 +8562,7 @@ setInterval(()=>{
     const side=i%2?1:-1,a=Math.atan2(P.y-m.y,P.x-m.x)+side*1.15;
     const tx=P.x+Math.cos(P.face+side*2.4)*66,ty=P.y+Math.sin(P.face+side*2.4)*66;
     if(Math.hypot(m.x-P.x,m.y-P.y)>92){
-     try{move(m,Math.cos(a)*16,Math.sin(a)*16,1)}catch(e){}
+     try{const _fs=(m.sp||40)*.7*.05;move(m,Math.cos(a)*_fs,Math.sin(a)*_fs,1)}catch(e){} /* v32: flank = långsam shuffle, aldrig cirkling */
      m.hx=tx;m.hy=ty;
     }
    });
@@ -9829,12 +9829,30 @@ try{const _mv31=move;move=function(e,dx,dy,mob){
   if(e&&e!==P&&e.t!=null&&e.t<=1&&!sl31PhysFlag){
    if(typeof slInJeep!=='undefined'&&slInJeep>=0&&P
     &&Math.hypot(e.x-P.x,e.y-P.y)<95)return; /* jeep träffar, puttar inte */
+   /* v32: hård fartgräns. Token bucket: zombie max ~62 px/s totalt
+      (egen gång + separation + knuffar), kluster ~44. Spelaren går 185. */
    const nowB=performance.now();
-   if(!e.slMoveWin||nowB-e.slMoveWin>16){e.slMoveWin=nowB;e.slMoveUsed=0}
-   const budget=Math.max(0,14-(e.slMoveUsed||0));
+   const rate=e.slCluster?44:62;
+   if(e.slMoveT==null){e.slMoveT=nowB;e.slMoveTok=3}
+   e.slMoveTok=Math.min(3,(e.slMoveTok||0)+rate*(nowB-e.slMoveT)/1000);
+   e.slMoveT=nowB;
+   const budget=Math.max(0,e.slMoveTok);
    const d=Math.hypot(dx,dy);
-   if(d>budget){if(budget<=0)return;dx*=budget/d;dy*=budget/d}
-   e.slMoveUsed=(e.slMoveUsed||0)+Math.hypot(dx,dy);
+   if(d>budget){if(budget<=.01)return;dx*=budget/d;dy*=budget/d}
+   e.slMoveTok-=(Math.hypot(dx,dy));
+   /* trög vändning: rörelseriktningen svänger max ~2 rad/s */
+   const dd=Math.hypot(dx,dy);
+   if(dd>.05){
+    const want=Math.atan2(dy,dx);
+    if(e.slDir==null)e.slDir=want;
+    let diff=want-e.slDir;
+    while(diff>Math.PI)diff-=Math.PI*2;
+    while(diff<-Math.PI)diff+=Math.PI*2;
+    const maxTurn=2.0*Math.max(.008,Math.min(.05,(nowB-(e.slDirT||nowB))/1000||.016));
+    e.slDir+=Math.max(-maxTurn,Math.min(maxTurn,diff));
+    e.slDirT=nowB;
+    dx=Math.cos(e.slDir)*dd;dy=Math.sin(e.slDir)*dd;
+   }
   }
  }catch(err){}
  return _mv31.call(this,e,dx,dy,mob)}}catch(e){}
@@ -10051,14 +10069,14 @@ try{const _ai31=mobAI;mobAI=function(m,dt){
     }
     m.hx=sl31ClusterTarget.x;m.hy=sl31ClusterTarget.y;
     if(sl31Dark()>.1||dP>700){
-     sl31Steer(m,sl31ClusterTarget.x,sl31ClusterTarget.y,27,dt);
+     sl31Steer(m,sl31ClusterTarget.x,sl31ClusterTarget.y,24,dt);
      m.acd=Math.max(m.acd||0,.3);return;
     }
    }
    /* minne: gå till senast sedda platsen och leta där */
    if(!m.aggro&&m.slMem&&now-m.slMem.t<50000&&dP>sight){
     const arrived=sl31Steer(m,m.slMem.x,m.slMem.y,
-     Math.min(46,(m.sp||44)*1.05),dt);
+     Math.min(42,(m.sp||40)*1.05),dt);
     m.hx=m.slMem.x;m.hy=m.slMem.y;
     if(arrived&&now-m.slMem.t>14000)m.slMem=null; /* letat klart */
     m.acd=Math.max(m.acd||0,.3);
@@ -10415,5 +10433,50 @@ window.SL31={
   maxJump:Math.round(sl31MaxJump*10)/10})};
 try{slItemSync();sl31TorchBtn()}catch(e){}
 
+
+
+/* ================= v32: zombies klassiskt långsamma =================
+   Robin: zombies springer runt väldigt snabbt när de attackerar.
+   ROTORSAK (tre delar):
+   1) v28-flanken flyttade zombie 2+ med 16 px var 50:e ms mot
+      spelarens sida/rygg = 320 px/s cirkling (spelaren går 185).
+   2) v31:s move-budget 14 px per 16 ms-fönster = upp till ~875 px/s,
+      så separation/knuffar kunde shova zombies runt spelaren.
+   3) Ansiktet snappade direkt mot spelaren varje frame (ingen
+      vändtröghet) och gånganimationen gick fort (tm*3.4).
+   FIX: flank = långsam shuffle i zombie-fart, hård fartgräns via
+   token bucket i move() (62 px/s zombie, 44 kluster, totalt inkl
+   separation/knuffar), basfart 38-40 (kluster 28, långsammast),
+   rörelseriktning + ansikte vänder max ~2 rad/s, släpande gång.
+   Spelaren går 185 px/s: ensam zombie gås ifrån, springa lätt.
+   Farligheten är antal/grepp/utmattning, aldrig fart. */
+let sl32LastT=performance.now();
+setInterval(()=>{
+ try{
+  const now=performance.now();
+  const dt=Math.min(.1,(now-sl32LastT)/1000);sl32LastT=now;
+  if(typeof mobs==='undefined'||!P)return;
+  for(const m of mobs){
+   if(!m||m.dead||m.t>1)continue;
+   /* farttak även om något annat skrivit sp */
+   const cap=m.slCluster?28:42;
+   if(m.sp>cap)m.sp=cap;
+   if(m.slSp0>cap)m.slSp0=cap;
+   /* ansiktet vänder trögt mot målet */
+   const want=m.aggro?Math.atan2(P.y-m.y,P.x-m.x):(m.wa||0);
+   if(m.slFace==null)m.slFace=want;
+   let diff=want-m.slFace;
+   while(diff>Math.PI)diff-=Math.PI*2;
+   while(diff<-Math.PI)diff+=Math.PI*2;
+   const maxTurn=1.9*dt;
+   m.slFace+=Math.max(-maxTurn,Math.min(maxTurn,diff));
+  }
+ }catch(e){}
+},50);
+window.SL32={
+ caps:{zombie:42,cluster:28,moveZombie:62,moveCluster:44,playerWalk:185},
+ speeds:()=>mobs.filter(m=>!m.dead&&m.t<=1)
+  .map(m=>({sp:m.sp,cluster:!!m.slCluster,aggro:!!m.aggro})),
+};
 
 })();
