@@ -1,4 +1,5 @@
-/* Sista Ljuset v6 · Vapen/försvar + v5 HUD: ikoner runt karaktären (Robins val 3), ingen stor äta/dricka-ruta.
+/* Sista Ljuset v7 · Små staplar uppe till vänster (Robins val), inga ikoner runt karaktären.
+   Vapen/försvar v6 behålls. Bett bara vid grepp, klösning ger ingen infektion.
    Fas 2 steg 1: Älvudden på riktigt.
    En stor zon (210x210) med älv och bro, alla hus går att gå in i,
    loot kommer tillbaka långsamt, många långsamma zombies farliga i grupp.
@@ -65,6 +66,7 @@ try{
  LIND_HOUSES.length=0;for(const h of HOUSES)LIND_HOUSES.push(h.slice(0,5));
  LIND_STYLE.length=0;for(const h of HOUSES)LIND_STYLE.push(STYLES[h[5]]||STYLES.villa);
  LIND_IN.length=0;for(const h of HOUSES)LIND_IN.push({f:FURN[h[5]]||FURN.villa});
+ try{LIND_SIGN.length=0;for(const h of HOUSES)LIND_SIGN.push(h[4])}catch(e){}
  ZN.lindbyn='Älvudden';ZN.stad='Älvudden';
  MT[1].n='Zombie';MT[1].sp=46;MT[1].col='#5f7a3a';MT[0].n='Zombie';MT[0].sp=44;
  ZLV.lindbyn=[1,8];ZMOB.lindbyn=[1,1,1];RARES.lindbyn=[];
@@ -218,8 +220,9 @@ try{const _fa=findAct;findAct=function(){
      if(l.k==='weapon'){SL2.weapon={k:l.w,dur:100};msg('Vapen: '+SLWEAPONS[l.w].n+' — '+SLWEAPONS[l.w].d)}
      else if(l.k==='arrows'){SL2.arrows+=3;msg('Du tog 3 pilar · pilar kan återanvändas')}
      else if(l.k==='cloth'){SL2.cloth=Math.min(3,SL2.cloth+1);msg('Tjocka kläder på — bett gör mindre skada ('+SL2.cloth+'/3)')}
+     else if(l.k==='fuel'){SL2.fuelCan=(SL2.fuelCan||0)+1;msg('Du tog en bensindunk · dunkar '+SL2.fuelCan+' · fyll jeepen vid bilen')}
      else{SL2[l.k]=(SL2[l.k]||0)+1;
-     msg('Du tog: '+({food:'mat',water:'vatten',med:'medicin',mat:'material',book:'bok',ammo:'ammunition'}[l.k]||l.k)
+     msg('Du tog: '+({food:'mat',water:'vatten',med:'medicin',mat:'material',book:'bok',ammo:'ammunition',fuel:'bensindunk'}[l.k]||l.k)
        +' · loot kommer tillbaka långsamt')}
      try{snd('coin')}catch(e){}saveSL();drawHUD()}};
    if(SL2.weapon.k==='yxa'&&Z.z==='lindbyn'&&Z.decor){
@@ -274,8 +277,8 @@ try{const _hp=hurtP;hurtP=function(d,pvp,src,dot){
  const before=P?P.hp:0;
  if(!pvp&&!dot&&SL2.cloth>0&&typeof mobs!=='undefined'&&mobs.some(m=>!m.dead&&m.t<=1&&Math.hypot(m.x-P.x,m.y-P.y)<95))d=d*(1-.12*SL2.cloth);
  const r=_hp.call(this,d,pvp,src,dot);
- try{if(!dot&&typeof mobs!=='undefined'&&mobs.some(m=>!m.dead&&m.t===1&&Math.hypot(m.x-P.x,m.y-P.y)<95)&&P.hp<before){
-   SL2.inf=Math.min(100,SL2.inf+9);msg('Zombie-bett! Infektion '+Math.round(SL2.inf)+'% — ta medicin.');saveSL();drawHUD()}}catch(e){}
+ try{if(!dot&&!slBiting&&typeof mobs!=='undefined'&&mobs.some(m=>!m.dead&&m.t===1&&Math.hypot(m.x-P.x,m.y-P.y)<95)&&P.hp<before){
+   const now=Date.now();if(now-slClawMsg>9000){slClawMsg=now;msg('Klösning! Skada men ingen infektion — bett sker bara om zombien får grepp om dig.')}}}catch(e){}
  return r}}catch(e){}
 try{const _hm=hitMob;hitMob=function(m,d,o){
  const hp0=m&&m.hp;const r=_hm.apply(this,arguments);
@@ -308,7 +311,7 @@ try{const _rs=respawn;respawn=function(){
   SL2.hunger=Math.max(SL2.hunger,45);SL2.thirst=Math.max(SL2.thirst,45);saveSL();drawHUD();
  }catch(e){}
  return r}}catch(e){}
-let hudEl=null,slIcons={},slClock=null;
+let hudEl=null,slBars={},slClock=null,slClawMsg=0,slBiting=0,slGrabT=0,slGrabCd=0,slLastPos=null,slGrabWarn=0;
 function slUse(k){
  const info={food:['Hunger',SL2.hunger,'mat'],water:['Törst',SL2.thirst,'vatten'],med:['Infektion',SL2.inf,'medicin']}[k];
  if(k==='food'&&SL2.food>0){SL2.food--;SL2.hunger=Math.min(100,SL2.hunger+38);msg('Du äter. Hunger '+Math.round(SL2.hunger)+'% · mat kvar '+SL2.food)}
@@ -320,20 +323,34 @@ function slUse(k){
 function drawHUD(){
  if(!hudEl){
   hudEl=document.createElement('div');hudEl.id='slHud';
-  hudEl.style.cssText='position:fixed;inset:0;z-index:4;pointer-events:none';
   hudEl.innerHTML=
-   '<style>@keyframes slPulse{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.18)}}'
-   +'.slIco{position:fixed;width:38px;height:38px;border:0;border-radius:50%;padding:3px;pointer-events:auto;cursor:pointer;transform:translate(-50%,-50%);box-shadow:0 2px 8px rgba(0,0,0,.55)}'
-   +'.slIco span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:rgba(12,16,12,.82);color:#8fd14a;font-weight:800;font-size:17px;line-height:1}'
-   +'.slIco.warn{animation:slPulse .8s ease-in-out infinite}'
-   +'#slClock{position:fixed;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);pointer-events:auto;cursor:pointer;border:1px solid rgba(255,210,120,.4);background:rgba(10,14,10,.55);color:#ffe9c4;border-radius:999px;padding:2px 9px;font:600 11px system-ui;white-space:nowrap}</style>'
-   +'<button class="slIco" data-sl="food" aria-label="Hunger, ät"><span>🍗</span></button>'
-   +'<button class="slIco" data-sl="water" aria-label="Törst, drick"><span>💧</span></button>'
-   +'<button class="slIco" data-sl="med" aria-label="Infektion, ta medicin"><span>☣</span></button>'
+   '<style>@keyframes slPulse{0%,100%{opacity:1}50%{opacity:.35}}'
+   +'#slBars{display:grid;gap:2px;margin-top:1px}'
+   +'.slBar{display:flex;width:100%;align-items:center;gap:4px;border:0;background:none;padding:1px 0;cursor:pointer;pointer-events:auto;text-align:left}'
+   +'.slBar .ic{font-size:13px;line-height:1;width:15px;text-align:center;flex:none}'
+   +'.slBar .slTr{flex:1;min-width:90px;height:5px;border-radius:99px;background:rgba(0,0,0,.55);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);overflow:hidden}'
+   +'.slBar .slFl{display:block;height:100%;border-radius:99px;transition:width .4s}'
+   +'.slBar.warn .slFl{animation:slPulse .8s ease-in-out infinite}'
+   +'#slClock{position:fixed;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:5;pointer-events:auto;cursor:pointer;border:1px solid rgba(255,210,120,.4);background:rgba(10,14,10,.55);color:#ffe9c4;border-radius:999px;padding:2px 9px;font:600 11px system-ui;white-space:nowrap}'
+   +'#slGrab{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:6;pointer-events:none;background:rgba(60,8,8,.78);border:1px solid #ff5a4d;color:#ffd9d2;border-radius:10px;padding:5px 12px;font:700 13px system-ui;white-space:nowrap}'
+   +'#slWep{position:fixed;right:112px;bottom:14px;z-index:5;pointer-events:none;background:rgba(10,14,10,.55);border:1px solid rgba(255,210,120,.35);color:#ffe9c4;border-radius:999px;padding:2px 9px;font:600 11px system-ui;white-space:nowrap}</style>'
+   +'<div id="slBars">'
+   +'<button class="slBar" data-sl="food" aria-label="Hunger, ät"><span class="ic">🍗</span><span class="slTr"><span class="slFl"></span></span></button>'
+   +'<button class="slBar" data-sl="water" aria-label="Törst, drick"><span class="ic">💧</span><span class="slTr"><span class="slFl"></span></span></button>'
+   +'<button class="slBar" data-sl="med" aria-label="Infektion, ta medicin"><span class="ic">☣</span><span class="slTr"><span class="slFl"></span></span></button>'
+   +'</div>'
    +'<button id="slClock" aria-label="Plundringstid och bas"></button>'
-   +'<div id="slWep" style="position:fixed;right:112px;bottom:14px;pointer-events:none;background:rgba(10,14,10,.55);border:1px solid rgba(255,210,120,.35);color:#ffe9c4;border-radius:999px;padding:2px 9px;font:600 11px system-ui;white-space:nowrap"></div>';
+   +'<div id="slGrab" hidden>⚠️ Zombien greppar dig — knuffa eller spring loss!</div>'
+   +'<div id="slWep"></div>';
+  const bars=document.querySelector('.bars');
+  const xp=bars?bars.querySelector('.xp'):null;
+  if(bars&&xp)bars.insertBefore(hudEl.querySelector('#slBars'),xp.nextSibling);
+  else document.body.appendChild(hudEl.querySelector('#slBars'));
   document.body.appendChild(hudEl);
-  hudEl.querySelectorAll('.slIco').forEach(b=>{slIcons[b.dataset.sl]=b;
+  hudEl.querySelectorAll('.slBar').forEach(b=>{slBars[b.dataset.sl]=b;
+   b.onclick=e=>{e.stopPropagation();slUse(b.dataset.sl)}});
+  /* staplarna flyttades in i .bars — hämta dem därifrån */
+  document.querySelectorAll('#slBars .slBar').forEach(b=>{slBars[b.dataset.sl]=b;
    b.onclick=e=>{e.stopPropagation();slUse(b.dataset.sl)}});
   slClock=hudEl.querySelector('#slClock');
   slClock.onclick=e=>{e.stopPropagation();
@@ -341,17 +358,17 @@ function drawHUD(){
     :'bas: '+HOUSES[SL2.baseHouse][4]+(SL2.baseLocked?' · LÅST — rensa + generator':SL2.gen?' · generator på':' · starta generatorn')+' · barrikader '+SL2.barr;
    msg('Plundring 20:00–22:30 svensk tid'+(raidOpen()?' — PLUNDRINGSTID NU!':' · basen skyddad nu')
     +' · '+baseTxt+' · mat '+SL2.food+' vatten '+SL2.water+' medicin '+SL2.med
-    +' material '+SL2.mat+' bok '+SL2.book+' ammo '+SL2.ammo+' · närstrid '+SL2.skill.toFixed(1))};
+    +' dunkar '+SL2.fuelCan+' material '+SL2.mat+' bok '+SL2.book+' ammo '+SL2.ammo+' · närstrid '+SL2.skill.toFixed(1))};
  }
- const ring=(k,v,col,warn)=>{const b=slIcons[k];if(!b)return;
-  const pct=Math.max(0,Math.min(100,v));
-  b.style.background='conic-gradient('+col+' '+pct+'%, rgba(255,255,255,.18) '+pct+'%)';
+ const bar=(k,v,col,warn)=>{const b=slBars[k];if(!b)return;
+  const pct=Math.max(0,Math.min(100,v)),fl=b.querySelector('.slFl');
+  if(fl){fl.style.width=pct+'%';fl.style.background=col}
   b.classList.toggle('warn',!!warn);
   b.title={food:'Hunger ',water:'Törst ',med:'Infektion '}[k]+Math.round(v)+'%';};
- ring('food',SL2.hunger,SL2.hunger<15?'#ff5a4d':SL2.hunger<30?'#ffd23d':'#e8a33d',SL2.hunger<15);
- ring('water',SL2.thirst,SL2.thirst<15?'#ff5a4d':SL2.thirst<30?'#ffd23d':'#4db6e8',SL2.thirst<15);
- ring('med',SL2.inf,SL2.inf>=75?'#ff5a4d':SL2.inf>=40?'#ffd23d':'#8fd14a',SL2.inf>=75);
- if(slIcons.med)slIcons.med.style.display=SL2.inf>0?'':'none';
+ bar('food',SL2.hunger,SL2.hunger<15?'#ff5a4d':SL2.hunger<30?'#ffd23d':'#e8a33d',SL2.hunger<15);
+ bar('water',SL2.thirst,SL2.thirst<15?'#ff5a4d':SL2.thirst<30?'#ffd23d':'#4db6e8',SL2.thirst<15);
+ bar('med',SL2.inf,SL2.inf>=75?'#ff5a4d':SL2.inf>=40?'#ffd23d':'#8fd14a',SL2.inf>=75);
+ if(slBars.med)slBars.med.style.display=SL2.inf>0?'':'none';
  const wepEl=hudEl.querySelector('#slWep');if(wepEl){const w=SLWEAPONS[SL2.weapon.k]||SLWEAPONS.hander;
   wepEl.textContent=w.icon+' '+w.n+(SL2.weapon.k==='hander'?'':' '+Math.round(SL2.weapon.dur)+'%')
    +(w.ammo==='arrows'?' · pilar '+SL2.arrows:w.ammo==='ammo'?' · ammo '+SL2.ammo:'')}
@@ -368,12 +385,7 @@ function slPlace(){
     return cs.display!=='none'&&cs.visibility!=='hidden'&&r.width>0&&r.height>0});
   const show=document.body.classList.contains('playing')&&!panelOpen&&typeof P!=='undefined'&&P&&P.dead<=0;
   hudEl.style.display=show?'':'none';
-  if(!show)return;
-  const cvEl=document.querySelector('canvas');if(!cvEl)return;
-  const r=cvEl.getBoundingClientRect();
-  const sx=r.left+(P.x-camX)/W*r.width, sy=r.top+(P.y-34-camY)/H*r.height;
-  const put=(k,dx,dy)=>{const b=slIcons[k];if(b){b.style.left=(sx+dx)+'px';b.style.top=(sy+dy)+'px'}};
-  put('food',-58,-52);put('water',58,-52);put('med',0,54);
+  const sb=document.querySelector('#slBars');if(sb)sb.style.display=show?'':'none';
  }catch(e){}
 }
 (function slLoop(){requestAnimationFrame(slLoop);slPlace()})();
@@ -385,10 +397,11 @@ setInterval(()=>{
   document.title='Sista Ljuset';
   const walk=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
   let n;while(n=walk.nextNode()){
-   if(n.nodeValue&&/Mörkervalv|Lindbyn|Kronstad|kolonin|Kolonin/.test(n.nodeValue))
+   if(n.nodeValue&&/Mörkervalv|Lindbyn|Kronstad|kolonin|Kolonin|Demoninvasion|Molntopparna/.test(n.nodeValue))
     n.nodeValue=n.nodeValue.replace(/MÖRKERVALV/g,'SISTA LJUSET').replace(/Mörkervalv/g,'Sista Ljuset')
      .replace(/Lindbyn/g,'Älvudden').replace(/Kronstad/g,'Älvudden')
-     .replace(/kolonin/g,'Älvudden').replace(/Kolonin/g,'Älvudden');
+     .replace(/kolonin/g,'Älvudden').replace(/Kolonin/g,'Älvudden')
+     .replace(/Demoninvasion[^.]*/g,'').replace(/Molntopparna/g,'Älvudden');
   }
   const lt=document.querySelector('.lgTitle');
   if(lt&&!lt.dataset.sl){lt.dataset.sl=1;lt.setAttribute('aria-label','Sista Ljuset');
@@ -499,21 +512,17 @@ try{PANELS.spb=function(T2){T2.textContent='Kunskaper';pnlB.append(el('p',{textC
 try{const _lk=lkFull;lkFull=function(){const o=_lk.apply(this,arguments);
  try{if(o&&SL2.inf>0)o.slInf=Math.round(SL2.inf)}catch(e){}return o}}catch(e){}
 try{const _dh=drawHero;drawHero=function(x,y,cls,race,lk,f,wk,sw,spin,hurt,dead,tm,ref){
+ if(ref===P&&typeof slInJeep!=='undefined'&&slInJeep>=0)return;
  const poison=!dead&&((ref===P&&SL2.inf>0)||(lk&&lk.slInf>0));
  if(!poison)return _dh.apply(this,arguments);
  try{
-  g.save();
-  const pu=.65+.35*Math.sin(tm*5);
-  const gr=g.createRadialGradient(x,y-36,6,x,y-36,58);
-  gr.addColorStop(0,'rgba(80,255,90,'+(.42*pu)+')');
-  gr.addColorStop(.65,'rgba(40,200,60,'+(.22*pu)+')');
-  gr.addColorStop(1,'rgba(40,200,60,0)');
-  g.fillStyle=gr;g.beginPath();g.ellipse(x,y-36,46,62,0,0,6.29);g.fill();
-  g.strokeStyle='rgba(110,255,110,'+(.75*pu)+')';g.lineWidth=3;
-  g.shadowColor='#39ff4d';g.shadowBlur=16;
-  g.beginPath();g.ellipse(x,y-36,34,52,0,0,6.29);g.stroke();
+  /* grön Poison-kontur på själva figuren — ingen oval/markering runt kroppen */
+  const pu=.7+.3*Math.sin(tm*5);
+  g.save();g.globalAlpha=.5*pu;g.shadowColor='#39ff4d';g.shadowBlur=6;
+  for(const [dx,dy] of [[2,0],[-2,0],[0,2],[0,-2]]){
+   const a=[...arguments];a[0]=x+dx;a[1]=y+dy;_dh.apply(this,a)}
   g.restore();
-  g.save();g.shadowColor='#39ff4d';g.shadowBlur=20;
+  g.save();g.shadowColor='rgba(57,255,77,'+(.9*pu)+')';g.shadowBlur=14;
   const r=_dh.apply(this,arguments);g.restore();return r;
  }catch(e){return _dh.apply(this,arguments)}
 }}catch(e){}
@@ -532,6 +541,248 @@ setInterval(()=>{
  }catch(e){}
 },600);
 const st=document.createElement('style');
-st.textContent='#chat,#bChat,#qtrack,#bA0,#bA1,#bA2,#bA3,#bA4,#bUlt,.mpb{display:none!important}#bAtk::after{display:none!important}';
+st.textContent='#bChat,#rlbBtn,#qtrack,#bA0,#bA1,#bA2,#bA3,#bA4,#bUlt,.mpb,#bGift,#bQk,#bPot,#bMount,#bSea,#bForm,#bEmo,#bVmon,#banner,#evTimer,#goldT{display:none!important}#bAtk::after{display:none!important}';
 document.head.appendChild(st);
+const st2=document.createElement('style');
+st2.textContent='.evt{top:calc(max(8px,env(safe-area-inset-top)) + 118px)!important}.chw{max-height:64px!important;opacity:.85}';
+document.head.appendChild(st2);
+/* v7 städning: inga Mörkervalv-rester i HUD/chatt/menyer/systemmeddelanden */
+const SL_BAD=/demoninvasion|mal'?zareth|molntopparna|kronstad|lindbyn|valvmonster|demoner invaderar|ärkedemon|valvets|arena|raid|dungeon|topplista/i;
+try{const _ac=addChat;addChat=function(ch,n,t){
+ if(SL_BAD.test(String(t||''))||SL_BAD.test(String(n||'')))return;
+ return _ac.apply(this,arguments)}}catch(e){}
+try{const _msg=msg;msg=function(s){
+ if(SL_BAD.test(String(s||'')))return;
+ return _msg.apply(this,arguments)}}catch(e){}
+setInterval(()=>{
+ try{
+  document.querySelectorAll('#clog>div').forEach(e=>{if(SL_BAD.test(e.textContent))e.remove()});
+  document.querySelectorAll('button').forEach(e=>{
+   const t=(e.textContent||'').trim();
+   if(t==='🎁'||t==='🏆'||t==='🔮')e.style.display='none';
+   else if(/^(🎁|🏆|🔮|👹|🐉|💀|🗼|❄️|🌀|📅|🎟️)/.test(t)&&/belöning|topplista|endgame|boss|raid|arena|dungeon|mästar|rift|dagliga|säsong/i.test(t))e.style.display='none';
+   else if(/spellbok|talanger|förmågeträd|inloggningsbelöning|världsboss|dungeon journal|raid:|arena|mästarprovet|riftsäsong|dagliga utmaningar|säsongsbana/i.test(t))e.style.display='none';
+  });
+ }catch(e){}
+},700);
+/* v7 bettregel 1 (Robin): klösning skadar utan infektion; bett bara vid grepp */
+setInterval(()=>{
+ try{
+  if(!hero||!P||P.dead>0||!document.body.classList.contains('playing')
+   ||typeof mobs==='undefined'||!Z||(Z.z!=='lindbyn'&&inHouse()<0)){slGrabT=0;return}
+  const now=Date.now();
+  let speed=999;
+  if(slLastPos)speed=Math.hypot(P.x-slLastPos.x,P.y-slLastPos.y)/Math.max(.05,(now-slLastPos.t)/1000);
+  slLastPos={x:P.x,y:P.y,t:now};
+  const near=mobs.filter(m=>!m.dead&&m.t<=1&&Math.hypot(m.x-P.x,m.y-P.y)<105);
+  const grabEl=hudEl?hudEl.querySelector('#slGrab'):null;
+  if(now<slGrabCd||!near.length){slGrabT=Math.max(0,slGrabT-.3);
+   if(grabEl&&slGrabT<=.2)grabEl.hidden=true;return}
+  const surrounded=near.length>=2, still=speed<35, weak=P.hp<(typeof S!=='undefined'&&S.mhp?S.mhp*.3:40);
+  if(surrounded||still||weak){
+   const rate=(near.length>=3?1.7:near.length===2?1.25:.75)*(weak?1.3:1)/(1+.3*SL2.cloth);
+   slGrabT+=.2*rate;
+  }else slGrabT=Math.max(0,slGrabT-.2); /* rör du dig/knuffar dig loss bryts greppet */
+  if(grabEl)grabEl.hidden=slGrabT<=.25;
+  if(slGrabT>.25&&now-slGrabWarn>3500){slGrabWarn=now;
+   msg('Zombien greppar dig — knuffa eller spring loss innan den biter!')}
+  if(slGrabT>=1.3){
+   slGrabT=0;slGrabCd=now+4500;if(grabEl)grabEl.hidden=true;
+   SL2.inf=Math.min(100,SL2.inf+18);
+   slBiting=1;try{hurtP(6,false)}catch(e){}slBiting=0;
+   msg('Zombie-bett! Infektion '+Math.round(SL2.inf)+'% — grön silhuett, ta medicin.');
+   try{snd('hurt')}catch(e){}
+   for(const m of near){const a=Math.atan2(m.y-P.y,m.x-P.x);
+    for(let i=0;i<4;i++)move(m,Math.cos(a)*16,Math.sin(a)*16,1)}
+   saveSL();drawHUD();
+  }
+ }catch(e){}
+},200);
+/* v7 jeep (Robin): sällsynta jeepar i olika färger, bensin + dunkar + mack. */
+SL2.fuelCan=SL2.fuelCan||0;
+const SLJEEP_COLS=[['militärgrön','#5a6e3a'],['röd','#a83a32'],['blå','#3a5a8a'],['sand','#c2a878'],['svart','#2e2e34']];
+if(!Array.isArray(SL2.jeeps)||!SL2.jeeps.length){
+ SL2.jeeps=[[154,102,0],[172,102,1],[40,44,2],[172,122,3],[92,124,4]].map(([x,y,c],i)=>
+  ({x:x*T,y:y*T,a:i%2?Math.PI/2:0,col:c,fuel:35+((i*17)%45),hp:100}));
+}
+let slInJeep=-1,slJeepV=0;
+window.SLjeeps=()=>SL2.jeeps;window.SLinJeep=()=>slInJeep;
+LOOT.push({id:'fuel_verkstad',z:'lindhus:18',x:6,y:9,k:'fuel',n:'Ta bensindunk · Verkstaden'});
+LOOT.push({id:'fuel_industri',z:'lindhus:19',x:9,y:9,k:'fuel',n:'Ta bensindunk · Industrihallen'});
+LOOT.push({id:'fuel_hamn',z:'lindhus:21',x:6,y:9,k:'fuel',n:'Ta bensindunk · Hamnhuset'});
+LOOT.push({id:'fuel_gard',z:'lindhus:24',x:12,y:9,k:'fuel',n:'Ta bensindunk · Bondgården'});
+LOOT.push({id:'fuel_mack',z:'lindbyn',x:158,y:108,k:'fuel',n:'Fyll bensindunk · Bensinmacken'});
+RESPAWN_H.fuel=24;
+try{const _gen=GEN11.lindbyn;GEN11.lindbyn=function(Z,R,carve,P2){_gen.apply(this,arguments);
+ Z.labels.push({x:158*T,y:106.4*T,t:'⛽ Bensinmack'});}}catch(e){}
+function drawJeep(j){
+ const col=SLJEEP_COLS[j.col%SLJEEP_COLS.length][1];
+ g.save();g.translate(j.x,j.y);
+ g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(0,16,52,16,0,0,6.29);g.fill();
+ g.rotate(j.a);
+ const rr=(x,y,w,h,r)=>{g.beginPath();g.roundRect(x,y,w,h,r)};
+ /* hjul */
+ g.fillStyle='#17181a';
+ for(const [wx,wy] of [[-34,-26],[26,-26],[-34,16],[26,16]]){rr(wx,wy,24,11,4);g.fill();
+  g.fillStyle='#3c3f44';g.beginPath();g.arc(wx+12,wy+5.5,4,0,6.29);g.fill();g.fillStyle='#17181a'}
+ /* kaross */
+ const gr=g.createLinearGradient(0,-24,0,24);gr.addColorStop(0,col);gr.addColorStop(.5,col);gr.addColorStop(1,'#00000055');
+ g.fillStyle=col;rr(-52,-23,104,46,10);g.fill();
+ g.fillStyle=gr;rr(-52,-23,104,46,10);g.fill();
+ g.strokeStyle='rgba(0,0,0,.55)';g.lineWidth=2;rr(-52,-23,104,46,10);g.stroke();
+ /* motorhuv + grill + strålkastare */
+ g.fillStyle='rgba(255,255,255,.14)';rr(18,-20,30,40,7);g.fill();
+ g.fillStyle='#22242a';rr(46,-15,7,30,3);g.fill();
+ g.fillStyle='#ffe9a8';g.beginPath();g.arc(50,-16,4.5,0,6.29);g.arc(50,16,4.5,0,6.29);g.fill();
+ /* hytt med vindruta */
+ g.fillStyle='#1d2126';rr(-14,-19,34,38,7);g.fill();
+ g.fillStyle='rgba(160,210,235,.75)';rr(8,-16,10,32,4);g.fill();
+ g.fillStyle='rgba(120,170,200,.55)';rr(-12,-16,8,32,3);g.fill();
+ g.strokeStyle='rgba(0,0,0,.6)';g.lineWidth=2;rr(-14,-19,34,38,7);g.stroke();
+ /* flak + reservhjul bak */
+ g.fillStyle='rgba(0,0,0,.28)';rr(-48,-18,30,36,6);g.fill();
+ g.fillStyle='#17181a';g.beginPath();g.arc(-52,0,11,0,6.29);g.fill();
+ g.fillStyle='#3c3f44';g.beginPath();g.arc(-52,0,5,0,6.29);g.fill();
+ /* skador */
+ if(j.hp<60){g.strokeStyle='rgba(20,16,12,.7)';g.lineWidth=2;
+  g.beginPath();g.moveTo(-30,-14);g.lineTo(-12,2);g.lineTo(-26,14);g.stroke();
+  if(j.hp<30){g.beginPath();g.moveTo(24,-16);g.lineTo(38,0);g.lineTo(26,16);g.stroke()}}
+ g.restore();
+ if(slInJeep>=0&&SL2.jeeps[slInJeep]===j){
+  g.save();g.fillStyle='rgba(0,0,0,.55)';g.beginPath();g.roundRect(j.x-34,j.y-58,68,13,6);g.fill();
+  g.fillStyle=j.fuel<15?'#ff5a4d':'#ffb03a';
+  g.beginPath();g.roundRect(j.x-31,j.y-55,62*Math.max(0,Math.min(100,j.fuel))/100,7,4);g.fill();
+  g.fillStyle='#fff';g.font='700 9px system-ui';g.textAlign='center';
+  g.fillText('⛽ '+Math.round(j.fuel)+'%',j.x,j.y-47);g.restore();
+ }
+}
+try{const _ve=v5Ents;v5Ents=function(ents,vis,tm){_ve.apply(this,arguments);
+ try{if(Z&&Z.z==='lindbyn')for(const j of SL2.jeeps)
+  if(vis({x:j.x,y:j.y},140))ents.push({y:j.y+22,d:()=>drawJeep(j)})}catch(e){}}}catch(e){}
+try{const _fa2=findAct;findAct=function(){
+ try{
+  if(hero&&P.dead<=0&&Z&&Z.z==='lindbyn'){
+   if(slInJeep>=0){const j=SL2.jeeps[slInJeep];
+    return{k:'sl',l:'Gå ur jeepen ('+SLJEEP_COLS[j.col][0]+') · ⛽ '+Math.round(j.fuel)+'%',f:()=>{
+     slInJeep=-1;slJeepV=0;P.x=j.x+Math.cos(j.a+Math.PI/2)*52;P.y=j.y+Math.sin(j.a+Math.PI/2)*52;
+     msg('Du gick ur jeepen. Den står kvar här med '+Math.round(j.fuel)+'% bensin.');saveSL();drawHUD()}}}
+   let best=-1,bd=1e9;
+   SL2.jeeps.forEach((j,i)=>{const d=Math.hypot(j.x-P.x,j.y-P.y);if(d<bd){bd=d;best=i}});
+   if(best>=0&&bd<95){const j=SL2.jeeps[best];
+    if(SL2.fuelCan>0&&j.fuel<85)
+     return{k:'sl',l:'Fyll bensin från dunk ('+SL2.fuelCan+' dunkar) · tank '+Math.round(j.fuel)+'%',f:()=>{
+      SL2.fuelCan--;j.fuel=Math.min(100,j.fuel+45);
+      msg('Tankat! Bensin '+Math.round(j.fuel)+'% · dunkar kvar '+SL2.fuelCan);
+      try{snd('coin')}catch(e){}saveSL();drawHUD()}};
+    return{k:'sl',l:'Sätt dig i jeepen ('+SLJEEP_COLS[j.col][0]+') · ⛽ '+Math.round(j.fuel)+'%',f:()=>{
+     slInJeep=best;slJeepV=0;P.x=j.x;P.y=j.y;
+     msg(j.fuel>0?'Jeep igång — kör med joystick/WASD. Den låter mycket, zombies hör den!'
+      :'Tanken är tom! Hämta en bensindunk i verkstad/industri/hamn/bondgård eller vid macken.');
+     saveSL();drawHUD()}}}
+  }
+ }catch(e){}
+ return _fa2.apply(this,arguments);
+}}catch(e){}
+setInterval(()=>{
+ try{
+  if(slInJeep<0||!hero||!P||P.dead>0||!Z||Z.z!=='lindbyn')return;
+  const j=SL2.jeeps[slInJeep];if(!j){slInJeep=-1;return}
+  let mx=0,my=0;
+  if(typeof joy!=='undefined'&&joy){mx=joy.dx/56;my=joy.dy/56}
+  if(typeof keys!=='undefined'){if(keys.has('a')||keys.has('arrowleft'))mx-=1;
+   if(keys.has('d')||keys.has('arrowright'))mx+=1;
+   if(keys.has('w')||keys.has('arrowup'))my-=1;
+   if(keys.has('s')||keys.has('arrowdown'))my+=1}
+  const l=Math.hypot(mx,my),dt=.05;
+  if(l>.15&&j.fuel>0){
+   const ta=Math.atan2(my,mx);
+   let da=ta-j.a;while(da>Math.PI)da-=6.283;while(da<-Math.PI)da+=6.283;
+   j.a+=Math.max(-3.2*dt,Math.min(3.2*dt,da));
+   slJeepV=Math.min(430,slJeepV+520*dt*Math.min(1,l));
+  }else slJeepV=Math.max(0,slJeepV-600*dt);
+  if(j.fuel<=0){slJeepV=Math.max(0,slJeepV-500*dt);
+   if(slJeepV>0&&Math.random()<.1)msg('Tanken är tom — jeepen rullar ut. Fyll en bensindunk!')}
+  if(slJeepV>2){
+   const nx=j.x+Math.cos(j.a)*slJeepV*dt,ny=j.y+Math.sin(j.a)*slJeepV*dt;
+   const corners=[[42,18],[42,-18],[-42,18],[-42,-18]].map(([cx,cy])=>{
+    const ca=Math.cos(j.a),sa=Math.sin(j.a);
+    return[nx+cx*ca-cy*sa,ny+cx*sa+cy*ca]});
+   if(corners.some(([cx,cy])=>blocked(cx,cy,10)||inWater(cx,cy))){
+    if(slJeepV>150){j.hp=Math.max(0,j.hp-8);try{snd('hurt')}catch(e){}
+     msg('Krock! Jeepens skick '+Math.round(j.hp)+'%')}
+    slJeepV=0;
+   }else{
+    j.x=nx;j.y=ny;j.fuel=Math.max(0,j.fuel-dt*.55);
+    if(Math.random()<.25)slNoise(700);
+    if(typeof mobs!=='undefined')for(const m of mobs){
+     if(m.dead||m.t>1)continue;
+     if(Math.hypot(m.x-j.x,m.y-j.y)<72&&slJeepV>90){
+      hitMob(m,26);j.hp=Math.max(0,j.hp-2);
+      if(!m.dead){const a=Math.atan2(m.y-j.y,m.x-j.x);
+       for(let i=0;i<6;i++)move(m,Math.cos(a)*22,Math.sin(a)*22,1)}
+      msg('Du körde på en zombie! Jeepens skick '+Math.round(j.hp)+'%');
+     }}
+    saveSL();
+   }
+  }
+  P.x=j.x;P.y=j.y;P.face=j.a;P.px=P.x;P.py=P.y;
+  if(Math.random()<.3)drawHUD();
+ }catch(e){}
+},50);
+/* jeep-bensin sparas exakt: utgång, utloggning, omladdning */
+try{addEventListener('beforeunload',()=>saveSL());
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)saveSL()});
+ setInterval(()=>{if(slInJeep>=0)saveSL()},1000);}catch(e){}
+
+/* v7 uppdateringsruta (Robin bugg: försvann ej): tydlig X/Stäng, minns stängning per version */
+try{
+ const slUpdBox=(title,body,btnTxt,onBtn)=>{
+  document.querySelectorAll('#updBox').forEach(e=>e.remove());
+  const box=document.createElement('div');box.id='updBox';
+  box.setAttribute('role','dialog');box.setAttribute('aria-label',title);
+  box.style.cssText='position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:rgba(5,8,5,.55);padding:16px;box-sizing:border-box';
+  const inner=document.createElement('div');
+  inner.style.cssText='position:relative;max-width:min(440px,92vw);max-height:86vh;overflow:auto;background:linear-gradient(#241a12,#140d09);border:1px solid #8a6a3a;border-radius:14px;padding:18px 18px 14px;color:#f3e6cf;font-family:system-ui;box-shadow:0 12px 40px rgba(0,0,0,.7)';
+  const x=document.createElement('button');x.type='button';x.textContent='✕';
+  x.setAttribute('aria-label','Stäng');
+  x.style.cssText='position:absolute;top:6px;right:6px;width:40px;height:40px;border:0;border-radius:10px;background:rgba(255,255,255,.08);color:#ffe9c4;font-size:19px;font-weight:800;cursor:pointer';
+  const h=document.createElement('h2');h.textContent=title;h.style.cssText='margin:0 44px 8px 0;font-size:19px';
+  const p=document.createElement('p');p.textContent=body;p.style.cssText='margin:0 0 14px;line-height:1.45;font-size:14px';
+  const row=document.createElement('div');row.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
+  const main=document.createElement('button');main.type='button';main.textContent=btnTxt;
+  main.style.cssText='flex:1;min-height:44px;border:0;border-radius:10px;background:linear-gradient(#e8b34a,#b97f22);color:#241505;font-weight:800;font-size:15px;cursor:pointer;padding:0 14px';
+  const closeBtn=document.createElement('button');closeBtn.type='button';closeBtn.textContent='Stäng';
+  closeBtn.style.cssText='flex:1;min-height:44px;border:1px solid #8a6a3a;border-radius:10px;background:rgba(255,255,255,.06);color:#ffe9c4;font-weight:700;font-size:15px;cursor:pointer;padding:0 14px';
+  const close=()=>box.remove();
+  x.onclick=close;closeBtn.onclick=close;
+  main.onclick=()=>{close();if(onBtn)onBtn()};
+  box.addEventListener('pointerdown',e=>{if(e.target===box)close()});
+  inner.append(x,h,p,row);row.append(main,closeBtn);box.append(inner);
+  document.body.append(box);return box;
+ };
+ showUpd=function(v,note){
+  try{if(Number(localStorage.getItem('sl_upd_dismissed'))>=v)return}catch(e){}
+  slUpdBox('Ny version v'+v+' av Sista Ljuset',
+   (note||'Spelet har fått nya saker och fixar.')+' Du har version v'+BUILD+'. Din hjälte sparas innan spelet laddas om.',
+   'Uppdatera nu',()=>{
+    try{localStorage.setItem('sl_upd_dismissed',String(v));sessionStorage.setItem('mv_upd',String(v))}catch(e){}
+    if(typeof hero!=='undefined'&&hero){try{dirty=1}catch(e){}
+     Promise.resolve(save()).catch(()=>{}).then(()=>updReload(v))}
+    else updReload(v);
+   });
+  const box=document.querySelector('#updBox');
+  if(box)box.querySelectorAll('button').forEach(b=>{
+   if(b.textContent==='Stäng'||b.textContent==='✕'){
+    const old=b.onclick;b.onclick=()=>{try{localStorage.setItem('sl_upd_dismissed',String(v))}catch(e){}old()}}});
+ };
+ showPatchNotes=function(h,v,note){
+  try{if(Number(localStorage.getItem('sl_patch_seen'))>=v)return}catch(e){}
+  const done=()=>{try{localStorage.setItem('sl_patch_seen',String(v))}catch(e){}};
+  slUpdBox('Nyheter i Sista Ljuset v'+v,note||'','Fortsätt spela',done);
+  const box=document.querySelector('#updBox');
+  if(box)box.querySelectorAll('button').forEach(b=>{
+   const old=b.onclick;b.onclick=()=>{done();old()}});
+ };
+}catch(e){}
+
 })();

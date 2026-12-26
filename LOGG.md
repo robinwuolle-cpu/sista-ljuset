@@ -1,5 +1,16 @@
 # Arbetslogg · Sista Ljuset
 
+## v7 — 2026-12-26 · Muse (Baxter) · Små staplar, bett vid grepp, jeep med bensin
+- HUD omgjord efter Robins avvisning av v5-formen: inga ikoner runt karaktären, ingen Mat-knapp. Hunger/törst som små tunna staplar uppe till vänster vid livstapeln (liten 🍗/💧), infektion ☣-stapel bara när >0. Gul under 30 %, röd/pulserande under 15 %. Tryck stapel äter/dricker/tar medicin med exakt procent.
+- Grön Poison-kontur på själva figuren (ingen oval), bara vid infektion >0, synk till andra via lk.slInf.
+- Mörkervalv-rester städade: present/pokal/spellknappar/potion dolda, Demoninvasion/Mal'Zareth/Molntopparna/Kronstad/Lindbyn/valvmonster/arena/raid/dungeon-meddelanden filtreras ur chatt/system, meny svept, husskyltar visar husnamn (inte undefined).
+- Bettregel 1: klösning skadar utan infektion. Bett/infektion bara vid grepp när stilla/omringad/svag, med varning "Zombien greppar dig — knuffa eller spring loss!", chans att springa/knuffa loss, kläder minskar grepp och skada.
+- Jeep: 5 sällsynta jeepar (militärgrön/röd/blå/sand/svart) vid verkstad/industri, bondgård, hamn, polis/centrum. Gå in/ur med interact, kör joystick/WASD, kollision hus/älv, över bron, ljud lockar zombies, påkörning skadar zombie + jeep. Tankmätare över jeepen när man sitter i, förbrukning vid körning, tom tank stannar. Bensindunkar i verkstad/industri/hamn/bondgård + bensinmack vid industri, fyll +45 % via interact.
+- Varje jeep sparar exakt bensin, position, färg och skada lokalt vid urstigning/utloggning/omladdning — testat 37 % bensin + 73 % skick kvar efter omladdning, ingen reset till full. Jeep/bas är lokala per klient, ej delad multiplayer-synk ännu.
+- Uppdateringsruta fixad: tydlig ✕/Stäng, Sista Ljuset-text, minns stängning per version och kommer inte tillbaka vid omladdning, blockerar inte efter stängning. Nyhetsruta samma.
+- Att veta: headless-testat 844x390 + 390x844 (staplar små uppe vänster, inga ikoner runt karaktär, ingen present/pokal/spell/demonchatt, grön figurkontur utan oval, klösning utan infektion, grepp ger bett, flykt undviker bett, vapen fungerar, zombiegrupp kvar efter hus in/ut, jeep färger/körning/bro/kollision/tom tank/fyll dunk/zombie hör+skadas, 37 % efter omladdning, uppdateringsruta öppna/stäng/omladdning, inga sidfel). Riktig iPhone/multiplayer återstår Robins test.
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 7), index.html (?v=7), version.json, LOGG.md
+
 ## v6 — 2026-12-26 · Muse (Baxter) · Vapen och försvar
 - Start med händer/knuff. Närstrid: kniv snabb/tyst/kort, kofot öppnar låsta skåp (+material), baseballträ/hammare knuffar hårt, yxa stark/långsam och hugger material ur träd, machete sällsynt/snabb/stark.
 - Pilbåge/armborst tysta, pilar återanvänds ibland. Pistol/hagelgevär (5 hagel)/gevär sällsynta i polisstationen, högljudda — skott lockar zombies inom 750–950 px, ammo nästan aldrig tillbaka i Älvudden (168 h).
