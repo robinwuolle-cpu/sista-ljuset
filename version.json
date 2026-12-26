@@ -1,1 +1,7 @@
-{"name": "Sista Ljuset", "v": 13, "version": 13, "label": "v13 — Positionen sparas", "note": "Buggfix: du vaknar nu exakt där du loggade ut eller laddade om, även efter uppdatering, inne i hus, i jeepen eller i basen. Startplatsen är bara för nya hjältar och efter död."}
+{
+ "name": "Sista Ljuset",
+ "v": 15,
+ "version": 15,
+ "label": "v15 — Block/knuff-animation, zombieljud i lager, vapen-items på attackknappen",
+ "note": "Jeepen i 18 vinklar är med. BLOCK visar blockpose och knuffar zombien mjukt bakåt. Zombies stönar realistiskt i lager. Vapen är riktiga items i väskan och equipat vapen syns på attackknappen. Slagna zombies rycker till med blod och skadat stön i stället för att teleporteras, och döda zombies ramlar ner på marken."
+}

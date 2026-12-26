@@ -244,15 +244,8 @@ try{const _fa=findAct;findAct=function(){
  try{
   if(hero&&P.dead<=0&&Z&&(Z.z==='lindbyn'||inHouse()>=0)){
    const l=nearLoot();
-   if(l)return{k:'sl',l:l.n,f:()=>{SL2.lootTaken[l.id]=Date.now();
-     if(l.k==='weapon'){SL2.weapon={k:l.w,dur:100};msg('Vapen: '+SLWEAPONS[l.w].n+' — '+SLWEAPONS[l.w].d)}
-     else if(l.k==='arrows'){SL2.arrows+=3;msg('Du tog 3 pilar · pilar kan återanvändas')}
-     else if(l.k==='cloth'){SL2.cloth=Math.min(3,SL2.cloth+1);msg('Tjocka kläder på — bett gör mindre skada ('+SL2.cloth+'/3)')}
-     else if(l.k==='fuel'){SL2.fuelCan=(SL2.fuelCan||0)+1;msg('Du tog en bensindunk · dunkar '+SL2.fuelCan+' · fyll jeepen vid bilen')}
-     else{SL2[l.k]=(SL2[l.k]||0)+1;
-     msg('Du tog: '+({food:'mat',water:'vatten',med:'medicin',mat:'material',book:'bok',ammo:'ammunition',fuel:'bensindunk'}[l.k]||l.k)
-       +' · loot kommer tillbaka långsamt')}
-     try{snd('coin')}catch(e){}saveSL();drawHUD()}};
+   if(l)return{k:'sl',l:'Sök: '+l.n.replace(/^Ta |^Plocka |^Fyll /,''),f:()=>{
+     slLootOpen('loot',{},'Loot — '+l.n.replace(/^Ta |^Plocka |^Fyll /,''))}};
    if(SL2.weapon.k==='yxa'&&Z.z==='lindbyn'&&Z.decor){
     const tr=Z.decor.find(d=>(d.k==='barr'||d.k==='pil')&&Math.hypot(d.x-P.x,d.y-P.y)<76);
     if(tr){const id='tree'+Math.round(tr.x)+'_'+Math.round(tr.y);
@@ -288,7 +281,7 @@ try{const _fa=findAct;findAct=function(){
         else msg('Verkstaden behöver 2 material. Leta i verkstad/industri/lager.');
         saveSL();drawHUD()}};
       if(Math.hypot(6*T-P.x,9*T-P.y)<110)
-       return{k:'sl',l:'Förråd: lägg in mat/vatten/medicin/material',f:()=>{
+       return{k:'sl',l:'Öppna förrådet',f:()=>{slLootOpen('store',{},'Basens förråd');return;
         for(const k of['food','water','med','mat']){SL2.store[k]+=SL2[k]||0;SL2[k]=0}
         msg('Förråd: mat '+SL2.store.food+' · vatten '+SL2.store.water
           +' · medicin '+SL2.store.med+' · material '+SL2.store.mat);
@@ -304,7 +297,7 @@ try{const _da=doAct;doAct=function(){if(typeof ACT!=='undefined'&&ACT&&ACT.k==='
 try{const _hp=hurtP;hurtP=function(d,pvp,src,dot){
  const before=P?P.hp:0;
  if(!dot&&window.SLblocking&&window.SLblocking()&&(SL2.stam??100)>0)d*=.35;
- if(!pvp&&!dot&&SL2.cloth>0&&typeof mobs!=='undefined'&&mobs.some(m=>!m.dead&&m.t<=1&&Math.hypot(m.x-P.x,m.y-P.y)<95))d=d*(1-.12*SL2.cloth);
+ if(!pvp&&!dot&&SL2.cloth>0&&SL2.clothOn!==0&&typeof mobs!=='undefined'&&mobs.some(m=>!m.dead&&m.t<=1&&Math.hypot(m.x-P.x,m.y-P.y)<95))d=d*(1-.12*SL2.cloth);
  const r=_hp.call(this,d,pvp,src,dot);
  try{if(!dot&&!slBiting&&typeof mobs!=='undefined'&&mobs.some(m=>!m.dead&&m.t===1&&Math.hypot(m.x-P.x,m.y-P.y)<95)&&P.hp<before){
    const now=Date.now();if(now-slClawMsg>9000){slClawMsg=now;msg('Klösning! Skada men ingen infektion — bett sker bara om zombien får grepp om dig.')}}}catch(e){}
@@ -324,6 +317,9 @@ try{const _die=die;die=function(pvp){
    weapon:SL2.weapon&&SL2.weapon.k!=='hander'?{k:SL2.weapon.k,dur:SL2.weapon.dur}:null,
    bag:(hero&&hero.bag)?hero.bag.splice(0):[]};
   SL2.corpses.push(corpse);if(SL2.corpses.length>3)SL2.corpses.shift();
+  try{if(hero&&hero.eq&&hero.eq.vapen&&hero.eq.vapen.slW){
+   corpse.bag.push(hero.eq.vapen);hero.eq.vapen=null;SL2.eqW=null;
+   SL2.weapons=SL2.weapons.filter(x=>x.id!==corpse.bag[corpse.bag.length-1].id)}}catch(e){}
   SL2.food=0;SL2.water=0;SL2.med=0;SL2.mat=0;SL2.book=0;SL2.ammo=0;SL2.arrows=0;
   SL2.cloth=0;SL2.fuelCan=0;SL2.weapon={k:'hander',dur:100};
   SL2.skill=1;SL2.inf=Math.min(SL2.inf,25);
@@ -380,7 +376,7 @@ function drawHUD(){
    +'<button id="slClock" aria-label="Plundringstid och bas"></button>'
    +'<button class="slBar" data-sl="stam" aria-label="Ork, block"><span class="ic">⚡</span><span class="slTr"><span class="slFl"></span></span></button>'
    +'<div id="slGrab" hidden>⚠️ Zombien greppar dig — Tryck BLOCK! (eller spring loss)</div>'
-   +'<div id="slWep"></div>';
+;
   const bars=document.querySelector('.bars');
   const xp=bars?bars.querySelector('.xp'):null;
   if(bars&&xp)bars.insertBefore(hudEl.querySelector('#slBars'),xp.nextSibling);
@@ -409,10 +405,7 @@ function drawHUD(){
  bar('stam',SL2.stam??100,(SL2.stam??100)<25?'#ff5a4d':'#7ad06a',(SL2.stam??100)<25);
  bar('med',SL2.inf,SL2.inf>=75?'#ff5a4d':SL2.inf>=40?'#ffd23d':'#8fd14a',SL2.inf>=75);
  if(slBars.med)slBars.med.style.display=SL2.inf>0?'':'none';
- const wepEl=hudEl.querySelector('#slWep');if(wepEl){const w=SLWEAPONS[SL2.weapon.k]||SLWEAPONS.hander;
-  wepEl.style.display=SL2.weapon.k==='hander'?'none':'';
-  wepEl.textContent=w.icon+' '+w.n+' '+Math.round(SL2.weapon.dur)+'%'
-   +(w.ammo==='arrows'?' · pilar '+SL2.arrows:w.ammo==='ammo'?' · ammo '+SL2.ammo:'')}
+ const wepEl=hudEl.querySelector('#slWep');if(wepEl)wepEl.remove();
  if(slClock){slClock.textContent=raidOpen()?'⚠️🕗 20:00–22:30':'🕗 20:00–22:30';
   slClock.style.borderColor=raidOpen()?'#ff5a4d':'rgba(255,210,120,.4)';
   slClock.style.color=raidOpen()?'#ffb1a1':'#ffe9c4';}
@@ -498,7 +491,14 @@ function slNoise(rad){
 function slWear(w){
  if(!w.wear)return;
  SL2.weapon.dur-=w.wear*(SL2.book>0?.7:1);
+ try{const it=hero&&hero.eq&&hero.eq.vapen;
+  if(it&&it.slW){it.dur=SL2.weapon.dur;
+   const rec=SL2.weapons&&SL2.weapons.find(x=>x.id===it.id);
+   if(rec)rec.dur=it.dur}}catch(e){}
  if(SL2.weapon.dur<=0){msg(w.n+' gick sönder! Attackknappen knuffar/slår tills du hittar ett nytt vapen.');
+  try{if(hero&&hero.eq&&hero.eq.vapen&&hero.eq.vapen.slW){
+   SL2.weapons=SL2.weapons.filter(x=>x.id!==hero.eq.vapen.id);
+   hero.eq.vapen=null;SL2.eqW=null;dirty=1}}catch(e){}
   SL2.weapon={k:'hander',dur:100}}
  saveSL();
 }
@@ -528,7 +528,7 @@ try{const _atk=attack;attack=function(tg){
     &&Math.abs(angDiff(Math.atan2(m.y-P.y,m.x-P.x),P.face))<1.2&&losClear(P.x,P.y,m.x,m.y)){
    hitMob(m,D);hit++;
    if(!m.dead&&w.knock){const a=Math.atan2(m.y-P.y,m.x-P.x);
-    for(let i=0;i<6;i++)move(m,Math.cos(a)*w.knock/6,Math.sin(a)*w.knock/6,1);m.hit=.2}}
+    slStagger(m,a,w.knock*1.55);m.hit=.2}}
   for(const q of sphPeers(P.x,P.y,w.rng))if(enemyPeer(q)&&Math.hypot(q.x-P.x,q.y-P.y)<w.rng+14
     &&Math.abs(angDiff(Math.atan2(q.y-P.y,q.x-P.x),P.face))<1.2&&losClear(P.x,P.y,q.x,q.y)){
    pvpHit(q,D*(.85+Math.random()*.3));hit++}
@@ -619,10 +619,13 @@ function slBreakGrab(){
  if((SL2.stam??100)<10){msg('Orken är slut — BLOCK orkar inte bryta greppet! Spring!');return false}
  SL2.stam=Math.max(0,SL2.stam-25);slGrabT=0;slGrabCd=now+3500;
  const grabEl=hudEl?hudEl.querySelector('#slGrab'):null;if(grabEl)grabEl.hidden=true;
+ slKnockT0=Date.now();
  if(typeof mobs!=='undefined')for(const m of mobs){
   if(m.dead||m.t>1||Math.hypot(m.x-P.x,m.y-P.y)>=130)continue;
-  const a=Math.atan2(m.y-P.y,m.x-P.x);
-  for(let i=0;i<7;i++)move(m,Math.cos(a)*20,Math.sin(a)*20,1)}
+  const a=Math.atan2(m.y-P.y,m.x-P.x);slKnockDir=a;
+  slStagger(m,a,300); /* mjuk stappling bakåt, aldrig teleport */
+  try{slKnockZombie(m,a)}catch(e){}}
+ try{snd('hit')}catch(e){}
  msg('BLOCK! Du knuffade zombien tillbaka och bröt greppet — ingen infektion. Ork '+Math.round(SL2.stam)+'%');
  try{snd('ready')}catch(e){}saveSL();drawHUD();return true;
 }
@@ -678,7 +681,7 @@ setInterval(()=>{
    if(grabEl&&slGrabT<=.2)grabEl.hidden=true;return}
   const surrounded=near.length>=2, still=speed<35, weak=P.hp<(typeof S!=='undefined'&&S.mhp?S.mhp*.3:40);
   if(surrounded||still||weak){
-   const rate=(near.length>=3?1.7:near.length===2?1.25:.75)*(weak?1.3:1)/(1+.3*SL2.cloth);
+   const rate=(near.length>=3?1.7:near.length===2?1.25:.75)*(weak?1.3:1)/(1+.3*(SL2.clothOn===0?0:SL2.cloth));
    slGrabT+=.2*rate;
   }else slGrabT=Math.max(0,slGrabT-.2); /* rör du dig/knuffar dig loss bryts greppet */
   if(grabEl)grabEl.hidden=slGrabT<=.25;
@@ -716,47 +719,87 @@ LOOT.push({id:'fuel_mack',z:'lindbyn',x:158,y:108,k:'fuel',n:'Fyll bensindunk ·
 RESPAWN_H.fuel=24;
 try{const _gen=GEN11.lindbyn;GEN11.lindbyn=function(Z,R,carve,P2){_gen.apply(this,arguments);
  Z.labels.push({x:158*T,y:106.4*T,t:'⛽ Bensinmack'});}}catch(e){}
+/* v14 jeep som figur: 18 vinklar var 20:e grad, snett uppifrån med höjd/sidor,
+   för-renderad sprite-cache per färg+vinkel. Rotorsak lagg/flimmer: platt toppvy
+   ritades om med gradient varje frame + fysik på 50 ms-intervall (20 fps mot
+   60 fps rendering = jitter) + saveSL() till localStorage varje fysik-tick. */
+const slJeepCache={};
+function slJeepSprite(colIdx,angIdx){
+ const key=colIdx+'_'+angIdx;
+ if(slJeepCache[key])return slJeepCache[key];
+ const col=SLJEEP_COLS[colIdx%SLJEEP_COLS.length][1];
+ const a=angIdx*Math.PI/9,fx=Math.cos(a),fy=Math.sin(a),sx=-fy,sy=fx;
+ const c=document.createElement('canvas');c.width=180;c.height=180;
+ const q=c.getContext('2d');q.translate(90,96);
+ const H=20; /* karosshöjd uppåt på skärmen */
+ const pt=(fwd,side,up)=>[fx*fwd+sx*side,fy*fwd*.82+sy*side*.82-(up||0)];
+ const poly=(pts,fill,stroke)=>{q.beginPath();pts.forEach((p,i)=>i?q.lineTo(p[0],p[1]):q.moveTo(p[0],p[1]));
+  q.closePath();q.fillStyle=fill;q.fill();
+  if(stroke){q.strokeStyle=stroke;q.lineWidth=2;q.stroke()}};
+ const shade=(hex,f)=>{const n=parseInt(hex.slice(1),16);
+  return 'rgb('+Math.round((n>>16&255)*f)+','+Math.round((n>>8&255)*f)+','+Math.round((n&255)*f)+')'};
+ /* skugga */
+ q.fillStyle='rgba(0,0,0,.32)';q.beginPath();q.ellipse(0,20,56,18,0,0,6.29);q.fill();
+ /* sidor (mörkare) mellan botten och topp */
+ poly([pt(52,-23,0),pt(52,23,0),pt(52,23,H),pt(52,-23,H)],shade(col,.62),'rgba(0,0,0,.4)');
+ poly([pt(-52,23,0),pt(52,23,0),pt(52,23,H),pt(-52,23,H)],shade(col,.78),'rgba(0,0,0,.35)');
+ poly([pt(-52,-23,0),pt(-52,23,0),pt(-52,23,H),pt(-52,-23,H)],shade(col,.55),'rgba(0,0,0,.4)');
+ poly([pt(-52,-23,0),pt(52,-23,0),pt(52,-23,H),pt(-52,-23,H)],shade(col,.88),'rgba(0,0,0,.3)');
+ /* topp: motorhuv, flak */
+ poly([pt(-52,-23,H),pt(52,-23,H),pt(52,23,H),pt(-52,23,H)],col,'rgba(0,0,0,.5)');
+ poly([pt(16,-20,H+1),pt(50,-20,H+1),pt(50,20,H+1),pt(16,20,H+1)],shade(col,1.12));
+ poly([pt(-50,-19,H+1),pt(-20,-19,H+1),pt(-20,19,H+1),pt(-50,19,H+1)],'rgba(0,0,0,.30)');
+ /* hytt med tak + vindrutor, högre än karossen */
+ const CH=H+17;
+ poly([pt(-18,-19,H),pt(14,-19,H),pt(14,-19,CH),pt(-18,-19,CH)],shade(col,.8),'rgba(0,0,0,.4)');
+ poly([pt(-18,19,H),pt(14,19,H),pt(14,19,CH),pt(-18,19,CH)],shade(col,.68),'rgba(0,0,0,.4)');
+ poly([pt(14,-19,H),pt(14,19,H),pt(10,17,CH),pt(10,-17,CH)],'rgba(165,215,240,.92)','rgba(0,0,0,.45)');
+ poly([pt(-18,-19,H),pt(-18,19,H),pt(-15,17,CH),pt(-15,-17,CH)],'rgba(120,170,200,.8)','rgba(0,0,0,.4)');
+ poly([pt(-15,-17,CH),pt(10,-17,CH),pt(10,17,CH),pt(-15,17,CH)],shade(col,1.05),'rgba(0,0,0,.55)');
+ /* grill + strålkastare fram, reservhjul bak */
+ poly([pt(52,-14,2),pt(52,14,2),pt(52,14,H-2),pt(52,-14,H-2)],'#22242a');
+ for(const sd of[-15,15]){const p=pt(53,sd,H*.55);q.fillStyle='#ffe9a8';
+  q.beginPath();q.arc(p[0],p[1],4.5,0,6.29);q.fill()}
+ const rp=pt(-54,0,H*.55);q.fillStyle='#17181a';q.beginPath();q.arc(rp[0],rp[1],11,0,6.29);q.fill();
+ q.fillStyle='#3c3f44';q.beginPath();q.arc(rp[0],rp[1],5,0,6.29);q.fill();
+ slJeepCache[key]=c;return c;
+}
 function drawJeep(j){
- const col=SLJEEP_COLS[j.col%SLJEEP_COLS.length][1];
- g.save();g.translate(j.x,j.y);
- g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(0,16,52,16,0,0,6.29);g.fill();
- g.rotate(j.a);
- const rr=(x,y,w,h,r)=>{g.beginPath();g.roundRect(x,y,w,h,r)};
- /* hjul */
- g.fillStyle='#17181a';
- for(const [wx,wy] of [[-34,-26],[26,-26],[-34,16],[26,16]]){rr(wx,wy,24,11,4);g.fill();
-  g.fillStyle='#3c3f44';g.beginPath();g.arc(wx+12,wy+5.5,4,0,6.29);g.fill();g.fillStyle='#17181a'}
- /* kaross */
- const gr=g.createLinearGradient(0,-24,0,24);gr.addColorStop(0,col);gr.addColorStop(.5,col);gr.addColorStop(1,'#00000055');
- g.fillStyle=col;rr(-52,-23,104,46,10);g.fill();
- g.fillStyle=gr;rr(-52,-23,104,46,10);g.fill();
- g.strokeStyle='rgba(0,0,0,.55)';g.lineWidth=2;rr(-52,-23,104,46,10);g.stroke();
- /* motorhuv + grill + strålkastare */
- g.fillStyle='rgba(255,255,255,.14)';rr(18,-20,30,40,7);g.fill();
- g.fillStyle='#22242a';rr(46,-15,7,30,3);g.fill();
- g.fillStyle='#ffe9a8';g.beginPath();g.arc(50,-16,4.5,0,6.29);g.arc(50,16,4.5,0,6.29);g.fill();
- /* hytt med vindruta */
- g.fillStyle='#1d2126';rr(-14,-19,34,38,7);g.fill();
- g.fillStyle='rgba(160,210,235,.75)';rr(8,-16,10,32,4);g.fill();
- g.fillStyle='rgba(120,170,200,.55)';rr(-12,-16,8,32,3);g.fill();
- g.strokeStyle='rgba(0,0,0,.6)';g.lineWidth=2;rr(-14,-19,34,38,7);g.stroke();
- /* flak + reservhjul bak */
- g.fillStyle='rgba(0,0,0,.28)';rr(-48,-18,30,36,6);g.fill();
- g.fillStyle='#17181a';g.beginPath();g.arc(-52,0,11,0,6.29);g.fill();
- g.fillStyle='#3c3f44';g.beginPath();g.arc(-52,0,5,0,6.29);g.fill();
+ const angIdx=((Math.round(j.a/(Math.PI/9))%18)+18)%18;
+ const spr=slJeepSprite(j.col,angIdx);
+ const x=Math.round(j.x),y=Math.round(j.y);
+ /* hjul som snurrar (billigt, utanför cachen) */
+ g.save();g.translate(x,y);
+ const fx=Math.cos(j.a),fy=Math.sin(j.a),sx=-fy,sy=fx;
+ for(const [fwd,side] of [[34,-24],[34,24],[-34,-24],[-34,24]]){
+  const wx=fx*fwd+sx*side,wy=fy*fwd*.82+sy*side*.82+8;
+  g.fillStyle='#141518';g.beginPath();g.ellipse(wx,wy,11,9,j.a,0,6.29);g.fill();
+  g.strokeStyle='#4a4e55';g.lineWidth=2.5;const wa=(j.odo||0)/11;
+  g.beginPath();g.moveTo(wx-Math.cos(wa)*7,wy-Math.sin(wa)*6);
+  g.lineTo(wx+Math.cos(wa)*7,wy+Math.sin(wa)*6);g.stroke();
+  g.fillStyle='#6a6e75';g.beginPath();g.arc(wx,wy,2.6,0,6.29);g.fill()}
+ /* mjuk interpolation: liten restrotation mellan 20-gradersstegen */
+ let da=j.a-angIdx*Math.PI/9;while(da>Math.PI)da-=6.283;while(da<-Math.PI)da+=6.283;
+ g.rotate(da);g.drawImage(spr,-90,-96);g.rotate(-da);
+ /* förare syns i hytten */
+ if(slInJeep>=0&&SL2.jeeps[slInJeep]===j){
+  const dx=fx*-2,dy=fy*-2*.82-34;
+  g.fillStyle='#7a4a2e';g.beginPath();g.arc(dx,dy,8,0,6.29);g.fill();
+  g.fillStyle='#e8b98a';g.beginPath();g.arc(dx,dy+2,6,0,6.29);g.fill();
+  g.fillStyle='#3a5a8a';g.beginPath();g.ellipse(dx,dy+11,9,6,0,0,6.29);g.fill()}
  /* skador */
  if(j.hp<60){g.strokeStyle='rgba(20,16,12,.7)';g.lineWidth=2;
-  g.beginPath();g.moveTo(-30,-14);g.lineTo(-12,2);g.lineTo(-26,14);g.stroke();
-  if(j.hp<30){g.beginPath();g.moveTo(24,-16);g.lineTo(38,0);g.lineTo(26,16);g.stroke()}}
+  g.beginPath();g.moveTo(-26,-26);g.lineTo(-8,-10);g.lineTo(-22,2);g.stroke()}
  g.restore();
  if(slInJeep>=0&&SL2.jeeps[slInJeep]===j){
-  g.save();g.fillStyle='rgba(0,0,0,.55)';g.beginPath();g.roundRect(j.x-34,j.y-58,68,13,6);g.fill();
+  g.save();g.fillStyle='rgba(0,0,0,.55)';g.beginPath();g.roundRect(x-34,y-72,68,13,6);g.fill();
   g.fillStyle=j.fuel<15?'#ff5a4d':'#ffb03a';
-  g.beginPath();g.roundRect(j.x-31,j.y-55,62*Math.max(0,Math.min(100,j.fuel))/100,7,4);g.fill();
+  g.beginPath();g.roundRect(x-31,y-69,62*Math.max(0,Math.min(100,j.fuel))/100,7,4);g.fill();
   g.fillStyle='#fff';g.font='700 9px system-ui';g.textAlign='center';
-  g.fillText('⛽ '+Math.round(j.fuel)+'%',j.x,j.y-47);g.restore();
+  g.fillText('⛽ '+Math.round(j.fuel)+'%',x,y-61);g.restore();
  }
 }
+window.SLjeepSprite=slJeepSprite;
 try{const _ve=v5Ents;v5Ents=function(ents,vis,tm){_ve.apply(this,arguments);
  try{if(Z&&Z.z==='lindbyn')for(const j of SL2.jeeps)
   if(vis({x:j.x,y:j.y},140))ents.push({y:j.y+22,d:()=>drawJeep(j)})}catch(e){}}}catch(e){}
@@ -784,7 +827,9 @@ try{const _fa2=findAct;findAct=function(){
  }catch(e){}
  return _fa2.apply(this,arguments);
 }}catch(e){}
-setInterval(()=>{
+let slJeepLastT=0,slJeepSaveT=0;
+(function slJeepLoop(ts){requestAnimationFrame(slJeepLoop);
+ const dt=Math.min(.05,Math.max(.001,((ts||0)-slJeepLastT)/1000||.016));slJeepLastT=ts||0;
  try{
   if(slInJeep<0||!hero||!P||P.dead>0||!Z||Z.z!=='lindbyn')return;
   const j=SL2.jeeps[slInJeep];if(!j){slInJeep=-1;return}
@@ -794,7 +839,7 @@ setInterval(()=>{
    if(keys.has('d')||keys.has('arrowright'))mx+=1;
    if(keys.has('w')||keys.has('arrowup'))my-=1;
    if(keys.has('s')||keys.has('arrowdown'))my+=1}
-  const l=Math.hypot(mx,my),dt=.05;
+  const l=Math.hypot(mx,my);
   if(l>.15&&j.fuel>0){
    const ta=Math.atan2(my,mx);
    let da=ta-j.a;while(da>Math.PI)da-=6.283;while(da<-Math.PI)da+=6.283;
@@ -813,23 +858,23 @@ setInterval(()=>{
      msg('Krock! Jeepens skick '+Math.round(j.hp)+'%')}
     slJeepV=0;
    }else{
-    j.x=nx;j.y=ny;j.fuel=Math.max(0,j.fuel-dt*.55);
-    if(Math.random()<.25)slNoise(700);
+    j.x=nx;j.y=ny;j.odo=(j.odo||0)+slJeepV*dt;j.fuel=Math.max(0,j.fuel-dt*.55);
+    if(Math.random()<dt*5)slNoise(700);
     if(typeof mobs!=='undefined')for(const m of mobs){
      if(m.dead||m.t>1)continue;
      if(Math.hypot(m.x-j.x,m.y-j.y)<72&&slJeepV>90){
-      hitMob(m,26);j.hp=Math.max(0,j.hp-2);
+      window._slHitKind='jeep';hitMob(m,26);window._slHitKind=null;
+      j.hp=Math.max(0,j.hp-2);
       if(!m.dead){const a=Math.atan2(m.y-j.y,m.x-j.x);
-       for(let i=0;i<6;i++)move(m,Math.cos(a)*22,Math.sin(a)*22,1)}
+       slStagger(m,a,340)}
       msg('Du körde på en zombie! Jeepens skick '+Math.round(j.hp)+'%');
      }}
-    saveSL();
+    if(Date.now()-slJeepSaveT>1000){slJeepSaveT=Date.now();saveSL()}
    }
   }
   P.x=j.x;P.y=j.y;P.face=j.a;P.px=P.x;P.py=P.y;
-  if(Math.random()<.3)drawHUD();
  }catch(e){}
-},50);
+})();
 /* jeep-bensin sparas exakt: utgång, utloggning, omladdning */
 try{addEventListener('beforeunload',()=>saveSL());
  document.addEventListener('visibilitychange',()=>{if(document.hidden)saveSL()});
@@ -892,14 +937,16 @@ try{const _fa3=findAct;findAct=function(){
  try{
   if(hero&&P.dead<=0&&Z){
    slPruneCorpses();const c=SL2.corpses.find(c=>c.z===Z.z&&!slCorpseEmpty(c)&&Math.hypot(c.x-P.x,c.y-P.y)<85);
-   if(c)return{k:'sl',l:'Plocka upp din bag vid kroppen',f:()=>{
+   if(c)return{k:'sl',l:'Sök kroppen / bagen',f:()=>{slLootOpen('corpse',{c},'Din kropp / bag');return;
     const got=[];
     for(const k of['food','water','med','mat','book','ammo','arrows','fuelCan']){
      if(c.items[k]>0){SL2[k]=(SL2[k]||0)+c.items[k];got.push(c.items[k]+' '+k);c.items[k]=0}}
     if(c.items.cloth>0){const take=Math.min(3-(SL2.cloth||0),c.items.cloth);
      if(take>0){SL2.cloth+=take;c.items.cloth-=take;got.push(take+' kläder')}}
-    if(c.weapon&&SL2.weapon.k==='hander'){SL2.weapon=c.weapon;
-     got.push(SLWEAPONS[c.weapon.k]?SLWEAPONS[c.weapon.k].n:c.weapon.k);c.weapon=null}
+    if(c.weapon){const it=slWepItem(c.weapon.k,c.weapon.dur);
+     if(it&&hero.bag.length<(typeof BAG!=='undefined'?BAG:20)){
+      hero.bag.push(it);SL2.weapons.push({id:it.id,k:it.slW,dur:it.dur});
+      got.push(it.n+' (i väskan, equipa den)');c.weapon=null}}
     if(c.bag&&c.bag.length&&hero.bag){
      while(c.bag.length&&hero.bag.length<(typeof BAG!=='undefined'?BAG:20))
       {hero.bag.push(c.bag.shift());got.push('sak')}}
@@ -1000,5 +1047,1313 @@ try{
   slUpdBox('Nyheter i Sista Ljuset v'+v,(note||'')+' Rutan stänger sig själv om 12 sekunder.','Fortsätt spela',done,done);
  };
 }catch(e){}
+
+
+/* v15 BLOCK-animation + knuff-animation + realistiskt zombieljud (Robin):
+   - Tryck/håll BLOCK: karaktären hukar med armar/sköld upp i alla 18 vinklar,
+     gnist/skak när klösning träffar blocken. Syns för andra via lk.slBlk.
+   - Lyckad block mot grepp: knuff-animation, zombien stapplar bakåt med
+     flaxande armar, damm, stun/andrum. För sen block = bett som förut.
+   - Zombieljud: proceduralt WebAudio (inga filer): lågt stön/gurgel/andning/
+     käkklick med formanter + distortion, positionsljud (pan/avstånd), varje
+     zombie egen röst/timing. Fler zombies = fler röster i lager, mörkare kör,
+     hjärtslag när många är nära. Tak mot klippning, SETG.sfx respekteras,
+     startar först när AC finns (efter användartryck, iOS). */
+let slBlockHitT=0,slKnockT0=0,slKnockDir=0;const slDust=[];
+window.SLblockAnim=()=>({blocking:!!window.SLblocking&&window.SLblocking(),
+ hitAge:Date.now()-slBlockHitT,knockAge:Date.now()-slKnockT0});
+function slDrawBlockPose(q,x,y,f,tm,knockP){
+ const fx=Math.cos(f),fy=Math.sin(f),sx=-fy,sy=fx;
+ const lunge=knockP>0?Math.sin(Math.min(1,knockP)*Math.PI)*16:0;
+ const bx=x+fx*(24+lunge),by=y-34+fy*10;
+ q.save();
+ /* armar upp mot skölden */
+ q.strokeStyle='#e8b98a';q.lineWidth=7;q.lineCap='round';
+ for(const s of[-1,1]){q.beginPath();q.moveTo(x+sx*13*s,y-42);
+  q.lineTo(bx+sx*15*s,by+8);q.stroke()}
+ /* sköld: välvd platta i ansiktsriktningen, vinkeln följer f (18 vinklar) */
+ /* sköldplanet vinkelrätt mot ansiktsriktningen: bred framifrån/bakifrån,
+    smal kant i profil — följer alla 18 vinklar utan surfbräda */
+ const sw2=7+17*Math.abs(Math.sin(f));
+ q.translate(bx,by);q.rotate(Math.cos(f)*.22);
+ const grd=q.createLinearGradient(-sw2,-30,sw2,30);
+ grd.addColorStop(0,'#aeb8c2');grd.addColorStop(.5,'#6e7884');grd.addColorStop(1,'#454e59');
+ q.fillStyle=grd;q.strokeStyle='#2c333c';q.lineWidth=3;
+ q.beginPath();q.moveTo(0,-31);q.quadraticCurveTo(sw2,-27,sw2,-4);
+ q.quadraticCurveTo(sw2,20,0,31);q.quadraticCurveTo(-sw2,20,-sw2,-4);
+ q.quadraticCurveTo(-sw2,-27,0,-31);q.closePath();
+ q.fill();q.stroke();
+ q.strokeStyle='rgba(255,233,168,.85)';q.lineWidth=2.5;
+ q.beginPath();q.moveTo(0,-24);q.lineTo(0,24);q.stroke();
+ q.fillStyle='#d8b45a';q.beginPath();q.arc(0,0,5,0,6.29);q.fill();
+ q.restore();
+ /* gnist/skak vid träff mot blocken */
+ const age=Date.now()-slBlockHitT;
+ if(age<260){const p=age/260;q.save();q.strokeStyle='rgba(255,220,120,'+(1-p)+')';
+  q.lineWidth=3;q.lineCap='round';
+  for(let i=0;i<7;i++){const a=f+(i-3)*.42,r1=18+p*22,r2=r1+12;
+   q.beginPath();q.moveTo(bx+Math.cos(a)*r1,by+Math.sin(a)*r1*.8);
+   q.lineTo(bx+Math.cos(a)*r2,by+Math.sin(a)*r2*.8);q.stroke()}
+  q.restore()}
+}
+window.SLdrawBlockPose=slDrawBlockPose;
+try{const _dh15=drawHero;drawHero=function(x,y,cls,race,lk,f,wk,sw,spin,hurt,dead,tm,ref){
+ const mine=ref===P,knockAge=Date.now()-slKnockT0;
+ const knockP=mine&&knockAge<520?knockAge/520:0;
+ const blocking=!dead&&(mine?(window.SLblocking&&window.SLblocking()):(lk&&lk.slBlk));
+ if(!blocking&&!knockP)return _dh15.apply(this,arguments);
+ const a=[...arguments];
+ if(blocking){a[1]=y+3;a[6]=0} /* lätt huk, ingen gångcykel */
+ if(knockP){a[0]=x+Math.cos(slKnockDir)*Math.sin(knockP*Math.PI)*13;
+  a[1]=y+Math.sin(slKnockDir)*Math.sin(knockP*Math.PI)*8}
+ const r=_dh15.apply(this,a);
+ try{slDrawBlockPose(g,a[0],a[1],knockP?slKnockDir:f,tm,knockP)}catch(e){}
+ return r}}catch(e){}
+try{const _lk15=lkFull;lkFull=function(){const o=_lk15.apply(this,arguments);
+ try{if(o){if(window.SLblocking&&window.SLblocking())o.slBlk=1;
+  if(Date.now()-slKnockT0<600)o.slKnock=1}}catch(e){}return o}}catch(e){}
+try{const _hp15=hurtP;hurtP=function(d,pvp,src,dot){
+ const before=P?P.hp:0,r=_hp15.apply(this,arguments);
+ try{if(!dot&&window.SLblocking&&window.SLblocking()&&P.hp<before){
+  slBlockHitT=Date.now();try{snd('hit')}catch(e){}}}catch(e){}
+ return r}}catch(e){}
+/* knuff: zombie stapplar bakåt, flaxar, damm, stun = andrum */
+function slKnockZombie(m,ang){
+ const now=Date.now();m.slKnock={t0:now,ang};
+ m.db=m.db||{};m.db.stun={t:1.1,dps:0,tk:.5};
+ for(let i=0;i<10;i++)slDust.push({x:m.x+(Math.random()-.5)*36,
+  y:m.y+8+Math.random()*10,vx:Math.cos(ang)*(30+Math.random()*70),
+  vy:-14-Math.random()*30,t0:now,life:520+Math.random()*380,r:5+Math.random()*9});
+ if(slDust.length>60)slDust.splice(0,slDust.length-60);
+}
+window.SLknockZombie=slKnockZombie;
+try{const _dm15=drawMob;drawMob=function(m,tm){
+ const k=m&&m.slKnock,age=k?Date.now()-k.t0:1e9;
+ if(!k||age>760){const r=_dm15.apply(this,arguments);
+  try{const now=Date.now();for(let i=slDust.length-1;i>=0;i--){const d=slDust[i];
+   const p=(now-d.t0)/d.life;if(p>=1){slDust.splice(i,1);continue}
+   g.save();g.globalAlpha=.34*(1-p);g.fillStyle='#c9b18a';g.beginPath();
+   g.arc(d.x+d.vx*p*.6,d.y+d.vy*p*.6,d.r*(1+p*1.6),0,6.29);g.fill();g.restore()}}catch(e){}
+  return r}
+ const p=age/760,tilt=Math.sin(Math.min(1,p*1.15)*Math.PI)*.5;
+ const back=Math.sin(Math.min(1,p)*Math.PI)*26;
+ g.save();g.translate(m.x+Math.cos(k.ang)*back,m.y+Math.sin(k.ang)*back*.7);
+ g.rotate(tilt*(Math.cos(k.ang)>=0?1:-1));g.translate(-m.x,-m.y);
+ const r=_dm15.apply(this,arguments);g.restore();
+ /* flaxande armar + stjärnor */
+ try{g.save();g.strokeStyle='#7a8a52';g.lineWidth=8;g.lineCap='round';
+  const fl=Math.sin(age/55)*22;
+  for(const s of[-1,1]){g.beginPath();
+   g.moveTo(m.x+Math.cos(k.ang)*back,m.y-38);
+   g.lineTo(m.x+Math.cos(k.ang)*back+s*34,m.y-58+fl*s);g.stroke()}
+  g.fillStyle='#ffe38a';g.font='900 15px system-ui';g.textAlign='center';
+  g.fillText('✦ ✦',m.x+Math.cos(k.ang)*back,m.y-86-Math.sin(p*Math.PI)*8);
+  g.restore()}catch(e){}
+ return r}}catch(e){}
+/* --- realistiskt zombieljud, lager på lager --- */
+const slZom={bus:null,comp:null,voices:0,near:0,gain:0,heart:0,heartT:0,
+ made:0,lastTick:0};
+window.SLzomAudio=slZom;
+function slZomInit(){
+ if(slZom.bus||typeof AC==='undefined'||!AC)return !!slZom.bus;
+ try{if(typeof auInit==='function')auInit();
+  slZom.comp=AC.createDynamicsCompressor();
+  slZom.comp.threshold.value=-16;slZom.comp.ratio.value=12;
+  slZom.comp.attack.value=.004;slZom.comp.release.value=.24;
+  slZom.bus=AC.createGain();slZom.bus.gain.value=0;
+  slZom.bus.connect(slZom.comp);
+  slZom.comp.connect(typeof AUD!=='undefined'&&AUD.sfx?AUD.sfx:AC.destination);
+  if(typeof AUD!=='undefined'&&AUD.rev){const rv=AC.createGain();
+   rv.gain.value=.16;slZom.comp.connect(rv);rv.connect(AUD.rev)}
+ }catch(e){slZom.bus=null}
+ return !!slZom.bus;
+}
+function slZomVoice(m,dist,pan,dark){
+ if(!slZomInit()||typeof SETG!=='undefined'&&!SETG.sfx)return 0;
+ const t=AC.currentTime+.02,seed=m.slSeed||(m.slSeed=Math.random());
+ const base=(58+seed*38)*(dark?.82:1),dur=1.5+Math.random()*1.6;
+ const vol=Math.max(.015,Math.min(.5,(1-dist/950)*.42));
+ const out=AC.createGain();out.gain.value=0;
+ let dest=out;
+ if(AC.createStereoPanner){const pn=AC.createStereoPanner();
+  pn.pan.value=Math.max(-.85,Math.min(.85,pan));out.connect(pn);dest=pn}
+ dest.connect(slZom.bus);
+ /* formantfilter: stönets mun/hals */
+ const bp1=AC.createBiquadFilter();bp1.type='bandpass';
+ bp1.frequency.setValueAtTime(320+seed*160,t);
+ bp1.frequency.linearRampToValueAtTime(210+seed*90,t+dur);bp1.Q.value=2.2;
+ const bp2=AC.createBiquadFilter();bp2.type='bandpass';
+ bp2.frequency.setValueAtTime(760+seed*320,t);
+ bp2.frequency.linearRampToValueAtTime(480+seed*180,t+dur);bp2.Q.value=3.4;
+ const lp=AC.createBiquadFilter();lp.type='lowpass';
+ lp.frequency.value=dark?720:1050;
+ const shaper=AC.createWaveShaper();
+ const curve=new Float32Array(256);
+ for(let i=0;i<256;i++){const v=i/128-1;curve[i]=Math.tanh(v*2.6)}
+ shaper.curve=curve;
+ bp1.connect(shaper);bp2.connect(shaper);shaper.connect(lp);lp.connect(out);
+ /* röst: två detunade sågtänder med pitchfall + vibrato/gurgel-AM */
+ for(const det of[-7,5]){
+  const o=AC.createOscillator();o.type='sawtooth';o.detune.value=det;
+  o.frequency.setValueAtTime(base*(1.12+Math.random()*.14),t);
+  o.frequency.exponentialRampToValueAtTime(base*.72,t+dur*.82);
+  o.frequency.linearRampToValueAtTime(base*.6,t+dur);
+  const og=AC.createGain();og.gain.value=.5;
+  const am=AC.createOscillator();am.frequency.value=8+seed*7;
+  const amg=AC.createGain();amg.gain.value=.22;
+  am.connect(amg);amg.connect(og.gain);
+  o.connect(og);og.connect(bp1);og.connect(bp2);
+  o.start(t);o.stop(t+dur+.08);am.start(t);am.stop(t+dur+.08)}
+ /* andning: filtrerat brus som sväller */
+ try{const src=AC.createBufferSource();
+  src.buffer=(typeof AUD!=='undefined'&&AUD.nz)?AUD.nz:(()=>{const b=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);
+   const d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b})();
+  src.loop=true;const nf=AC.createBiquadFilter();nf.type='bandpass';
+  nf.frequency.setValueAtTime(520,t);
+  nf.frequency.linearRampToValueAtTime(300,t+dur);nf.Q.value=.9;
+  const ng=AC.createGain();ng.gain.setValueAtTime(0,t);
+  ng.gain.linearRampToValueAtTime(.34,t+dur*.4);
+  ng.gain.linearRampToValueAtTime(0,t+dur);
+  src.connect(nf);nf.connect(ng);ng.connect(out);
+  src.start(t,Math.random());src.stop(t+dur+.05)}catch(e){}
+ /* käkklick: korta torra knäpp */
+ const clicks=2+Math.floor(Math.random()*3);
+ for(let i=0;i<clicks;i++){try{const ct=t+.18+Math.random()*(dur-.4);
+  const co=AC.createOscillator();co.type='square';
+  co.frequency.setValueAtTime(1500+Math.random()*900,ct);
+  co.frequency.exponentialRampToValueAtTime(420,ct+.035);
+  const cg=AC.createGain();cg.gain.setValueAtTime(.10,ct);
+  cg.gain.exponentialRampToValueAtTime(.001,ct+.045);
+  const cf=AC.createBiquadFilter();cf.type='bandpass';
+  cf.frequency.value=1900;cf.Q.value=2.4;
+  co.connect(cf);cf.connect(cg);cg.connect(out);
+  co.start(ct);co.stop(ct+.06)}catch(e){}}
+ out.gain.setValueAtTime(0,t);
+ out.gain.linearRampToValueAtTime(vol,t+dur*.28);
+ out.gain.setValueAtTime(vol,t+dur*.62);
+ out.gain.exponentialRampToValueAtTime(.001,t+dur);
+ slZom.voices++;slZom.made++;
+ setTimeout(()=>{slZom.voices=Math.max(0,slZom.voices-1)},dur*1000+120);
+ return 1;
+}
+window.SLzomVoice=slZomVoice;
+function slHeart(vol,pan){
+ if(!slZomInit())return;const t=AC.currentTime+.01;
+ for(const [dt,v] of[[0,1],[.17,.62]]){
+  const o=AC.createOscillator();o.type='sine';
+  o.frequency.setValueAtTime(58,t+dt);
+  o.frequency.exponentialRampToValueAtTime(38,t+dt+.16);
+  const gn=AC.createGain();gn.gain.setValueAtTime(0,t+dt);
+  gn.gain.linearRampToValueAtTime(vol*v,t+dt+.018);
+  gn.gain.exponentialRampToValueAtTime(.001,t+dt+.19);
+  o.connect(gn);gn.connect(slZom.bus);o.start(t+dt);o.stop(t+dt+.24)}
+}
+setInterval(()=>{
+ try{
+  const playing=typeof hero!=='undefined'&&hero&&typeof P!=='undefined'&&P&&
+   P.dead<=0&&document.body.classList.contains('playing')&&
+   typeof mobs!=='undefined'&&typeof AC!=='undefined'&&AC&&
+   (typeof SETG==='undefined'||SETG.sfx);
+  if(!playing){slZom.near=0;slZom.heart=0;
+   if(slZom.bus)slZom.bus.gain.setTargetAtTime(0,AC.currentTime,.2);
+   slZom.gain=0;return}
+  if(AC.state==='suspended')return; /* väntar på användartryck (iOS) */
+  if(!slZomInit())return;
+  const near=mobs.filter(m=>!m.dead&&m.t<=1)
+   .map(m=>({m,d:Math.hypot(m.x-P.x,m.y-P.y)}))
+   .filter(o=>o.d<950).sort((a,b)=>a.d-b.d);
+  slZom.near=near.length;
+  const close=near.filter(o=>o.d<300).length;
+  const dark=near.length>=5;
+  /* mastervolym: fler+närmare = högre, med tak mot klippning */
+  const target=near.length?Math.min(.92,.24+Math.min(.5,near.length*.055)+
+   Math.max(0,(420-near[0].d))/900):0;
+  slZom.gain=target;
+  slZom.bus.gain.setTargetAtTime(target,AC.currentTime,.35);
+  /* röster: varje zombie egen timing, fler zombies = tätare kör (tak 8) */
+  const cap=Math.min(8,near.length),now=Date.now();
+  for(const o of near.slice(0,14)){
+   if(slZom.voices>=cap)break;
+   if(!o.m.slNextGroan)o.m.slNextGroan=now+Math.random()*2600;
+   if(now>=o.m.slNextGroan){
+    const pan=Math.max(-.85,Math.min(.85,(o.m.x-P.x)/520));
+    if(slZomVoice(o.m,o.d,pan,dark))
+     o.m.slNextGroan=now+(near.length>=8?900:near.length>=4?1500:2400)+
+      Math.random()*2600;
+   }
+  }
+  /* hjärtslag när många nära/omringad */
+  slZom.heart=close>=3||near.length>=8?1:0;
+  if(slZom.heart&&now>=slZom.heartT){
+   const rate=close>=6?.55:close>=4?.72:.92;
+   slZom.heartT=now+rate*1000;
+   slHeart(Math.min(.5,.2+close*.045),0);
+  }
+ }catch(e){}
+},240);
+
+
+/* v15 vapen som riktiga items (Robin: baseballträ ska vara ett item att equipa):
+   alla vapen plockas upp som item i väskan (ikon/namn/skick), equip/av-equip
+   med tydlig knapp i väskan, syns i handen i 18 vinklar + för andra via
+   lk.slWep, attackknappen visar vapnets ikon + skick-%, ingen separat pill. */
+const SLW_BASE={kniv:'Dolk',kofot:'Klubba',tra:'Klubba',hammare:'Klubba',
+ yxa:'Yxa',machete:'Svärd',bage:'Båge',armborst:'Båge',pistol:'Stav',
+ hagel:'Stav',gevar:'Stav'};
+if(!Array.isArray(SL2.weapons))SL2.weapons=[];
+function slWepItem(k,dur){
+ const w=SLWEAPONS[k];if(!w||k==='hander')return null;
+ return{id:'slw'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),
+  n:w.n,b:w.n,s:'vapen',r:1,lv:1,v:10,slW:k,
+  dur:dur==null?100:dur,dmg:0};
+}
+function slWepSync(){
+ try{
+  if(typeof hero==='undefined'||!hero)return;
+  const items=[];
+  for(const it of[...(hero.bag||[]),hero.eq&&hero.eq.vapen].filter(Boolean))
+   if(it.slW&&SLWEAPONS[it.slW])items.push(it);
+  for(const it of items)if(!SL2.weapons.some(w=>w.id===it.id))
+   SL2.weapons.push({id:it.id,k:it.slW,dur:it.dur==null?100:it.dur});
+  SL2.weapons=SL2.weapons.filter(w=>items.some(it=>it.id===w.id)||
+   (SL2.eqW===w.id&&SL2.weapon.k===w.k));
+  const eq=hero.eq&&hero.eq.vapen&&hero.eq.vapen.slW?hero.eq.vapen:null;
+  if(eq){SL2.eqW=eq.id;SL2.weapon={k:eq.slW,dur:eq.dur==null?100:eq.dur}}
+  else if(SL2.eqW&&!items.some(it=>it.id===SL2.eqW)){
+   SL2.eqW=null;SL2.weapon={k:'hander',dur:100}}
+ }catch(e){}
+}
+window.SLWepSync=slWepSync;
+function slEquipWeapon(id){
+ try{
+  slWepSync();
+  const it=[...(hero.bag||[]),hero.eq&&hero.eq.vapen].filter(Boolean)
+   .find(x=>x.id===id&&x.slW);
+  if(!it)return false;
+  const worn=hero.eq.vapen&&hero.eq.vapen.id===id;
+  if(worn){ /* av-equipa */
+   hero.eq.vapen=null;if(!hero.bag.some(x=>x.id===id))hero.bag.push(it);
+   SL2.eqW=null;SL2.weapon={k:'hander',dur:100};
+   msg(it.n+' av-equipad — attackknappen knuffar/slår.');
+  }else{
+   const old=hero.eq.vapen;
+   hero.bag=(hero.bag||[]).filter(x=>x.id!==id);
+   if(old&&old.slW&&!hero.bag.some(x=>x.id===old.id))hero.bag.push(old);
+   hero.eq.vapen=it;SL2.eqW=id;
+   SL2.weapon={k:it.slW,dur:it.dur==null?100:it.dur};
+   if(!SL2.weapons.some(w=>w.id===id))
+    SL2.weapons.push({id,k:it.slW,dur:SL2.weapon.dur});
+   msg(it.n+' equipad · skick '+Math.round(SL2.weapon.dur)+'% — attackknappen använder den.');
+   try{snd('ready')}catch(e){}
+  }
+  try{recalc();LK=look();LKF=lkFull()}catch(e){}
+  dirty=1;try{save()}catch(e){}saveSL();drawHUD();
+  if(typeof pnlK!=='undefined'&&pnlK==='inv')renderPnl();
+  return true;
+ }catch(e){return false}
+}
+window.SLEquipWeapon=slEquipWeapon;
+function slPickupWeapon(k){
+ const it=slWepItem(k,100);if(!it)return false;
+ if(typeof hero!=='undefined'&&hero&&hero.bag&&hero.bag.length>=(typeof BAG!=='undefined'?BAG:20)){
+  msg('Väskan är full — '+it.n+' ligger kvar.');return false}
+ if(typeof hero!=='undefined'&&hero&&hero.bag)hero.bag.push(it);
+ SL2.weapons.push({id:it.id,k,dur:100});
+ msg(SLWEAPONS[k].icon+' '+it.n+' i väskan · skick 100% — öppna väskan (I) och tryck Equip för att hålla den i handen.');
+ dirty=1;try{save()}catch(e){}saveSL();drawHUD();return true;
+}
+window.SLPickupWeapon=slPickupWeapon;
+/* ikon i väskan: vapnets egen emoji på canvas */
+try{const _iie=itemIconEl;itemIconEl=function(it,size,cls){
+ if(it&&it.slW&&SLWEAPONS[it.slW]){
+  const cv=document.createElement('canvas');cv.width=96;cv.height=96;
+  cv.className=cls||'iicon';cv.setAttribute('aria-hidden','true');
+  cv.style.cssText='width:'+(size||40)+'px;height:'+(size||40)+'px;flex:none;pointer-events:none';
+  const q=cv.getContext('2d');
+  q.fillStyle='rgba(255,217,122,.14)';q.beginPath();q.roundRect(4,4,88,88,16);q.fill();
+  q.font='58px system-ui';q.textAlign='center';q.textBaseline='middle';
+  q.fillText(SLWEAPONS[it.slW].icon,48,52);return cv}
+ return _iie.apply(this,arguments)}}catch(e){}
+/* tydlig Equip/Av-equip-knapp i vapnets detaljvy i väskan */
+try{const _iab=itemActBtns;itemActBtns=function(it,worn){
+ if(it&&it.slW){
+  const eq=hero.eq.vapen&&hero.eq.vapen.id===it.id;
+  return[Bt(eq?'Av-equipa '+it.n:'Equip '+it.n+' i handen',
+   ()=>slEquipWeapon(it.id),'gold')]}
+ return _iab.apply(this,arguments)}}catch(e){}
+try{const _et=equipToggle;equipToggle=function(it){
+ if(it&&it.slW)return slEquipWeapon(it.id);
+ return _et.apply(this,arguments)}}catch(e){}
+/* vapensektion överst i väskan: ikon/namn/skick + Equip-knapp */
+try{const _rp=renderPnl;renderPnl=function(){
+ const r=_rp.apply(this,arguments);
+ try{
+  if(typeof pnlK==='undefined'||pnlK!=='inv'||typeof hero==='undefined'||!hero)return r;
+  slWepSync();
+  const items=[...(hero.bag||[]),hero.eq&&hero.eq.vapen].filter(Boolean)
+   .filter(it=>it.slW);
+  if(!items.length)return r;
+  const box=document.createElement('div');box.id='slWepBag';
+  box.style.cssText='margin:6px 0;padding:8px 10px;border:1px solid rgba(255,210,120,.45);border-radius:12px;background:rgba(20,14,8,.55);max-height:190px;overflow:auto;flex:none';
+  const h=document.createElement('h3');h.textContent='Vapen i väskan';
+  h.style.cssText='margin:0 0 8px';box.append(h);
+  for(const it of items){
+   const eq=hero.eq.vapen&&hero.eq.vapen.id===it.id;
+   const row=document.createElement('div');
+   row.style.cssText='display:flex;align-items:center;gap:10px;padding:6px 0';
+   const ic=document.createElement('span');
+   ic.textContent=SLWEAPONS[it.slW].icon;ic.style.fontSize='30px';
+   const tx=document.createElement('div');tx.style.flex='1';
+   tx.innerHTML='<b>'+it.n+'</b>'+(eq?' · <span style="color:#7ad06a">equipad i handen</span>':'')
+    +'<br><small>Skick '+Math.round(it.dur==null?100:it.dur)+'% · '
+    +SLWEAPONS[it.slW].d+'</small>';
+   const btn=document.createElement('button');btn.type='button';
+   btn.textContent=eq?'Av-equipa':'Equip';
+   btn.style.cssText='min-height:48px;padding:0 18px;border:0;border-radius:10px;font-weight:800;font-size:15px;cursor:pointer;background:'
+    +(eq?'rgba(255,255,255,.14);color:#ffe9c4':'linear-gradient(#e8b34a,#b97f22);color:#241505');
+   btn.onclick=e=>{e.stopPropagation();slEquipWeapon(it.id)};
+   row.append(ic,tx,btn);box.append(row);
+  }
+  const col=pnlB.querySelector('.bagR');
+  if(col){const srch=col.querySelector('input');
+   if(srch)srch.before(box);else col.append(box)}
+  else pnlB.append(box);
+ }catch(e){}
+ return r}}catch(e){}
+/* vapnet syns i handen i 18 vinklar, även för andra spelare (lk.slWep) */
+function slDrawHandWeapon(q,x,y,f,k,sw,tm){
+ const w=SLWEAPONS[k];if(!w||k==='hander')return;
+ const swing=sw>0?Math.sin((.25-Math.min(.25,sw))/.25*Math.PI)*1.5:0;
+ const a=f-.7+swing,hx=x+Math.cos(f)*16,hy=y-36+Math.sin(f)*7;
+ q.save();q.translate(hx,hy);q.rotate(a);q.lineCap='round';
+ if(k==='tra'){q.strokeStyle='#c99a5a';q.lineWidth=9;
+  q.beginPath();q.moveTo(0,0);q.lineTo(38,0);q.stroke();
+  q.strokeStyle='#8a5a2e';q.lineWidth=5;
+  q.beginPath();q.moveTo(0,0);q.lineTo(12,0);q.stroke()}
+ else if(k==='kniv'||k==='machete'){q.strokeStyle='#dfe6ec';q.lineWidth=k==='machete'?7:5;
+  q.beginPath();q.moveTo(8,0);q.lineTo(k==='machete'?40:30,0);q.stroke();
+  q.strokeStyle='#3a2a1a';q.lineWidth=6;
+  q.beginPath();q.moveTo(0,0);q.lineTo(9,0);q.stroke()}
+ else if(k==='kofot'){q.strokeStyle='#7a828c';q.lineWidth=6;
+  q.beginPath();q.moveTo(0,0);q.lineTo(34,0);q.lineTo(40,-8);q.stroke()}
+ else if(k==='hammare'){q.strokeStyle='#8a5a2e';q.lineWidth=6;
+  q.beginPath();q.moveTo(0,0);q.lineTo(30,0);q.stroke();
+  q.fillStyle='#6e7884';q.fillRect(26,-8,13,16)}
+ else if(k==='yxa'){q.strokeStyle='#8a5a2e';q.lineWidth=6;
+  q.beginPath();q.moveTo(0,0);q.lineTo(36,0);q.stroke();
+  q.fillStyle='#aeb8c2';q.beginPath();q.moveTo(30,-13);q.lineTo(46,-6);
+  q.lineTo(46,8);q.lineTo(30,13);q.closePath();q.fill()}
+ else if(k==='bage'||k==='armborst'){q.strokeStyle='#7a4a26';q.lineWidth=5;
+  q.beginPath();q.arc(16,0,24,-1.15,1.15);q.stroke();
+  q.strokeStyle='rgba(240,240,230,.8)';q.lineWidth=2;
+  q.beginPath();q.moveTo(16+24*Math.cos(-1.15),24*Math.sin(-1.15));
+  q.lineTo(16+24*Math.cos(1.15),24*Math.sin(1.15));q.stroke()}
+ else{ /* pistol/hagel/gevär */
+  const L=k==='pistol'?20:k==='hagel'?42:48;
+  q.strokeStyle='#2e3238';q.lineWidth=k==='pistol'?7:8;
+  q.beginPath();q.moveTo(0,0);q.lineTo(L,0);q.stroke();
+  q.strokeStyle='#5a4632';q.lineWidth=7;
+  q.beginPath();q.moveTo(2,2);q.lineTo(-4,11);q.stroke()}
+ q.restore();
+}
+window.SLdrawHandWeapon=slDrawHandWeapon;
+try{const _dh15w=drawHero;drawHero=function(x,y,cls,race,lk,f,wk,sw,spin,hurt,dead,tm,ref){
+ const r=_dh15w.apply(this,arguments);
+ try{
+  const k=!dead&&(ref===P?SL2.weapon.k:(lk&&lk.slWep));
+  if(k&&k!=='hander')slDrawHandWeapon(g,x,y,f,k,sw,tm);
+ }catch(e){}
+ return r}}catch(e){}
+try{const _lk15w=lkFull;lkFull=function(){const o=_lk15w.apply(this,arguments);
+ try{if(o&&SL2.weapon.k!=='hander')o.slWep=SL2.weapon.k}catch(e){}
+ return o}}catch(e){}
+setInterval(()=>{try{slWepSync()}catch(e){}},1500);
+
+
+/* equipat vapen = ikon på själva attackknappen, liten skick-% under.
+   Ingen separat vapen-pill/text i HUD. Obeväpnad = vanlig attackikon. */
+function slAtkBtnSync(){
+ try{
+  const b=document.querySelector('#bAtk');if(!b)return;
+  if(b.classList.contains('iact')||b.classList.contains('ikick'))return;
+  const k=SL2.weapon.k,w=SLWEAPONS[k];
+  if(!w||k==='hander'){if(b.dataset.slWep){delete b.dataset.slWep;
+    try{b.innerHTML=atkSVG;b.setAttribute('aria-label','Attack');
+     b.title='Attack'}catch(e){try{updAtkBtn()}catch(_){}}}return}
+  const sig=k+'|'+Math.round(SL2.weapon.dur)
+   +(w.ammo==='arrows'?'|'+SL2.arrows:w.ammo==='ammo'?'|'+SL2.ammo:'');
+  if(b.dataset.slWep===sig)return;
+  b.dataset.slWep=sig;
+  b.replaceChildren(
+   Object.assign(document.createElement('span'),
+    {className:'ai',textContent:w.icon}),
+   Object.assign(document.createElement('span'),
+    {className:'al',textContent:Math.round(SL2.weapon.dur)+'%'
+     +(w.ammo==='arrows'?' · '+SL2.arrows+' pilar'
+      :w.ammo==='ammo'?' · '+SL2.ammo+' ammo':'')}));
+  b.setAttribute('aria-label','Attack med '+w.n);
+  b.title=w.n+' · skick '+Math.round(SL2.weapon.dur)+'%';
+ }catch(e){}
+}
+window.SLAtkBtnSync=slAtkBtnSync;
+try{const _uab=updAtkBtn;updAtkBtn=function(){
+ const r=_uab.apply(this,arguments);
+ try{const b=document.querySelector('#bAtk');
+  if(b&&!b.classList.contains('iact')&&!b.classList.contains('ikick'))
+   delete b.dataset.slWep}catch(e){}
+ slAtkBtnSync();return r}}catch(e){}
+setInterval(()=>{try{slWepSync()}catch(e){}slAtkBtnSync()},400);
+
+
+/* väskcellen visar vapnets namn + skick, inte basformen */
+try{const _cell=cell;cell=function(it,label,onSel,off){
+ const b=_cell.apply(this,arguments);
+ try{if(it&&it.slW){
+  const base=b.querySelector('.cellBase');
+  if(base)base.textContent=it.n;
+  const st=b.querySelector('.cellStat');
+  if(st)st.textContent='Skick '+Math.round(it.dur==null?100:it.dur)+'%';
+  b.setAttribute('aria-label',it.n+' · skick '
+   +Math.round(it.dur==null?100:it.dur)+'%');
+ }}catch(e){}
+ return b}}catch(e){}
+try{const _icb=itemCardBody;itemCardBody=function(it){
+ const d=_icb.apply(this,arguments);
+ try{if(it&&it.slW){
+  d.querySelectorAll('p').forEach(el2=>{
+   if(el2.textContent.includes('kan inte bära'))el2.remove()});
+  const p2=document.createElement('p');
+  p2.textContent='Skick '+Math.round(it.dur==null?100:it.dur)+'% · '
+   +SLWEAPONS[it.slW].d+'. Equip den så syns den i handen och på attackknappen.';
+  d.append(p2);
+ }}catch(e){}
+ return d}}catch(e){}
+
+
+/* v15 träff/död (Robin): ingen knockback-teleport. Träff = ryck i 18 vinklar,
+   armar flaxar, mjuk stappling med friktion, mörkt blodstänk + fläck som
+   bleknar, träffljud per vapentyp + skadat stön. Död = faller åt slagets
+   håll, ligger kvar med växande blodpöl, sista gurgel, bleknar. */
+const slBlood=[],slStains=[],slCorpses=[];
+window.SLhitAudio={hits:0,deaths:0,last:''};
+function slStagger(m,ang,power){
+ if(!m||m.dead)return;
+ m.slStag={vx:Math.cos(ang)*power,vy:Math.sin(ang)*power};
+}
+window.SLStagger=slStagger;
+let slStagT=performance.now();
+(function slStagLoop(){
+ requestAnimationFrame(slStagLoop);
+ const now=performance.now(),dt=Math.min(.05,(now-slStagT)/1000);slStagT=now;
+ try{
+  if(typeof mobs==='undefined')return;
+  for(const m of mobs){
+   if(!m.slStag||m.dead)continue;
+   const s=m.slStag,nx=m.x+s.vx*dt,ny=m.y+s.vy*dt;
+   try{if(!blocked(nx,ny,m.r||14)){m.x=nx;m.y=ny}
+    else if(!blocked(nx,m.y,m.r||14))m.x=nx;
+    else if(!blocked(m.x,ny,m.r||14))m.y=ny;
+    else{s.vx*=.4;s.vy*=.4}}
+   catch(e){m.x=nx;m.y=ny}
+   const f=Math.exp(-5.5*dt);s.vx*=f;s.vy*=f;
+   if(Math.hypot(s.vx,s.vy)<9)m.slStag=null;
+  }
+  for(let i=slBlood.length-1;i>=0;i--){const b=slBlood[i];
+   b.x+=b.vx*dt;b.y+=b.vy*dt;b.vy+=520*dt;b.t-=dt;
+   if(b.t<=0||b.y>b.gy){slStains.push({x:b.x,y:b.gy,r:2+Math.random()*4,
+    t0:Date.now(),life:9000});slBlood.splice(i,1)}}
+  while(slStains.length>90)slStains.shift();
+  for(let i=slStains.length-1;i>=0;i--)
+   if(Date.now()-slStains[i].t0>slStains[i].life)slStains.splice(i,1);
+  for(let i=slCorpses.length-1;i>=0;i--)
+   if(Date.now()-slCorpses[i].t0>6500)slCorpses.splice(i,1);
+ }catch(e){}
+})();
+function slBloodSpray(m,ang,n,big){
+ for(let i=0;i<n;i++){
+  const a=ang+(Math.random()-.5)*1.5,sp=(big?150:95)*(0.4+Math.random());
+  slBlood.push({x:m.x,y:m.y-30,vx:Math.cos(a)*sp,vy:-40-Math.random()*110,
+   gy:m.y+4+Math.random()*8,t:.7});
+ }
+ while(slBlood.length>160)slBlood.shift();
+}
+function slHitSound(kind,m,death){
+ try{
+  if(typeof SETG!=='undefined'&&!SETG.sfx)return;
+  if(typeof auInit==='function')auInit();
+  if(typeof AC==='undefined'||!AC||AC.state!=='running')return;
+  const t=AC.currentTime;
+  const dist=Math.hypot(m.x-P.x,m.y-P.y);
+  const vol=Math.max(.06,Math.min(.8,1-dist/750));
+  const out=AC.createGain();out.gain.value=vol;
+  let dest=(typeof AUD!=='undefined'&&AUD.sfx)?AUD.sfx:AC.destination;
+  if(AC.createStereoPanner){const pan=AC.createStereoPanner();
+   pan.pan.value=Math.max(-.85,Math.min(.85,(m.x-P.x)/420));
+   out.connect(pan);pan.connect(dest)}else out.connect(dest);
+  /* träffljud per vapentyp */
+  const sharp=['kniv','machete'].includes(kind);
+  const heavy=['yxa','hammare','hagel','gevar','jeep'].includes(kind);
+  const shot=['pistol','hagel','gevar','bage','armborst'].includes(kind);
+  if(typeof AUD!=='undefined'&&AUD.nz){
+   const src=AC.createBufferSource();src.buffer=AUD.nz;
+   const bp=AC.createBiquadFilter();bp.type='bandpass';bp.Q.value=1.1;
+   bp.frequency.setValueAtTime(sharp?2600:shot?1500:heavy?420:650,t);
+   bp.frequency.exponentialRampToValueAtTime(sharp?900:180,t+(sharp?.12:.2));
+   const ng=AC.createGain();
+   ng.gain.setValueAtTime(sharp?.5:heavy?.95:.7,t);
+   ng.gain.exponentialRampToValueAtTime(.001,t+(sharp?.14:heavy?.3:.22));
+   src.connect(bp);bp.connect(ng);ng.connect(out);
+   src.start(t,Math.random()*.4);src.stop(t+.35);
+  }
+  const th=AC.createOscillator();th.type='sine';
+  th.frequency.setValueAtTime(heavy?95:130,t);
+  th.frequency.exponentialRampToValueAtTime(48,t+.18);
+  const tg=AC.createGain();tg.gain.setValueAtTime(heavy?.8:.5,t);
+  tg.gain.exponentialRampToValueAtTime(.001,t+.22);
+  th.connect(tg);tg.connect(out);th.start(t);th.stop(t+.25);
+  /* zombiens skadade/arga stön — skilt från idle: pitch upp, sedan gurgel ner */
+  const dur=death?1.5:.75,seed=(m.slSeed||Math.random());
+  const o=AC.createOscillator();o.type='sawtooth';
+  const base=(death?62:88)+seed*26;
+  o.frequency.setValueAtTime(base*1.5,t+.02);
+  o.frequency.exponentialRampToValueAtTime(base*1.9,t+.13);
+  o.frequency.exponentialRampToValueAtTime(base*.62,t+dur);
+  const o2=AC.createOscillator();o2.type='square';
+  o2.frequency.setValueAtTime(base*2.02,t+.02);
+  o2.frequency.exponentialRampToValueAtTime(base*.8,t+dur);
+  const fm=AC.createBiquadFilter();fm.type='bandpass';fm.Q.value=5;
+  fm.frequency.setValueAtTime(death?380:720,t);
+  fm.frequency.exponentialRampToValueAtTime(death?180:300,t+dur);
+  const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=950;
+  const vg=AC.createGain();vg.gain.setValueAtTime(0,t);
+  vg.gain.linearRampToValueAtTime(death?.5:.42,t+.07);
+  vg.gain.setValueAtTime(death?.5:.42,t+dur*.45);
+  vg.gain.exponentialRampToValueAtTime(.001,t+dur);
+  const am=AC.createOscillator();am.frequency.value=death?7:13;
+  const amg=AC.createGain();amg.gain.value=.18;
+  am.connect(amg);amg.connect(vg.gain);
+  const g2=AC.createGain();g2.gain.value=.35;
+  o.connect(fm);o2.connect(g2);g2.connect(fm);
+  fm.connect(lp);lp.connect(vg);vg.connect(out);
+  o.start(t+.02);o2.start(t+.02);am.start(t);
+  o.stop(t+dur+.05);o2.stop(t+dur+.05);am.stop(t+dur+.05);
+  window.SLhitAudio.hits++;if(death)window.SLhitAudio.deaths++;
+  window.SLhitAudio.last=(death?'död:':'träff:')+kind;
+ }catch(e){}
+}
+window.SLHitSound=slHitSound;
+function slHitReact(m,kind,ang,death){
+ m.slHitT=Date.now();m.slHitAng=ang;m.slHitKind=kind;
+ slBloodSpray(m,ang,death?22:11,death);
+ slHitSound(kind,m,death);
+}
+try{const _hm=hitMob;hitMob=function(m,d,o){
+ const hp0=m?m.hp:0,wasDead=m?m.dead:1;
+ const r=_hm.apply(this,arguments);
+ try{
+  if(m&&m.t<=1&&!wasDead&&(m.hp<hp0||m.dead)){
+   const kind=window._slHitKind||SL2.weapon.k;
+   const ang=Math.atan2(m.y-P.y,m.x-P.x);
+   slHitReact(m,kind,ang,!!m.dead);
+  }
+ }catch(e){}
+ return r}}catch(e){}
+try{const _kill=kill;kill=function(m){
+ const was=m&&m.dead,x=m&&m.x,y=m&&m.y,t=m&&m.t;
+ const r=_kill.apply(this,arguments);
+ try{
+  if(m&&!was&&t<=1){
+   const ang=Math.atan2(y-P.y,x-P.x);
+   slCorpses.push({x,y,ang,f:Math.atan2(P.y-y,P.x-x),t0:Date.now(),
+    seed:Math.random()});
+   while(slCorpses.length>24)slCorpses.shift();
+  }
+ }catch(e){}
+ return r}}catch(e){}
+/* träffryck + flaxande armar ovanpå zombien, alla vinklar */
+try{const _dm=drawMob;drawMob=function(m,tm){
+ const age=m&&m.slHitT?Date.now()-m.slHitT:1e9;
+ if(!m||m.t>1||age>420)return _dm.apply(this,arguments);
+ const k=Math.sin(age/420*Math.PI);
+ g.save();
+ g.translate(m.x,m.y);
+ g.rotate(Math.cos(m.slHitAng)*.22*k);
+ g.translate(Math.cos(m.slHitAng)*7*k,-3*k);
+ g.translate(-m.x,-m.y);
+ const r=_dm.apply(this,arguments);
+ /* flaxande armar */
+ g.strokeStyle='rgba(58,72,44,.95)';g.lineCap='round';g.lineWidth=5;
+ for(const sd of[-1,1]){
+  const fl=Math.sin(age/38+sd*2)*16*k;
+  g.beginPath();g.moveTo(m.x+sd*9,m.y-32);
+  g.lineTo(m.x+sd*24+Math.cos(m.slHitAng)*10*k,m.y-44+fl);g.stroke();
+ }
+ g.restore();return r}}catch(e){}
+/* blod på marken, blodstänk och fallna zombies */
+try{const _dmi=drawMobIcons;drawMobIcons=function(){
+ const r=_dmi.apply(this,arguments);
+ try{
+  const now=Date.now();
+  for(const s of slStains){
+   const a=Math.max(0,.5*(1-(now-s.t0)/s.life));
+   g.fillStyle='rgba(74,8,12,'+a+')';
+   g.beginPath();g.ellipse(s.x,s.y,s.r*1.7,s.r*.7,0,0,7);g.fill();
+  }
+  for(const c of slCorpses){
+   const age=(now-c.t0)/1000;
+   const fall=Math.min(1,age/.65),fe=1-Math.pow(1-fall,3);
+   const fade=age>5?Math.max(0,1-(age-5)/1.5):1;
+   g.save();g.globalAlpha=fade;
+   /* blodpöl växer lite */
+   const pr=10+Math.min(26,age*7);
+   g.fillStyle='rgba(64,6,10,.55)';
+   g.beginPath();g.ellipse(c.x+Math.cos(c.ang)*16,c.y+6,pr,pr*.42,c.ang,0,7);g.fill();
+   /* kroppen ramlar åt slagets håll och ligger kvar */
+   g.translate(c.x,c.y);
+   g.rotate(c.ang+Math.PI/2);
+   g.scale(1,1-.72*fe);
+   g.translate(0,-6*fe);
+   const tw=age<1.4?Math.sin(age*22)*2.2*(1-age/1.4):0;
+   g.fillStyle='#3d4a2b';
+   g.beginPath();g.ellipse(tw,-24,12,20,0,0,7);g.fill();
+   g.fillStyle='#4a5a36';
+   g.beginPath();g.arc(tw,-50,8.5,0,7);g.fill();
+   g.strokeStyle='#3d4a2b';g.lineCap='round';g.lineWidth=6;
+   for(const sd of[-1,1]){
+    const fl=age<.8?Math.sin(age*26+sd*2)*14*(1-age/.8):sd*4;
+    g.beginPath();g.moveTo(sd*9,-34);
+    g.lineTo(sd*24,-22+fl);g.stroke();
+    g.beginPath();g.moveTo(sd*6,-8);
+    g.lineTo(sd*11,8+fl*.4);g.stroke();
+   }
+   g.fillStyle='rgba(90,10,14,.8)';
+   g.beginPath();g.ellipse(tw,-30,6,9,0,0,7);g.fill();
+   g.restore();
+  }
+  g.fillStyle='rgba(96,10,16,.9)';
+  for(const b of slBlood){g.beginPath();g.arc(b.x,b.y,2.1,0,7);g.fill()}
+ }catch(e){}
+ return r}}catch(e){}
+window.SLCorpses=slCorpses;window.SLStains=slStains;window.SLBlood=slBlood;
+
+
+/* v15 all loot som riktiga items (Robin): antibiotika = medicinburk i väskan.
+   Mat, vattenflaska, bensindunk, ammunition, pilar, material, bok, kläder —
+   allt syns i väskan med ikon/namn/antal, används/equipas därifrån, staplas,
+   försvinner vid användning, sparas, tappas i kropp/bag vid död. */
+const SLITEMS={
+ food:{n:'Mat',icon:'🍗',use:'Ät',d:'Mättar hunger'},
+ water:{n:'Vattenflaska',icon:'🧴',use:'Drick',d:'Släcker törst'},
+ med:{n:'Medicinburk',icon:'💊',use:'Ta medicin',d:'Antibiotika — sänker infektion'},
+ fuel:{n:'Bensindunk',icon:'⛽',use:'Fyll bensin',d:'Fyll jeepen vid bilen'},
+ ammo:{n:'Ammunition',icon:'🔸',use:'',d:'Till pistol, hagelgevär och gevär'},
+ arrows:{n:'Pilar',icon:'🏹',use:'',d:'Till pilbåge och armborst'},
+ mat:{n:'Material',icon:'🧱',use:'',d:'Barrikader och reparationer'},
+ book:{n:'Bok',icon:'📖',use:'Läs',d:'Kunskap — vapen slits långsammare'},
+ cloth:{n:'Tjocka kläder',icon:'🧥',use:'Ta på/av',d:'Mindre bettrisk och skada'}};
+const SLITEM_COUNTER={food:'food',water:'water',med:'med',fuel:'fuelCan',
+ ammo:'ammo',arrows:'arrows',mat:'mat',book:'book',cloth:'cloth'};
+function slItemCount(k){
+ try{const it=(hero.bag||[]).find(i=>i.slItem===k);
+  return it?it.count||0:0}catch(e){return 0}
+}
+function slItemSync(){
+ try{
+  if(typeof hero==='undefined'||!hero||!hero.bag)return;
+  for(const k in SLITEMS){
+   const want=Math.max(0,Math.floor(SL2[SLITEM_COUNTER[k]]||0));
+   let it=hero.bag.find(i=>i.slItem===k);
+   if(want>0&&!it){
+    if(hero.bag.length>=(typeof BAG!=='undefined'?BAG:24))continue;
+    it={id:'sli-'+k,n:SLITEMS[k].n,b:SLITEMS[k].n,s:'ring',r:1,lv:1,v:5,
+     slItem:k,count:want};
+    hero.bag.push(it);
+   }
+   if(it){it.count=want;it.n=SLITEMS[k].n;
+    if(want<=0)hero.bag=hero.bag.filter(i=>i!==it)}
+  }
+ }catch(e){}
+}
+window.SLItemSync=slItemSync;
+function slUseItem(k){
+ try{
+  slItemSync();
+  if(slItemCount(k)<=0){msg('Ingen '+SLITEMS[k].n.toLowerCase()+' i väskan.');return false}
+  if(k==='food'||k==='water'||k==='med'){slUse(k)}
+  else if(k==='book'){SL2.book--;SL2.skill=Math.min(3,SL2.skill+.15);
+   msg('Du läser boken. Kunskap '+SL2.skill.toFixed(1)+' — vapen slits långsammare. Böcker kvar '+SL2.book)}
+  else if(k==='cloth'){SL2.clothOn=SL2.clothOn===0?1:0;
+   msg(SL2.clothOn?'Tjocka kläder på — bett gör mindre skada.':'Kläderna avtagna, ligger i väskan.')}
+  else if(k==='fuel'){
+   const j=(SL2.jeeps||[]).find(j2=>Math.hypot(j2.x-P.x,j2.y-P.y)<130);
+   if(!j){msg('Bensindunk i väskan — gå till en jeep och fyll där.');return false}
+   if(j.fuel>=99){msg('Jeepens tank är redan full.');return false}
+   SL2.fuelCan--;j.fuel=Math.min(100,j.fuel+45);
+   msg('Du fyller jeepen från dunken. Tank '+Math.round(j.fuel)+'% · dunkar kvar '+SL2.fuelCan);
+   try{snd('coin')}catch(e){}
+  }
+  else{msg(SLITEMS[k].icon+' '+SLITEMS[k].n+' ×'+slItemCount(k)+' — '+SLITEMS[k].d+'.');return false}
+  slItemSync();dirty=1;try{save()}catch(e){}saveSL();drawHUD();
+  if(typeof pnlK!=='undefined'&&pnlK==='inv')renderPnl();
+  return true;
+ }catch(e){return false}
+}
+window.SLUseItem=slUseItem;
+/* ikon + namn + antal i väskcellen */
+try{const _iie2=itemIconEl;itemIconEl=function(it,size,cls){
+ if(it&&it.slItem&&SLITEMS[it.slItem]){
+  const cv=document.createElement('canvas');cv.width=96;cv.height=96;
+  cv.className=cls||'iicon';cv.setAttribute('aria-hidden','true');
+  cv.style.cssText='width:'+(size||40)+'px;height:'+(size||40)+'px;flex:none;pointer-events:none';
+  const q=cv.getContext('2d');
+  q.fillStyle='rgba(140,220,160,.13)';q.beginPath();q.roundRect(4,4,88,88,16);q.fill();
+  q.font='54px system-ui';q.textAlign='center';q.textBaseline='middle';
+  q.fillText(SLITEMS[it.slItem].icon,48,50);
+  if((it.count||0)>1){q.fillStyle='#ffe9c4';q.font='800 24px system-ui';
+   q.textAlign='right';q.fillText('×'+it.count,90,84)}
+  return cv}
+ return _iie2.apply(this,arguments)}}catch(e){}
+try{const _cell2=cell;cell=function(it,label,onSel,off){
+ const b=_cell2.apply(this,arguments);
+ try{if(it&&it.slItem){
+  const base=b.querySelector('.cellBase');if(base)base.textContent=it.n;
+  const st=b.querySelector('.cellStat');
+  if(st)st.textContent='×'+(it.count||0);
+  b.setAttribute('aria-label',it.n+' ×'+(it.count||0));
+ }}catch(e){}
+ return b}}catch(e){}
+try{const _iab2=itemActBtns;itemActBtns=function(it,worn){
+ if(it&&it.slItem){
+  const def=SLITEMS[it.slItem];
+  return def.use?[Bt(def.use+' · '+it.n+' ×'+(it.count||0),
+   ()=>slUseItem(it.slItem),'gold')]:[]}
+ return _iab2.apply(this,arguments)}}catch(e){}
+try{const _et2=equipToggle;equipToggle=function(it){
+ if(it&&it.slItem)return slUseItem(it.slItem);
+ return _et2.apply(this,arguments)}}catch(e){}
+try{const _icb2=itemCardBody;itemCardBody=function(it){
+ const d=_icb2.apply(this,arguments);
+ try{if(it&&it.slItem){
+  const p2=document.createElement('p');
+  p2.textContent=SLITEMS[it.slItem].icon+' '+it.n+' ×'+(it.count||0)
+   +' · '+SLITEMS[it.slItem].d
+   +(SLITEMS[it.slItem].use?'. Tryck '+SLITEMS[it.slItem].use+' för att använda.':'');
+  d.append(p2);
+ }}catch(e){}
+ return d}}catch(e){}
+/* loot-sektion i väskan med använd-knappar */
+try{const _rp2=renderPnl;renderPnl=function(){
+ const r=_rp2.apply(this,arguments);
+ try{
+  if(typeof pnlK==='undefined'||pnlK!=='inv'||typeof hero==='undefined'||!hero)return r;
+  slItemSync();
+  const items=(hero.bag||[]).filter(i=>i.slItem);
+  if(!items.length)return r;
+  const box=document.createElement('div');box.id='slLootBag';
+  box.style.cssText='margin:6px 0;padding:8px 10px;border:1px solid rgba(140,220,160,.4);border-radius:12px;background:rgba(10,20,12,.55);max-height:190px;overflow:auto;flex:none';
+  const h=document.createElement('h3');h.textContent='Loot i väskan';
+  h.style.cssText='margin:0 0 8px';box.append(h);
+  for(const it of items){
+   const def=SLITEMS[it.slItem];
+   const row=document.createElement('div');
+   row.style.cssText='display:flex;align-items:center;gap:10px;padding:5px 0';
+   const ic=document.createElement('span');
+   ic.textContent=def.icon;ic.style.fontSize='28px';
+   const tx=document.createElement('div');tx.style.flex='1';
+   tx.innerHTML='<b>'+it.n+' ×'+(it.count||0)+'</b><br><small>'+def.d+'</small>';
+   row.append(ic,tx);
+   if(def.use){
+    const btn=document.createElement('button');btn.type='button';
+    btn.textContent=def.use;btn.dataset.slUse=it.slItem;
+    btn.style.cssText='min-height:46px;padding:0 16px;border:0;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer;background:linear-gradient(#7ad06a,#3f8f3a);color:#0d2410';
+    btn.onclick=e=>{e.stopPropagation();slUseItem(it.slItem)};
+    row.append(btn);
+   }
+   box.append(row);
+  }
+  const col=pnlB.querySelector('.bagR');
+  const wep=pnlB.querySelector('#slWepBag');
+  if(wep)wep.after(box);
+  else if(col){const srch=col.querySelector('input');
+   if(srch)srch.before(box);else col.append(box)}
+  else pnlB.append(box);
+ }catch(e){}
+ return r}}catch(e){}
+setInterval(()=>{try{slItemSync()}catch(e){}},1200);
+
+
+/* v15 loot-ruta (Robin): sök skåp/hylla/kropp/förråd -> ruta med allt som
+   finns, tryck på en sak = den hamnar i väskan. Ta allt, ✕, tryck utanför,
+   Tomt när det är tomt. Ingen automatisk upplockning. */
+let slLootEl=null,slLootCtx=null;
+function slLootPickup(l){
+ try{
+  if(!lootReady(l))return false;
+  if(l.k==='weapon'){
+   if(!slPickupWeapon(l.w))return false;
+  }else if(l.k==='arrows'){SL2.arrows+=3;msg('🏹 Pilar ×3 i väskan')}
+  else if(l.k==='cloth'){
+   if(SL2.cloth>=3){msg('Du har redan 3 lager tjocka kläder — de ligger kvar.');return false}
+   SL2.cloth=Math.min(3,SL2.cloth+1);SL2.clothOn=1;
+   msg('🧥 Tjocka kläder i väskan och på ('+SL2.cloth+'/3)')}
+  else if(l.k==='fuel'){SL2.fuelCan=(SL2.fuelCan||0)+1;
+   msg('⛽ Bensindunk i väskan ×'+SL2.fuelCan)}
+  else{SL2[l.k]=(SL2[l.k]||0)+1;
+   msg(({food:'🍗 Mat',water:'🧴 Vattenflaska',med:'💊 Medicinburk (antibiotika)',
+    mat:'🧱 Material',book:'📖 Bok',ammo:'🔸 Ammunition'}[l.k]||l.k)+' i väskan')}
+  SL2.lootTaken[l.id]=Date.now();
+  try{snd('coin')}catch(e){}
+  try{slItemSync()}catch(e){}
+  dirty=1;try{save()}catch(e){}saveSL();drawHUD();
+  return true;
+ }catch(e){return false}
+}
+window.SLLootPickup=slLootPickup;
+function slLootRows(){
+ const rows=[];
+ if(!slLootCtx)return rows;
+ if(slLootCtx.kind==='loot'){
+  for(const l of LOOT){
+   if(l.z!==Z.z||!lootReady(l))continue;
+   if(Math.hypot(l.x*T-P.x,l.y*T-P.y)>240)continue;
+   if(l.k==='weapon')rows.push({icon:SLWEAPONS[l.w].icon,
+    n:SLWEAPONS[l.w].n,sub:'Skick 100% · '+SLWEAPONS[l.w].d,
+    take:()=>slLootPickup(l)});
+   else{
+    const key=l.k==='fuel'?'fuel':l.k;
+    const def=SLITEMS[key];
+    rows.push({icon:def?def.icon:'✦',
+     n:def?def.n:l.k,sub:(l.k==='arrows'?'×3 · ':'×1 · ')+(def?def.d:''),
+     take:()=>slLootPickup(l)});
+   }
+  }
+ }else if(slLootCtx.kind==='corpse'){
+  const c=slLootCtx.c;
+  for(const k of['food','water','med','mat','book','ammo','arrows','fuelCan','cloth']){
+   if(c.items[k]>0){
+    const key=k==='fuelCan'?'fuel':k,def=SLITEMS[key];
+    rows.push({icon:def.icon,n:def.n,sub:'×'+c.items[k]+' · '+def.d,
+     take:()=>{SL2[k]=(SL2[k]||0)+c.items[k];c.items[k]=0;
+      msg(def.icon+' '+def.n+' tillbaka i väskan');
+      slItemSync();saveSL();drawHUD();return true}});
+   }
+  }
+  if(c.weapon)rows.push({icon:SLWEAPONS[c.weapon.k].icon,
+   n:SLWEAPONS[c.weapon.k].n,
+   sub:'Skick '+Math.round(c.weapon.dur)+'% · equipa den i väskan',
+   take:()=>{const it=slWepItem(c.weapon.k,c.weapon.dur);
+    if(!it||hero.bag.length>=(typeof BAG!=='undefined'?BAG:24)){
+     msg('Väskan är full — vapnet ligger kvar.');return false}
+    hero.bag.push(it);SL2.weapons.push({id:it.id,k:it.slW,dur:it.dur});
+    c.weapon=null;msg(it.n+' i väskan — equipa den där.');
+    dirty=1;saveSL();drawHUD();return true}});
+  (c.bag||[]).forEach((it,i)=>{
+   rows.push({icon:it.slW?SLWEAPONS[it.slW].icon:it.slItem?SLITEMS[it.slItem].icon:'🎒',
+    n:it.n,sub:it.slW?'Skick '+Math.round(it.dur==null?100:it.dur)+'%'
+     :it.slItem?'×'+(it.count||0):'',
+    take:()=>{if(hero.bag.length>=(typeof BAG!=='undefined'?BAG:24)){
+      msg('Väskan är full — saken ligger kvar.');return false}
+     hero.bag.push(it);c.bag.splice(c.bag.indexOf(it),1);
+     if(it.slItem)SL2[SLITEM_COUNTER[it.slItem]]=
+      (SL2[SLITEM_COUNTER[it.slItem]]||0)+(it.count||0);
+     msg(it.n+' tillbaka i väskan');slItemSync();dirty=1;saveSL();drawHUD();
+     return true}});
+  });
+ }else if(slLootCtx.kind==='store'){
+  for(const k of['food','water','med','mat']){
+   if(SL2.store[k]>0)rows.push({icon:SLITEMS[k].icon,
+    n:SLITEMS[k].n+' (i förrådet)',sub:'×'+SL2.store[k]+' · tryck för att ta till väskan',
+    take:()=>{SL2[k]=(SL2[k]||0)+SL2.store[k];SL2.store[k]=0;
+     msg(SLITEMS[k].icon+' '+SLITEMS[k].n+' till väskan');
+     slItemSync();saveSL();drawHUD();return true}});
+   if((SL2[k]||0)>0)rows.push({icon:SLITEMS[k].icon,
+    n:SLITEMS[k].n+' (i väskan)',sub:'×'+SL2[k]+' · tryck för att lägga i förrådet',
+    take:()=>{SL2.store[k]+=SL2[k];SL2[k]=0;
+     msg(SLITEMS[k].icon+' '+SLITEMS[k].n+' lagt i förrådet');
+     slItemSync();saveSL();drawHUD();return true}});
+  }
+ }
+ return rows;
+}
+function slLootRender(){
+ if(!slLootEl)return;
+ const rows=slLootRows();
+ const body=slLootEl.querySelector('#slLootBody');
+ body.replaceChildren();
+ if(!rows.length){
+  const d=document.createElement('div');
+  d.textContent='Tomt — inget kvar här.';
+  d.style.cssText='padding:18px 6px;text-align:center;color:#cbbfa5';
+  body.append(d);
+ }
+ for(const r of rows){
+  const b=document.createElement('button');b.type='button';
+  b.className='slLootRow';
+  b.style.cssText='display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:8px 10px;margin:4px 0;border:1px solid rgba(255,210,120,.35);border-radius:12px;background:rgba(255,240,210,.07);color:#ffe9c4;text-align:left;cursor:pointer;font:600 15px system-ui';
+  b.innerHTML='<span style="font-size:30px">'+r.icon+'</span><span style="flex:1"><b>'
+   +r.n+'</b><br><small style="color:#cbbfa5">'+r.sub+'</small></span>'
+   +'<span style="font-weight:800;color:#7ad06a">Ta</span>';
+  b.onclick=e=>{e.stopPropagation();if(r.take())slLootRender()};
+  body.append(b);
+ }
+ const all=slLootEl.querySelector('#slLootAll');
+ if(all)all.style.display=rows.length?'':'none';
+}
+function slLootClose(){
+ if(slLootEl){slLootEl.remove();slLootEl=null;slLootCtx=null}
+}
+window.SLLootClose=slLootClose;
+function slLootOpen(kind,ctx,title){
+ slLootClose();
+ slLootCtx=Object.assign({kind},ctx||{});
+ const ov=document.createElement('div');ov.id='slLootOv';
+ ov.style.cssText='position:fixed;inset:0;z-index:60;background:rgba(4,6,4,.45);display:flex;align-items:center;justify-content:center;pointer-events:auto';
+ const box=document.createElement('div');
+ box.style.cssText='width:min(430px,92vw);max-height:78vh;overflow:auto;border:1px solid rgba(255,210,120,.55);border-radius:16px;background:rgba(16,14,10,.96);color:#ffe9c4;padding:14px;box-shadow:0 18px 50px rgba(0,0,0,.6)';
+ const head=document.createElement('div');
+ head.style.cssText='display:flex;align-items:center;gap:10px';
+ const h=document.createElement('h3');
+ h.textContent=title||'Loot';h.style.cssText='flex:1;margin:0;font-size:19px';
+ const x=document.createElement('button');x.type='button';x.textContent='✕';
+ x.setAttribute('aria-label','Stäng loot-rutan');
+ x.style.cssText='width:48px;height:48px;border:0;border-radius:12px;background:rgba(255,255,255,.12);color:#ffe9c4;font-size:20px;cursor:pointer';
+ x.onclick=e=>{e.stopPropagation();slLootClose()};
+ head.append(h,x);
+ const sub=document.createElement('div');
+ sub.textContent='Tryck på en sak för att lägga den i väskan. Zombies kan fortfarande komma.';
+ sub.style.cssText='color:#cbbfa5;font-size:13px;margin:4px 0 8px';
+ const body=document.createElement('div');body.id='slLootBody';
+ const all=document.createElement('button');all.type='button';all.id='slLootAll';
+ all.textContent='Ta allt';
+ all.style.cssText='width:100%;min-height:52px;margin-top:10px;border:0;border-radius:12px;background:linear-gradient(#e8b34a,#b97f22);color:#241505;font-weight:800;font-size:16px;cursor:pointer';
+ all.onclick=e=>{e.stopPropagation();
+  for(let guard=0;guard<40;guard++){
+   const rows=slLootRows();if(!rows.length)break;
+   if(!rows[0].take())break;
+  }
+  slLootRender()};
+ box.append(head,sub,body,all);
+ ov.append(box);
+ ov.addEventListener('pointerdown',e=>{if(e.target===ov)slLootClose()});
+ document.body.append(ov);
+ slLootEl=ov;slLootRender();
+}
+window.SLLootOpen=slLootOpen;
+
+
+/* väskkolumnen scrollar så vapen/loot-sektionerna aldrig kläms ihop */
+try{if(!document.querySelector('#slBagCss')){
+ const st=document.createElement('style');st.id='slBagCss';
+ st.textContent='.bagR{overflow-y:auto!important;min-height:0}'
+  +'#slWepBag,#slLootBag{flex:none!important}';
+ document.head.append(st)}}catch(e){}
+
+
+/* v15 synlig loot + inbrott (Robin): inget osynligt på tomt golv, och inne i
+   hus syns/hörs det tydligt när zombies bryter sig in. */
+/* itemfält överlever sparning/laddning */
+try{const _fi=fixItem;fixItem=function(it){
+ const o=_fi.apply(this,arguments);
+ try{if(o&&it){
+  if(it.slW&&typeof SLWEAPONS!=='undefined'&&SLWEAPONS[it.slW]){
+   o.slW=it.slW;o.dur=Math.max(0,Math.min(100,+it.dur||100));
+   o.n=SLWEAPONS[it.slW].n;o.b=SLWEAPONS[it.slW].n}
+  if(it.slItem&&typeof SLITEMS!=='undefined'&&SLITEMS[it.slItem]){
+   o.slItem=it.slItem;o.count=Math.max(0,Math.min(999,+it.count||0));
+   o.n=SLITEMS[it.slItem].n;o.b=SLITEMS[it.slItem].n}
+ }}catch(e){}
+ return o}}catch(e){}
+/* ---- synlig loot i världen ---- */
+function slDrawLootPoint(l,tm){
+ const x=l.x*T,y=l.y*T;
+ const near=Math.hypot(x-P.x,y-P.y)<150;
+ const pulse=near?.55+.35*Math.sin(tm*5):.22;
+ g.save();g.translate(x,y);
+ g.fillStyle='rgba(0,0,0,.38)';
+ g.beginPath();g.ellipse(0,16,30,9,0,0,7);g.fill();
+ if(near){g.strokeStyle='rgba(255,217,122,'+pulse+')';g.lineWidth=3;
+  g.beginPath();g.ellipse(0,14,38,13,0,0,7);g.stroke()}
+ const shelf=(w2,h2,col)=>{
+  g.fillStyle=col;g.fillRect(-w2/2,-h2,w2,h2);
+  g.fillStyle='rgba(255,255,255,.14)';g.fillRect(-w2/2,-h2,w2,5);
+  g.fillStyle='rgba(0,0,0,.28)';g.fillRect(-w2/2,-6,w2,6)};
+ const icon=(e,sz,dy)=>{g.font=(sz||34)+'px system-ui';
+  g.textAlign='center';g.textBaseline='middle';g.fillText(e,0,dy||-16)};
+ if(l.k==='mat'){ /* plankor + metallskrot på golvet */
+  g.save();g.rotate(-.16);g.fillStyle='#a87a48';
+  g.fillRect(-34,-8,68,11);g.fillStyle='#8a5f36';g.fillRect(-30,3,64,10);
+  g.restore();g.fillStyle='#7a828c';g.fillRect(8,-22,22,14);
+  g.fillStyle='#9aa4ae';g.fillRect(12,-26,14,6);icon('🧱',26,-34)}
+ else if(l.k==='med'){shelf(58,52,'#33543f');icon('💊',36,-30);
+  g.fillStyle='#eef2ee';g.fillRect(-20,-14,12,16);g.fillRect(8,-14,12,16);
+  g.fillStyle='#c0392b';g.fillRect(-17,-10,6,3);g.fillRect(-15.5,-12,3,7)}
+ else if(l.k==='food'){shelf(62,40,'#6e4a2e');icon('🍗',38,-30);
+  g.fillStyle='#c9a86a';g.fillRect(-24,-16,16,12);g.fillStyle='#8a5f36';
+  g.fillRect(10,-16,16,12)}
+ else if(l.k==='water'){icon('🧴',40,-18);
+  g.fillStyle='rgba(120,200,240,.75)';g.fillRect(-22,-8,10,20);
+  g.fillRect(13,-8,10,20)}
+ else if(l.k==='fuel'){icon('⛽',44,-18)}
+ else if(l.k==='book'){shelf(56,54,'#4a3421');
+  for(let i=0;i<5;i++){g.fillStyle=['#8a3a3a','#3a5a8a','#3f7a4a','#a87a2e','#6a3a7a'][i];
+   g.fillRect(-22+i*10,-46,8,30)}icon('📖',26,-58)}
+ else if(l.k==='ammo'){g.fillStyle='#4a5232';g.fillRect(-28,-24,56,34);
+  g.fillStyle='#39402a';g.fillRect(-28,-24,56,8);icon('🔸',30,-38)}
+ else if(l.k==='arrows'){g.save();g.rotate(.5);g.strokeStyle='#c9a86a';
+  g.lineWidth=4;for(let i=-1;i<=1;i++){g.beginPath();
+   g.moveTo(i*8,14);g.lineTo(i*8,-30);g.stroke()}g.restore();icon('🏹',30,-42)}
+ else if(l.k==='cloth'){g.fillStyle='#5a6a7a';
+  g.beginPath();g.ellipse(0,-6,28,15,0,0,7);g.fill();
+  g.fillStyle='#46545f';g.beginPath();g.ellipse(-6,-14,20,11,0,0,7);g.fill();
+  icon('🧥',36,-34)}
+ else if(l.k==='weapon'){ /* lutat mot vägg/bord */
+  shelf(54,30,'#5a4632');
+  g.save();g.translate(6,-8);g.rotate(-.62);
+  if(typeof slDrawHandWeapon==='function')
+   slDrawHandWeapon(g,-16,0,0,l.w,0,tm);
+  g.restore();icon(SLWEAPONS[l.w].icon,26,-52)}
+ else icon('✦',34,-18);
+ if(near){g.font='800 13px system-ui';g.textAlign='center';
+  g.strokeStyle='rgba(0,0,0,.8)';g.lineWidth=4;
+  const label=l.k==='weapon'?SLWEAPONS[l.w].n:
+   (SLITEMS[l.k==='fuel'?'fuel':l.k]||{}).n||l.k;
+  g.strokeText(label,0,-72);g.fillStyle='#ffe9c4';g.fillText(label,0,-72)}
+ g.restore();
+}
+try{const _dmi2=drawMobIcons;drawMobIcons=function(){
+ const r=_dmi2.apply(this,arguments);
+ try{
+  if(typeof Z!=='undefined'&&Z&&typeof LOOT!=='undefined'){
+   const tm=performance.now()/1000;
+   for(const l of LOOT){
+    if(l.z!==Z.z||!lootReady(l))continue;
+    if(Math.abs(l.x*T-P.x)>760||Math.abs(l.y*T-P.y)>560)continue;
+    slDrawLootPoint(l,tm);
+   }
+  }
+ }catch(e){}
+ return r}}catch(e){}
+/* ---- inbrott: zombies bryter sig in i huset ---- */
+const slBreach={active:0,house:-1,hp:100,max:100,attackers:0,hitT:0,
+ winHp:60,planks:0,started:0,breached:0};
+window.SLBreach=slBreach;
+let slBreachWarnEl=null;
+function slBreachSound(kind){
+ try{
+  if(typeof SETG!=='undefined'&&!SETG.sfx)return;
+  if(typeof auInit==='function')auInit();
+  if(typeof AC==='undefined'||!AC||AC.state!=='running')return;
+  const t=AC.currentTime;
+  const out=AC.createGain();out.gain.value=.8;
+  out.connect((typeof AUD!=='undefined'&&AUD.sfx)?AUD.sfx:AC.destination);
+  if(kind==='glass'||kind==='crash'){
+   if(typeof AUD!=='undefined'&&AUD.nz){
+    const src=AC.createBufferSource();src.buffer=AUD.nz;
+    const hp=AC.createBiquadFilter();hp.type='highpass';hp.frequency.value=2400;
+    const gn=AC.createGain();gn.gain.setValueAtTime(.7,t);
+    gn.gain.exponentialRampToValueAtTime(.001,t+(kind==='crash'?.7:.35));
+    src.connect(hp);hp.connect(gn);gn.connect(out);
+    src.start(t,Math.random()*.3);src.stop(t+.8);
+   }
+  }
+  const th=AC.createOscillator();th.type='sine';
+  th.frequency.setValueAtTime(kind==='crash'?70:kind==='creak'?180:95,t);
+  th.frequency.exponentialRampToValueAtTime(42,t+.22);
+  const tg=AC.createGain();
+  tg.gain.setValueAtTime(kind==='creak'?.25:.9,t);
+  tg.gain.exponentialRampToValueAtTime(.001,t+.26);
+  th.connect(tg);tg.connect(out);th.start(t);th.stop(t+.3);
+  window.SLhitAudio.last='inbrott:'+kind;
+ }catch(e){}
+}
+function slBreachStart(house,attackers){
+ const barr=SL2.baseHouse===house?(SL2.barr||0):0;
+ slBreach.active=1;slBreach.house=house;
+ slBreach.attackers=attackers||1;
+ slBreach.planks=barr;
+ slBreach.max=slBreach.hp=70+barr*55;
+ slBreach.winHp=55;slBreach.breached=0;
+ slBreach.started=Date.now();slBreach.hitT=Date.now()+900;
+ msg('⚠️ Något slår mot dörren! '+slBreach.attackers
+  +' zombie'+(slBreach.attackers>1?'s':'')+' försöker bryta sig in'
+  +(barr?' — barrikaden håller ett tag.':' — ingen barrikad!'));
+}
+window.SLBreachStart=slBreachStart;
+setInterval(()=>{
+ try{
+  if(typeof hero==='undefined'||!hero||typeof Z==='undefined'||!Z)return;
+  const hi=inHouse();
+  if(hi<0){if(slBreach.active&&!slBreach.breached)slBreach.active=0;
+   if(slBreachWarnEl)slBreachWarnEl.hidden=true;return}
+  /* starta inbrott när jagande zombies väntade utanför */
+  if(!slBreach.active){
+   const chasers=(typeof slOutMobs!=='undefined'&&slOutMobs)?
+    slOutMobs.filter(m=>m&&!m.dead).length:0;
+   if(chasers>0&&Date.now()-(typeof slOutAt!=='undefined'?slOutAt:0)>5000)
+    slBreachStart(hi,Math.min(4,chasers));
+   return;
+  }
+  if(slBreach.house!==hi||slBreach.breached)return;
+  const now=Date.now();
+  if(now>=slBreach.hitT){
+   slBreach.hitT=now+1250;
+   const dmg=6+slBreach.attackers*4;
+   /* varannan träff mot fönstret */
+   if(Math.random()<.35&&slBreach.winHp>0){
+    slBreach.winHp-=dmg;slBreachSound(slBreach.winHp<=0?'glass':'creak');
+    if(slBreach.winHp<=0)msg('🪟 Fönstret krossades! En zombie klättrar in!');
+   }else{
+    slBreach.hp-=dmg;slBreachSound('thunk');
+    const planksLeft=Math.max(0,Math.ceil(
+     (slBreach.hp-70)/55));
+    if(planksLeft<slBreach.planks){
+     slBreach.planks=planksLeft;slBreachSound('creak');
+     msg('🪵 En barrikadplanka gick sönder! '+planksLeft+' kvar.');
+    }
+   }
+   /* desperat stön vid dörren, högre nära genombrott */
+   try{const fake={x:10*T,y:13*T,slSeed:Math.random()};
+    if(typeof slZomVoice==='function')
+     slZomVoice(fake,slBreach.hp<35?90:260,0,slBreach.hp<50)}catch(e){}
+   if(slBreach.hp<=0||slBreach.winHp<=0){
+    slBreach.breached=1;slBreachSound('crash');
+    msg('🚪💥 De bröt sig in! Zombien stapplar in genom '
+     +(slBreach.winHp<=0?'fönstret':'dörren')+'!');
+    /* zombien kommer in genom dörren/fönstret — aldrig spawn mitt i rummet */
+    try{
+     const src=(typeof slOutMobs!=='undefined'&&slOutMobs&&
+      slOutMobs.find(m=>m&&!m.dead))||null;
+     const m=src?Object.assign({},src):{t:1,lv:2,hp:60,mhp:60,r:14,ph:0,db:{}};
+     m.dead=0;m.aggro=1;
+     if(slBreach.winHp<=0){m.x=5*T;m.y=4.2*T}
+     else{m.x=10*T;m.y=12.4*T}
+     m.hx=P.x;m.hy=P.y;
+     if(typeof mobs!=='undefined')mobs.push(m);
+     if(typeof slStagger==='function')
+      slStagger(m,Math.atan2(P.y-m.y,P.x-m.x),130);
+     if(src)src.dead=1;
+    }catch(e){}
+    setTimeout(()=>{slBreach.active=0;slBreach.breached=0},4000);
+   }
+  }
+  /* varningstext med antal + hållfasthet */
+  if(!slBreachWarnEl){
+   slBreachWarnEl=document.createElement('div');slBreachWarnEl.id='slBreachWarn';
+   slBreachWarnEl.style.cssText='position:fixed;left:50%;top:11%;transform:translateX(-50%);z-index:7;pointer-events:none;background:rgba(60,8,8,.85);border:1px solid #ff5a4d;color:#ffd9d2;border-radius:10px;padding:6px 12px;font:700 14px system-ui;white-space:nowrap';
+   document.body.append(slBreachWarnEl);
+  }
+  slBreachWarnEl.hidden=false;
+  slBreachWarnEl.textContent='⚠️ '+slBreach.attackers
+   +' zombie'+(slBreach.attackers>1?'s':'')+' vid dörren ↓ · dörr '
+   +Math.max(0,Math.round(slBreach.hp/slBreach.max*100))+'%'
+   +(slBreach.planks?' · plankor '+slBreach.planks:'')
+   +' · fönster '+Math.max(0,Math.round(slBreach.winHp/55*100))+'%';
+ }catch(e){}
+},350);
+/* dörr/fönster ritas med skak, sprickor, händer, ansikte, skuggor */
+try{const _dmi3=drawMobIcons;drawMobIcons=function(){
+ const r=_dmi3.apply(this,arguments);
+ try{
+  if(!slBreach.active||typeof Z==='undefined'||!Z)return r;
+  const tm=performance.now()/1000;
+  const hitAge=Date.now()-(slBreach.hitT-1250);
+  const shake=hitAge<320?Math.sin(hitAge/28)*4*(1-hitAge/320):0;
+  const drawDoor=(x,y,inside)=>{
+   g.save();g.translate(x+shake,y);
+   /* skugga under dörren + fötter som rör sig */
+   g.fillStyle='rgba(0,0,0,.55)';
+   g.beginPath();g.ellipse(0,34,30,7,0,0,7);g.fill();
+   for(let i=0;i<slBreach.attackers;i++){
+    const fx=-18+i*16+Math.sin(tm*3+i*2)*5;
+    g.fillStyle='rgba(20,26,16,.85)';
+    g.beginPath();g.ellipse(fx,35,7,3.4,0,0,7);g.fill();
+   }
+   g.fillStyle=slBreach.breached?'#2a1c10':'#5a3d22';
+   g.fillRect(-26,-34,52,68);
+   g.strokeStyle='#33220f';g.lineWidth=3;g.strokeRect(-26,-34,52,68);
+   g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=2;
+   for(const dx of[-13,0,13]){g.beginPath();g.moveTo(dx,-34);
+    g.lineTo(dx,34);g.stroke()}
+   /* sprickor efter skada */
+   const dmgP=1-Math.max(0,slBreach.hp)/slBreach.max;
+   g.strokeStyle='rgba(10,6,2,.9)';g.lineWidth=2.4;
+   const cracks=Math.floor(dmgP*6);
+   for(let i=0;i<cracks;i++){
+    g.beginPath();let cx=-18+i*7,cy=-26+i*4;g.moveTo(cx,cy);
+    for(let s2=0;s2<4;s2++){cx+=(i%2?7:-5);cy+=13;g.lineTo(cx,cy)}
+    g.stroke();
+   }
+   /* barrikadplankor, går sönder en efter en */
+   for(let i=0;i<slBreach.planks;i++){
+    g.save();g.rotate((i%2?.14:-.12));
+    g.fillStyle='#a87a48';g.fillRect(-34,-24+i*20,68,13);
+    g.fillStyle='#8a5f36';g.fillRect(-34,-13+i*20,68,3);
+    g.restore();
+   }
+   if(slBreach.breached){
+    g.fillStyle='rgba(0,0,0,.88)';g.fillRect(-20,-28,40,62);
+   }
+   g.restore();
+  };
+  const drawWindow=(x,y)=>{
+   g.save();g.translate(x+shake*.6,y);
+   g.fillStyle='rgba(16,24,30,.92)';g.fillRect(-30,-26,60,52);
+   /* zombieansikte + händer i fönstret */
+   const bob=Math.sin(tm*2.4)*3;
+   g.fillStyle='#5f7a3a';
+   g.beginPath();g.arc(0,-4+bob,13,0,7);g.fill();
+   g.fillStyle='#1a0a0a';g.fillRect(-7,-8+bob,4,4);g.fillRect(3,-8+bob,4,4);
+   g.fillStyle='#3a0d10';g.fillRect(-5,4+bob,10,4);
+   g.strokeStyle='#4a6330';g.lineCap='round';g.lineWidth=7;
+   for(const sd of[-1,1]){
+    const hy=8+Math.sin(tm*5+sd*2)*7;
+    g.beginPath();g.moveTo(sd*26,24);g.lineTo(sd*15,hy);g.stroke();
+    g.fillStyle='#5f7a3a';g.beginPath();g.arc(sd*15,hy,6,0,7);g.fill();
+   }
+   /* glassprickor */
+   const dmgP=1-Math.max(0,slBreach.winHp)/55;
+   g.strokeStyle='rgba(210,235,255,.85)';g.lineWidth=1.6;
+   const cracks=Math.floor(dmgP*7);
+   for(let i=0;i<cracks;i++){
+    const a=i*2.4;g.beginPath();g.moveTo(0,0);
+    g.lineTo(Math.cos(a)*(14+i*3),Math.sin(a)*(12+i*2.4));g.stroke();
+   }
+   g.strokeStyle='#4a3421';g.lineWidth=5;g.strokeRect(-30,-26,60,52);
+   g.beginPath();g.moveTo(0,-26);g.lineTo(0,26);
+   g.moveTo(-30,0);g.lineTo(30,0);g.stroke();
+   g.restore();
+  };
+  if(inHouse()===slBreach.house){
+   drawDoor(10*T,11.7*T,true);
+   drawWindow(5*T,4.5*T);
+  }else if(Z.z==='lindbyn'){
+   const h=HOUSES[slBreach.house];
+   if(h){drawDoor((h[0]+h[2]/2+.5)*T,(h[1]+h[3])*T+16,false);
+    drawWindow((h[0]+2)*T,(h[1]+2)*T)}
+  }
+ }catch(e){}
+ return r}}catch(e){}
+
+
+/* reparera itemfält efter laddning (fixItem hann före wrap) + probe-access */
+window.SLLOOT=LOOT;window.SLlootReady=lootReady;
+try{const _sws=slWepSync;slWepSync=function(){
+ try{
+  if(typeof hero!=='undefined'&&hero){
+   const byName={};for(const k in SLWEAPONS)byName[SLWEAPONS[k].n]=k;
+   for(const it of[...(hero.bag||[]),hero.eq&&hero.eq.vapen].filter(Boolean)){
+    if(!it.slW&&byName[it.n]&&it.s==='vapen'){
+     it.slW=byName[it.n];
+     const rec=(SL2.weapons||[]).find(w=>w.id===it.id);
+     it.dur=rec?rec.dur:(SL2.eqW===it.id?SL2.weapon.dur:100);
+    }
+    if(!it.slItem&&typeof SLITEMS!=='undefined'){
+     for(const k in SLITEMS)if(SLITEMS[k].n===it.n&&it.s==='ring'){
+      it.slItem=k;it.count=SL2[SLITEM_COUNTER[k]]||it.count||0}
+    }
+   }
+  }
+ }catch(e){}
+ return _sws.apply(this,arguments)}}catch(e){}
 
 })();

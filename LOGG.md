@@ -1,5 +1,18 @@
 # Arbetslogg · Sista Ljuset
 
+## v15 — 2026-12-26 · Muse (Baxter) · Block-animation, knuff, zombieljud + jeep 18 vinklar
+- Robin: animation när man trycker block, animation när man lyckas få bort en zombie, realistiskt zombieljud som blir läskigare desto fler det är.
+- BLOCK: karaktären hukar med armar/sköld upp i alla 18 vinklar medan blockknappen hålls, gnist/skak när klösning träffar blocken, synligt för andra spelare via lk.slBlk. Lyckad block mot grepp: knuff-animation på spelaren, zombien stapplar bakåt med flaxande armar, damm, stjärnor och 1,1 s stun som andrum. För sen block = bett som förut.
+- Zombieljud proceduralt WebAudio (inga filer): lågt stön/gurgel/andning/käkklick med formantfilter och distortion, positionsljud med pan/avstånd, varje zombie egen röst och timing så det inte låter loopat. Fler zombies = fler röster i lager (tak 8), mörkare kör från 5, hjärtslag när 3+ är nära eller 8+ inom hörhåll. Mastervolym med tak + kompressor mot klippning, SETG.sfx (mute) respekteras, startar först efter användartryck (iOS).
+- v14 jeepen i 18 vinklar med mjuk körning ingår (var byggd/testad men opushad, godkännandekortet löpte ut; färsk head var fortfarande v13 så basen var giltig).
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 15), index.html (?v=15), version.json, LOGG.md
+
+## v14 — 2026-12-26 · Muse (Baxter) · Jeep i 18 vinklar, mjuk körning
+- Robin: bilen visades rätt uppifrån och laggade/flimrade vid körning, ville ha den mer 360° som karaktären. Jeep omritad: 18 vinklar var 20:e grad, snett uppifrån med karosshöjd, sidor, hytt/tak, vindrutor, grill/strålkastare, reservhjul, snurrande hjul och förare synlig i hytten. För-renderad sprite-cache per färg+vinkel, mjuk restrotation mellan stegen, heltalsposition mot subpixel-jitter.
+- Rotorsak lagg/flimmer: platt toppvy ritades om med gradient varje frame, fysiken körde på 50 ms-intervall (20 fps mot 60 fps rendering) och saveSL() skrev hela tillståndet till localStorage varje fysik-tick. Nu rAF-fysik med dt, sparning max 1/s, ingen gradient/shadowBlur per frame.
+- Testat körning i cirkel alla riktningar, frame-tid, numrerade vinklar 0–17.
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 14), index.html (?v=14), version.json, LOGG.md
+
 ## v13 — 2026-12-26 · Muse (Baxter) · Positionen sparas
 - Robin bugg: varje uppdatering/inloggning hamnade han på startplatsen. Egen positionslagring (SL2.pos) sparas varannan sekund och vid utloggning/visibilitychange/beforeunload/pagehide, läses före spawn och skrivs aldrig över av startplats vid versionbyte/migrering.
 - Vaknar exakt där man loggade ut: ute i Älvudden, inne i hus, i jeepen (sitter kvar i den), i basen. Startplats bara för ny hjälte eller efter död enligt reglerna (respawn uppdaterar positionen).
