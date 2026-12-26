@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Sista Ljuset — testyta Älvudden</title>
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+  <div id="title">SISTA LJUSET <span>Älvudden · testyta v1</span></div>
+  <div id="bars">
+    <label>Liv <i><b id="hp"></b></i></label>
+    <label>Hunger <i><b id="hunger"></b></i></label>
+    <label>Törst <i><b id="thirst"></b></i></label>
+    <label>Infektion <i><b id="infection"></b></i></label>
+  </div>
+  <div id="stats"></div>
+  <div id="msg"></div>
+</div>
+<div id="touch">
+  <div id="stick"><div id="knob"></div></div>
+  <div id="buttons">
+    <button id="btnUse">Använd</button>
+    <button id="btnAttack">Slå</button>
+    <button id="btnEat">Ät/Drick</button>
+    <button id="btnHeal">Medicin</button>
+  </div>
+</div>
+<div id="help">WASD/pilar eller joystick · Mellanslag slå · E använd/ta över bas/verkstad · F ät/drick · H medicin</div>
+<script src="js/game.js?v=1"></script>
+</body>
+</html>
