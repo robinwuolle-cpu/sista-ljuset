@@ -195,13 +195,41 @@ try{const _tr=travel;travel=function(to,o){
  return r;
 }}catch(e){}
 try{const _nh=newHero;newHero=function(){const h=_nh.apply(this,arguments);
- h.cls='krigare';h.slSurvivor=1;h.loc={z:'lindbyn',x:START.x*T,y:START.y*T};h.lstart=0;return h}}catch(e){}
+ h.cls='krigare';h.slSurvivor=1;h.loc={z:'lindbyn',x:START.x*T,y:START.y*T};h.lstart=0;SL2.pos=null;saveSL();return h}}catch(e){}
+/* v13 positionssparning (Robin bugg: hamnade på startplatsen efter varje uppdatering):
+   egen positionslagring i SL2.pos, sparas löpande + vid utloggning/visibility/beforeunload,
+   läses FÖRE spawn och skrivs aldrig över av startplats vid versionbyte/migrering.
+   Startplats bara för ny hjälte eller efter död enligt reglerna. */
+function slSavePos(){
+ try{if(!hero||!P||P.dead>0||!Z||!document.body.classList.contains('playing'))return;
+  if(Z.z!=='lindbyn'&&inHouse()<0)return;
+  SL2.pos={z:Z.z,x:Math.round(P.x),y:Math.round(P.y),t:Date.now(),
+   jeep:(typeof slInJeep!=='undefined'?slInJeep:-1)};
+  hero.loc={z:Z.z,x:Math.round(P.x),y:Math.round(P.y)};dirty=1;saveSL();
+ }catch(e){}}
+window.SLsavePos=slSavePos;
+setInterval(slSavePos,2000);
+try{addEventListener('beforeunload',slSavePos);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)slSavePos()});
+ addEventListener('pagehide',slSavePos)}catch(e){}
 try{const _bg=begin;begin=function(h){
+ const saved=(SL2.pos&&SL2.pos.z)?{...SL2.pos}:(h&&h.loc?{z:h.loc.z,x:h.loc.x,y:h.loc.y}:null);
+ const fresh=!!(h&&h.lstart&&!SL2.pos);
  try{if(h){h.cls='krigare';h.slSurvivor=1;if(h.tal)h.tal.spec=''}}catch(e){}
  const r=_bg.apply(this,arguments);
- try{if(h)h.tut=99;if(h&&Z&&Z.z==='lindbyn'&&Math.hypot(P.x/T-105.5,P.y/T-109.5)<3){
-  P.x=START.x*T;P.y=START.y*T;h.loc={z:'lindbyn',x:P.x,y:P.y};
-  msg('Du vaknar i skogsbrynet utanför Älvudden. Ingen säker zon — PvP överallt.')}}catch(e){}
+ try{if(h)h.tut=99;
+  if(saved&&(saved.z==='lindbyn'||String(saved.z).startsWith('lindhus:'))){
+   travel(saved.z,{x:saved.x,y:saved.y});
+   if(saved.jeep>=0&&SL2.jeeps&&SL2.jeeps[saved.jeep]&&
+      Math.hypot(SL2.jeeps[saved.jeep].x-P.x,SL2.jeeps[saved.jeep].y-P.y)<160)
+    slInJeep=saved.jeep;
+   h.loc={z:saved.z,x:saved.x,y:saved.y};
+   msg('Välkommen tillbaka, '+h.name+' — du vaknar där du loggade ut.');
+  }else if(fresh||(h&&Z&&Z.z==='lindbyn'&&Math.hypot(P.x/T-105.5,P.y/T-109.5)<3)){
+   P.x=START.x*T;P.y=START.y*T;h.loc={z:'lindbyn',x:P.x,y:P.y};
+   SL2.pos={z:'lindbyn',x:P.x,y:P.y,t:Date.now(),jeep:-1};saveSL();
+   msg('Du vaknar i skogsbrynet utanför Älvudden. Ingen säker zon — PvP överallt.');
+  }}catch(e){}
  return r}}catch(e){}
 function raidOpen(){try{
  const p=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',hour:'numeric',minute:'numeric',hour12:false}).formatToParts(new Date());
@@ -307,6 +335,7 @@ try{const _die=die;die=function(pvp){
  try{msg('Du dog. Din kropp och bag ligger kvar där du föll — följ pilen tillbaka inom 20 minuter för att återfå en del. Andra kan plundra den!')}catch(e){}
  return r}}catch(e){}
 try{const _rs=respawn;respawn=function(){
+ try{slInJeep=-1;slJeepV=0}catch(e){}
  const r=_rs.apply(this,arguments);
  try{
   if(SL2.baseHouse>=0&&!SL2.baseLocked){
@@ -317,7 +346,7 @@ try{const _rs=respawn;respawn=function(){
    msg(SL2.baseLocked?'Du vaknar i skogsbrynet. Basen är låst: rensa huset och starta generatorn.'
      :'Du vaknar i skogsbrynet utanför Älvudden.');
   }
-  SL2.hunger=Math.max(SL2.hunger,45);SL2.thirst=Math.max(SL2.thirst,45);saveSL();drawHUD();
+  SL2.hunger=Math.max(SL2.hunger,45);SL2.thirst=Math.max(SL2.thirst,45);SL2.pos={z:Z.z,x:Math.round(P.x),y:Math.round(P.y),t:Date.now(),jeep:-1};saveSL();drawHUD();
  }catch(e){}
  return r}}catch(e){}
 let hudEl=null,slBars={},slClock=null,slClawMsg=0,slBiting=0,slGrabT=0,slGrabCd=0,slLastPos=null,slGrabWarn=0;

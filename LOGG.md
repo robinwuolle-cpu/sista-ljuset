@@ -1,5 +1,11 @@
 # Arbetslogg · Sista Ljuset
 
+## v13 — 2026-12-26 · Muse (Baxter) · Positionen sparas
+- Robin bugg: varje uppdatering/inloggning hamnade han på startplatsen. Egen positionslagring (SL2.pos) sparas varannan sekund och vid utloggning/visibilitychange/beforeunload/pagehide, läses före spawn och skrivs aldrig över av startplats vid versionbyte/migrering.
+- Vaknar exakt där man loggade ut: ute i Älvudden, inne i hus, i jeepen (sitter kvar i den), i basen. Startplats bara för ny hjälte eller efter död enligt reglerna (respawn uppdaterar positionen).
+- Testat: centrum/verkstad → omladdning, simulerat versionbyte, ut/inloggning, hus, jeep, ny hjälte på startplats, död-respawn.
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 13), index.html (?v=13), version.json, LOGG.md
+
 ## v12 — 2026-12-26 · Muse (Baxter) · Jeep vid startplatsen
 - Robin: "Du kan placera den vid startplatsen." Militärgrön jeep (65–75 % bensin) står bredvid startplatsen i skogsbrynet sydväst, synlig direkt vid spawn, på körbar mark. Läggs även till i befintliga sparningar om ingen jeep finns nära start. Övriga fem jeepar kvar på sina platser.
 - Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 12), index.html (?v=12), version.json, LOGG.md

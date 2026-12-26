@@ -1,1 +1,1 @@
-{"name": "Sista Ljuset", "v": 12, "version": 12, "label": "v12 — Jeep vid startplatsen", "note": "En militärgrön jeep står nu bredvid startplatsen i skogsbrynet sydväst, synlig direkt vid spawn. Gå fram och tryck interact för att köra. Övriga fem jeepar kvar."}
+{"name": "Sista Ljuset", "v": 13, "version": 13, "label": "v13 — Positionen sparas", "note": "Buggfix: du vaknar nu exakt där du loggade ut eller laddade om, även efter uppdatering, inne i hus, i jeepen eller i basen. Startplatsen är bara för nya hjältar och efter död."}
