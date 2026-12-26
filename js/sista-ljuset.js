@@ -5417,4 +5417,1006 @@ try{const _ss24=slSurvivalState;slSurvivalState=function(){
  return warn}}catch(e){}
 window.SLwounds=()=>SL2.wounds||0;
 
+
+/* ===== v25 STEG 1/4: lag (max 4) + delad bas/förråd/barrikader/generator
+   + delad jeep + kropp sover i basen offline + plundring 20:00-22:30
+   mot riktiga spelare (Robin godkände förslag 1-4 2026-12-26 22:17).
+   Firebase inom BEFINTLIGA publicerade regler, ingen ny publicering:
+   - Lagdokument: guilds/sl25_<KOD> (create o=uid, update inloggad med
+     o/n orörda — bryggans update() deep-mergar så o/n bevaras).
+   - Basindex + delade jeepar: event/sl25_bases, event/sl25_jeeps
+     (inloggad create/update). RTDB-regler orörda.
+   Ärligt: klientstyrt som resten (ingen server/Blaze) — en fuskande
+   klient kan skriva andras lagdokument; äkta skydd kräver server. */
+let sl25Team=null,sl25Code=SL2.teamCode||'',sl25TeamUnsub=null;
+let sl25Bases={},sl25BasesUnsub=null,sl25JeepsUnsub=null,sl25JeepsRemote=null;
+let sl25RaidDoc=null,sl25RaidCode='',sl25RaidUnsub=null;
+let sl25RaidOverride=null,sl25Init=0,sl25SleepApplied=0,sl25ForceBase=0;
+let sl25LastBaseJson='',sl25LastJeepJson='',sl25LastIndexHouse=-1;
+let sl25BaseRev=0,sl25HealT=0;
+let sl25PanelEl=null,sl25Sel=0,sl25PadPrev=[],sl25StickNext=0,sl25StickDir=0;
+let sl25BarrCd=0,sl25SleeperCd=0,sl25ProtectMsgT=0,sl25RaidWarned=0;
+const sl25Db=()=>{try{return (typeof db!=='undefined'&&db&&typeof uid!=='undefined'&&uid)?db:null}catch(e){return null}};
+const sl25Name=()=>{try{return hero&&hero.name?String(hero.name).slice(0,16):'Överlevare'}catch(e){return 'Överlevare'}};
+const sl25TeamPath=code=>'guilds/sl25_'+code;
+const sl25StoreKeys=['food','water','med','mat'];
+function sl25LocalBase(){return{house:SL2.baseHouse|0,locked:SL2.baseLocked?1:0,
+ gen:SL2.gen?1:0,barr:Math.max(0,SL2.barr|0),
+ store:Object.fromEntries(sl25StoreKeys.map(k=>[k,Math.max(0,SL2.store[k]|0)]))}}
+function sl25BaseJson(b){return JSON.stringify(b)}
+function sl25ApplyBase(b){
+ if(!b||typeof b!=='object')return;
+ window.SL25pushLog=window.SL25pushLog||[];
+ window.SL25pushLog.push({t:Date.now(),apply:1,locked:b.locked?1:0,
+  gen:b.gen?1:0,house:b.house});
+ if(b.rev&&b.rev<sl25BaseRev)return; /* gammal kopia vinner aldrig */
+ if(b.rev)sl25BaseRev=b.rev;
+ const house=typeof b.house==='number'?b.house|0:-1;
+ SL2.baseHouse=house;SL2.baseLocked=b.locked?1:0;SL2.gen=b.gen?1:0;
+ SL2.barr=Math.max(0,b.barr|0);
+ if(b.store)for(const k of sl25StoreKeys)SL2.store[k]=Math.max(0,b.store[k]|0);
+ sl25LastBaseJson=sl25BaseJson(sl25LocalBase());
+ saveSL();try{drawHUD()}catch(e){}
+ try{if(typeof slLootEl!=='undefined'&&slLootEl&&slLootCtx&&
+   (slLootCtx.kind==='store'||slLootCtx.kind==='raidstore'))slLootRender()}catch(e){}
+ sl25RefreshLook();
+}
+function sl25Members(team){
+ const m=(team&&team.members)||{};
+ return Object.keys(m).filter(u=>m[u]&&!m[u].left)
+  .map(u=>Object.assign({uid:u},m[u]));
+}
+function sl25MemberOnline(m){
+ if(!m||m.left||m.offline)return false;
+ try{for(const q of peers.values())
+  if(q.by===m.uid&&performance.now()-q.seenAt<20000)return true}catch(e){}
+ return !m.offline&&Date.now()-(m.lastSeen||0)<45000;
+}
+function sl25MateAlive(){
+ if(!sl25Team)return false;
+ return sl25Members(sl25Team).some(m=>m.uid!==uid&&!m.dead&&
+  (sl25MemberOnline(m)||(m.sleep&&m.sleep.hp>0&&!m.sleep.dead)));
+}
+function sl25SleepObj(){
+ if(SL2.baseHouse<0)return null;
+ const idx=sl25Team?Math.max(0,sl25Members(sl25Team)
+  .findIndex(m=>m.uid===uid)):0;
+ const spot=[[5,5],[8,5],[11,5],[14,5]][idx%4];
+ return{house:SL2.baseHouse,x:spot[0]*T,y:spot[1]*T,
+  hp:Math.max(0,Math.round(P?P.hp:120)),dead:0};
+}
+async function sl25PushMember(extra){
+ const d=sl25Db();if(!d||!sl25Code)return false;
+ const m=Object.assign({n:sl25Name(),lastSeen:Date.now(),offline:0,
+  dead:(typeof P!=='undefined'&&P&&P.dead>0)?1:0,
+  sleep:sl25SleepObj()},extra||{});
+ try{await d.doc(sl25TeamPath(sl25Code)).update({members:{[uid]:m}});
+  return true}catch(e){return false}
+}
+window.SL25pushLog=window.SL25pushLog||[];
+async function sl25PushBase(){
+ const d=sl25Db();if(!d)return false;
+ const b=sl25LocalBase();
+ window.SL25pushLog.push({t:Date.now(),locked:b.locked,gen:b.gen,
+  house:b.house});if(window.SL25pushLog.length>30)window.SL25pushLog.shift();
+ sl25LastBaseJson=sl25BaseJson(b);
+ let ok=true;
+ if(sl25Code){
+  const rev=Date.now();sl25BaseRev=Math.max(sl25BaseRev,rev);
+  try{await d.doc(sl25TeamPath(sl25Code)).update(
+   {base:Object.assign({},b,{rev,by:uid})})}catch(e){ok=false}
+ }
+ /* basindex så andra spelare hittar basen att plundra (och ser vems den är) */
+ try{
+  const upd={};
+  if(sl25LastIndexHouse>=0&&sl25LastIndexHouse!==b.house)
+   upd[sl25LastIndexHouse]={gone:1,t:Date.now()};
+  if(b.house>=0){
+   const e={gone:0,house:b.house,locked:b.locked,gen:b.gen,barr:b.barr,
+    code:sl25Code||'',owner:uid,
+    name:sl25Code&&sl25Team?String(sl25Team.n||'Lag'):sl25Name(),
+    t:Date.now()};
+   if(sl25Code){e.store=null;e.sleep=null}
+   if(!sl25Code){e.store=b.store;
+    e.sleep=Object.assign({uid,n:sl25Name(),offline:0},
+     sl25SleepObj()||{house:b.house,x:5*T,y:5*T,hp:120,dead:0})}
+   upd[b.house]=e;sl25LastIndexHouse=b.house;
+  }
+  if(Object.keys(upd).length)
+   await d.doc('event/sl25_bases').update({bases:upd})
+    .catch(async()=>{await d.doc('event/sl25_bases').set({bases:upd})});
+ }catch(e){ok=false}
+ sl25RefreshLook();
+ return ok;
+}
+let sl25PushBaseT=0;
+function sl25PushBaseSoon(){clearTimeout(sl25PushBaseT);
+ sl25PushBaseT=setTimeout(()=>sl25PushBase(),250)}
+function sl25HouseBase(hi){
+ const e=sl25Bases&&sl25Bases[hi];
+ if(e&&!e.gone&&e.house===hi)return e;
+ if(SL2.baseHouse===hi)return{house:hi,code:sl25Code||'',owner:uid,
+  name:sl25Code&&sl25Team?String(sl25Team.n||'Lag'):sl25Name(),
+  locked:SL2.baseLocked?1:0,gen:SL2.gen?1:0,barr:SL2.barr|0,
+  store:sl25LocalBase().store};
+ return null;
+}
+function sl25IsOwnBase(hi){
+ if(SL2.baseHouse!==hi)return false;
+ const e=sl25Bases&&sl25Bases[hi];
+ if(!e||e.gone)return true;
+ if(sl25Code)return e.code===sl25Code;
+ return !e.code&&e.owner===uid;
+}
+function sl25RaidStore(entry){
+ if(entry&&entry.code){
+  const b=sl25RaidDoc&&sl25RaidDoc.base;
+  return (b&&b.store)||{food:0,water:0,med:0,mat:0};
+ }
+ return (entry&&entry.store)||{food:0,water:0,med:0,mat:0};
+}
+function sl25RaidBarr(entry){
+ if(entry&&entry.code){
+  const b=sl25RaidDoc&&sl25RaidDoc.base;
+  if(b&&typeof b.barr==='number')return Math.max(0,b.barr|0);
+ }
+ return Math.max(0,(entry&&entry.barr)|0);
+}
+function sl25Sleepers(hi){
+ const out=[];
+ const entry=sl25HouseBase(hi);
+ if(!entry)return out;
+ const spots=[[5,5],[8,5],[11,5],[14,5]];
+ const add=(uid2,n,sleep,i)=>{
+  if(!sleep||sleep.house!==hi)return;
+  const spot=spots[i%4];
+  out.push({uid:uid2,n:n||'Överlevare',hp:Math.max(0,sleep.hp|0),
+   dead:!!sleep.dead,x:typeof sleep.x==='number'?sleep.x:spot[0]*T,
+   y:typeof sleep.y==='number'?sleep.y:spot[1]*T})};
+ if(entry.code){
+  const doc=entry.code===sl25Code?sl25Team:sl25RaidDoc;
+  sl25Members(doc).forEach((m,i)=>{
+   if(m.uid===uid)return;
+   if(sl25MemberOnline(m))return; /* vaken spelare ritas som peer */
+   add(m.uid,m.n,m.sleep,i)});
+ }else if(entry.sleep&&entry.owner!==uid){
+  if(!entry.sleep.offline&&
+     Date.now()-(entry.t||0)<45000)return out;
+  add(entry.owner,entry.sleep.n||entry.name,entry.sleep,0);
+ }
+ return out;
+}
+async function sl25RaidWrite(entry,hi,teamUpd,indexUpd){
+ const d=sl25Db();if(!d)return false;
+ try{
+  if(entry.code&&teamUpd)
+   await d.doc(sl25TeamPath(entry.code)).update(teamUpd);
+  if(indexUpd)
+   await d.doc('event/sl25_bases').update({bases:{[hi]:indexUpd}});
+  return true;
+ }catch(e){msg('Plundringen kunde inte sparas — kolla uppkopplingen.');return false}
+}
+/* ---- lag: skapa / gå med / lämna ---- */
+function sl25GenCode(){
+ const abc='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let c='';
+ for(let i=0;i<6;i++)c+=abc[Math.floor(Math.random()*abc.length)];
+ return c;
+}
+async function sl25CreateTeam(name){
+ const d=sl25Db();
+ if(!d){msg('Lag kräver inloggning/online.');return null}
+ if(sl25Code){msg('Du är redan i ett lag — lämna det först.');return null}
+ name=String(name||'').trim().slice(0,24)||(sl25Name()+'s lag');
+ for(let tries=0;tries<8;tries++){
+  const code=sl25GenCode();
+  try{
+   const snap=await d.doc(sl25TeamPath(code)).get();
+   if(snap&&snap.exists)continue;
+   await d.doc(sl25TeamPath(code)).set({o:uid,n:name,sl:1,code,
+    created:Date.now(),
+    members:{[uid]:{n:sl25Name(),lastSeen:Date.now(),offline:0,
+     dead:0,sleep:sl25SleepObj()}},
+    base:Object.assign({},sl25LocalBase(),{rev:Date.now(),by:uid})});
+   sl25Code=code;SL2.teamCode=code;SL2.teamName=name;saveSL();
+   sl25SubscribeTeam();sl25PushBase();
+   msg('👥 Laget "'+name+'" skapat! Bjud in med koden: '+code+
+    ' (max 4 spelare). Basen och förrådet delas nu.');
+   sl25RenderPanel();sl25RefreshLook();
+   return code;
+  }catch(e){}
+ }
+ msg('Kunde inte skapa lag — försök igen.');
+ return null;
+}
+async function sl25JoinTeam(codeIn){
+ const d=sl25Db();
+ if(!d){msg('Lag kräver inloggning/online.');return false}
+ const code=String(codeIn||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+ if(code.length<4){msg('Skriv lagkoden du fått (6 tecken).');return false}
+ if(sl25Code===code){msg('Du är redan i det laget.');return true}
+ if(sl25Code){msg('Lämna ditt nuvarande lag först.');return false}
+ try{
+  const snap=await d.doc(sl25TeamPath(code)).get();
+  if(!snap||!snap.exists){msg('Inget lag med koden '+code+'.');return false}
+  const team=snap.data()||{};
+  const mem=sl25Members(team);
+  if(mem.length>=4&&!mem.some(m=>m.uid===uid)){
+   msg('Laget är fullt (max 4 spelare).');return false}
+  /* egen solo-bas överges när man går med (lagets bas gäller) */
+  const soloHouse=SL2.baseHouse;
+  await d.doc(sl25TeamPath(code)).update({members:{[uid]:
+   {n:sl25Name(),lastSeen:Date.now(),offline:0,dead:0,sleep:null,left:0}}});
+  sl25Code=code;SL2.teamCode=code;SL2.teamName=String(team.n||'Lag');
+  sl25ForceBase=1;saveSL();
+  if(soloHouse>=0&&(!team.base||team.base.house!==soloHouse)){
+   try{await d.doc('event/sl25_bases').update(
+    {bases:{[soloHouse]:{gone:1,t:Date.now()}}})}catch(e){}
+  }
+  sl25SubscribeTeam();
+  msg('👥 Du gick med i laget "'+SL2.teamName+'"! Bas, förråd, '+
+   'barrikader och generator delas med laget.');
+  sl25RenderPanel();sl25RefreshLook();
+  return true;
+ }catch(e){msg('Kunde inte gå med — kolla koden och uppkopplingen.');return false}
+}
+async function sl25LeaveTeam(){
+ const d=sl25Db();if(!sl25Code)return false;
+ const code=sl25Code;
+ if(d){try{await d.doc(sl25TeamPath(code)).update({members:{[uid]:
+  {left:1,offline:1,sleep:null,lastSeen:Date.now()}}})}catch(e){}}
+ if(sl25TeamUnsub){try{sl25TeamUnsub()}catch(e){}sl25TeamUnsub=null}
+ sl25Code='';sl25Team=null;SL2.teamCode='';SL2.teamName='';
+ /* basen stannar hos laget */
+ SL2.baseHouse=-1;SL2.baseLocked=0;SL2.gen=0;SL2.barr=0;
+ SL2.store={food:0,water:0,med:0,mat:0};sl25LastIndexHouse=-1;
+ sl25LastBaseJson=sl25BaseJson(sl25LocalBase());
+ saveSL();drawHUD();
+ msg('Du lämnade laget. Basen och förrådet stannar hos laget — ta över ett eget hus.');
+ sl25RenderPanel();sl25RefreshLook();
+ return true;
+}
+function sl25SubscribeTeam(){
+ const d=sl25Db();if(!d||!sl25Code)return;
+ if(sl25TeamUnsub){try{sl25TeamUnsub()}catch(e){}sl25TeamUnsub=null}
+ const code=sl25Code;
+ sl25TeamUnsub=d.doc(sl25TeamPath(code)).onSnapshot(s=>{
+  if(code!==sl25Code)return;
+  if(!s||!s.exists){sl25Team=null;return}
+  const team=s.data()||{};sl25Team=team;
+  const me=(team.members||{})[uid];
+  if(!me&&!sl25SleepApplied){sl25SleepApplied=1;sl25PushMember({})}
+  if(me&&me.left){sl25Code='';SL2.teamCode='';saveSL();sl25Team=null;
+   msg('Du är inte längre med i laget.');sl25RenderPanel();return}
+  SL2.teamName=String(team.n||SL2.teamName||'Lag');
+  /* delad bas: tillämpa om den skiljer sig och jag inte har osynkade
+     egna ändringar på väg (då vinner min push, nästa snapshot jämnar ut) */
+  const localDirty=sl25BaseJson(sl25LocalBase())!==sl25LastBaseJson;
+  if(team.base&&(sl25ForceBase||!localDirty)){
+   const rb={house:team.base.house,locked:team.base.locked,
+    gen:team.base.gen,barr:team.base.barr,store:team.base.store,
+    rev:team.base.rev||0};
+   if(rb.rev&&rb.rev<sl25BaseRev){
+    /* servern har en äldre kopia än min senaste push (race):
+       skriv tillbaka min nyare bas så dokumentet läker */
+    if(Date.now()-sl25HealT>3000){sl25HealT=Date.now();
+     setTimeout(()=>sl25PushBase(),400)}
+   }else if(sl25BaseJson(rb)!==sl25BaseJson(sl25LocalBase()))
+    sl25ApplyBase(rb);
+   sl25ForceBase=0;
+  }
+  sl25ApplySleepDamage(me);
+  sl25RenderPanel();
+ },()=>{});
+}
+function sl25ApplySleepDamage(me){
+ if(sl25SleepApplied)return;
+ if(!hero||typeof P==='undefined'||!P||
+    !document.body.classList.contains('playing'))return;
+ const sleep=me&&me.sleep;
+ const wasAway=me&&(me.offline||Date.now()-(me.lastSeen||0)>40000);
+ if(!me||!wasAway||!sleep){sl25SleepApplied=1;
+  if(sl25Code)sl25PushMember({});return}
+ sl25SleepApplied=1;
+ if(sleep.dead||sleep.hp<=0){
+  msg('💀 Du dödades i sömnen i basen under plundringstiden!');
+  try{travel('lindhus:'+sleep.house,{x:10*T,y:10.2*T})}catch(e){}
+  P.hp=1;die(false);
+  sl25PushMember({dead:1,sleep:null});
+  return;
+ }
+ if(sleep.hp<P.hp){
+  P.hp=Math.max(1,sleep.hp);
+  msg('🩸 Du vaknar skadad ('+Math.round(P.hp)+' liv) — någon slog '+
+   'dig i sömnen under plundringstiden!');
+ }
+ if(sl25Code)sl25PushMember({});
+ else{const d=sl25Db();
+  if(d&&SL2.baseHouse>=0)d.doc('event/sl25_bases').update({bases:
+   {[SL2.baseHouse]:{sleep:Object.assign({},sleep,
+     {hp:Math.round(P.hp),offline:0}),t:Date.now()}}}).catch(()=>{})}
+}
+/* ---- delade jeepar ---- */
+function sl25JeepJson(remote){
+ return JSON.stringify((SL2.jeeps||[]).map((j,i)=>{
+  const r=(remote||[])[i];
+  if(r&&r.driver&&r.driver!==uid&&Date.now()-(r.t||0)<6000&&
+     !(typeof slInJeep!=='undefined'&&slInJeep===i))return null;
+  const c=sl25CleanJeep(j,i,remote||[]);
+  return[c.x,c.y,c.fuel,c.hp,c.col]}));
+}
+function sl25CleanJeep(j,i,remote){
+ const r=(remote&&remote[i])||{};
+ const mine=typeof slInJeep!=='undefined'&&slInJeep===i;
+ return{x:Math.round(j.x),y:Math.round(j.y),a:+j.a||0,col:j.col|0,
+  fuel:Math.max(0,Math.min(100,+j.fuel||0)),
+  hp:Math.max(0,Math.min(100,+j.hp==null?100:+j.hp)),
+  dmg:j.dmg?JSON.parse(JSON.stringify(j.dmg)):
+   Object.fromEntries(['front','rear','left','right','glass','door',
+    'hood','trunk'].map(k=>[k,Math.max(0,100-(+j.hp==null?100:+j.hp))])),
+  driver:mine?uid:((r.driver&&Date.now()-(r.t||0)<6000)?r.driver:''),
+  t:Date.now()};
+}
+async function sl25PushJeeps(){
+ const d=sl25Db();if(!d||!Array.isArray(SL2.jeeps))return false;
+ let remote=sl25JeepsRemote||[];
+ try{const snap=await d.doc('event/sl25_jeeps').get();
+  if(snap&&snap.exists&&(snap.data()||{}).jeeps)
+   remote=(snap.data()||{}).jeeps}catch(e){}
+ const jeeps=SL2.jeeps.map((j,i)=>{
+  const r=remote[i];
+  /* annan förare kör den jeepen: skriv inte över hens läge */
+  if(r&&r.driver&&r.driver!==uid&&Date.now()-(r.t||0)<6000&&
+     !(typeof slInJeep!=='undefined'&&slInJeep===i))return r;
+  return sl25CleanJeep(j,i,remote)});
+ sl25LastJeepJson=sl25JeepJson(remote);
+ try{await d.doc('event/sl25_jeeps').set(
+  {jeeps,rev:Date.now(),by:uid});return true}catch(e){return false}
+}
+function sl25ApplyJeeps(remote){
+ if(!Array.isArray(remote)||!remote.length)return;
+ sl25JeepsRemote=remote;
+ if(!Array.isArray(SL2.jeeps))SL2.jeeps=[];
+ remote.forEach((rj,i)=>{
+  if(!rj)return;
+  if(typeof slInJeep!=='undefined'&&slInJeep===i)return;
+  const j=SL2.jeeps[i]||(SL2.jeeps[i]={});
+  j.x=+rj.x||j.x||0;j.y=+rj.y||j.y||0;j.a=+rj.a||0;j.col=rj.col|0;
+  j.fuel=Math.max(0,Math.min(100,+rj.fuel||0));
+  j.hp=Math.max(0,Math.min(100,rj.hp==null?100:+rj.hp));
+  if(rj.dmg)j.dmg=JSON.parse(JSON.stringify(rj.dmg));
+  else j.dmg=Object.fromEntries(['front','rear','left','right',
+   'glass','door','hood','trunk'].map(k=>[k,100-j.hp]));
+  /* dmg styr hp vid ritning (slJeepHpSync) — håll dem samstämmiga */
+ });
+ saveSL();
+ sl25LastJeepJson=sl25JeepJson(remote);
+}
+function sl25SubscribeShared(){
+ const d=sl25Db();if(!d)return;
+ if(!sl25BasesUnsub)
+  sl25BasesUnsub=d.doc('event/sl25_bases').onSnapshot(s=>{
+   sl25Bases=(s&&s.exists&&(s.data()||{}).bases)||{};
+   sl25MaybeSubscribeRaid();
+   /* solo: sovskada från indexet */
+   if(!sl25Code&&!sl25SleepApplied&&SL2.baseHouse>=0){
+    const e=sl25Bases[SL2.baseHouse];
+    if(e&&e.owner===uid&&e.sleep)
+     sl25ApplySleepDamage({offline:e.sleep.offline,lastSeen:e.t,sleep:e.sleep});
+   }
+  },()=>{});
+ if(!sl25JeepsUnsub)
+  sl25JeepsUnsub=d.doc('event/sl25_jeeps').onSnapshot(s=>{
+   if(s&&s.exists){const data=s.data()||{};
+    if(data.by!==uid||!sl25JeepsRemote)sl25ApplyJeeps(data.jeeps);
+    else sl25JeepsRemote=data.jeeps;
+   }else{
+    /* första klienten sår världens jeepar från sin sparning */
+    sl25PushJeeps();
+   }
+  },()=>{});
+}
+function sl25MaybeSubscribeRaid(){
+ const d=sl25Db();if(!d)return;
+ const hi=inHouse();
+ const entry=hi>=0?sl25HouseBase(hi):null;
+ const code=entry&&entry.code&&entry.code!==sl25Code?entry.code:'';
+ if(code===sl25RaidCode)return;
+ if(sl25RaidUnsub){try{sl25RaidUnsub()}catch(e){}sl25RaidUnsub=null}
+ sl25RaidCode=code;sl25RaidDoc=null;
+ if(code)sl25RaidUnsub=d.doc(sl25TeamPath(code)).onSnapshot(s=>{
+  sl25RaidDoc=s&&s.exists?s.data():null;
+  try{if(typeof slLootEl!=='undefined'&&slLootEl&&slLootCtx&&
+    slLootCtx.kind==='raidstore')slLootRender()}catch(e){}
+ },()=>{});
+}
+/* ---- plundringstid (kan överstyras i test) ---- */
+try{const _raid25=raidOpen;
+ raidOpen=function(){return sl25RaidOverride!=null?
+  !!sl25RaidOverride:_raid25()};
+ window.SLraidOpen=raidOpen;
+}catch(e){}
+/* ---- presence: lag/bas/jeep syns för andra ---- */
+function sl25RefreshLook(){try{if(typeof lkFull==='function')LKF=lkFull()}catch(e){}}
+try{const _lk25=lkFull;lkFull=function(){
+ const o=_lk25.apply(this,arguments);
+ try{if(o){
+  if(sl25Code)o.slTeam=sl25Code;else delete o.slTeam;
+  o.slBase=SL2.baseHouse;
+  o.slInBase=(inHouse()>=0&&inHouse()===SL2.baseHouse)?1:0;
+  if(typeof slInJeep!=='undefined'&&slInJeep>=0)o.slCarJeep=slInJeep;
+  else delete o.slCarJeep;
+ }}catch(e){}
+ return o}}catch(e){}
+try{const _fl25=fixLook;fixLook=function(l){
+ const o=_fl25.apply(this,arguments);
+ try{if(o&&l){
+  if(l.slTeam)o.slTeam=String(l.slTeam).slice(0,8);
+  if(typeof l.slBase==='number')o.slBase=l.slBase|0;
+  if(l.slInBase)o.slInBase=1;
+  if(typeof l.slCarJeep==='number')o.slCarJeep=l.slCarJeep|0;
+ }}catch(e){}
+ return o}}catch(e){}
+/* ---- PvP-skydd: lagkamrater + bas utanför plundringstid ---- */
+function sl25ProtectMsg(t){
+ if(Date.now()-sl25ProtectMsgT<4000)return;
+ sl25ProtectMsgT=Date.now();msg(t);
+}
+try{const _pvp25=pvpHit;pvpHit=function(q,d,deb){
+ try{
+  if(q&&q.lk&&sl25Code&&q.lk.slTeam===sl25Code){
+   sl25ProtectMsg('👥 Det är din lagkamrat — ni skadar inte varandra.');
+   return}
+  if(q&&q.lk&&q.lk.slInBase&&!raidOpen()){
+   sl25ProtectMsg('🛡️ Basen är skyddad utanför plundringstid '+
+    '(20:00–22:30).');
+   return}
+ }catch(e){}
+ return _pvp25.apply(this,arguments)}}catch(e){}
+try{const _hp25=hurtP;hurtP=function(d,pvp,src,dot){
+ try{
+  if(pvp&&!dot){
+   const q=src&&typeof peers!=='undefined'?peers.get(src):null;
+   if(q&&q.lk&&sl25Code&&q.lk.slTeam===sl25Code)return false;
+   if(SL2.baseHouse>=0&&inHouse()===SL2.baseHouse&&!raidOpen()){
+    sl25ProtectMsg('🛡️ Din bas är skyddad utanför plundringstid '+
+     '(20:00–22:30) — ingen skada här inne.');
+    return false}
+  }
+ }catch(e){}
+ return _hp25.apply(this,arguments)}}catch(e){}
+/* ---- död: hela laget dött = låst bas; lagkamrat lever = vakna i basen ---- */
+try{const _die25=die;die=function(pvp){
+ const prevGen=SL2.gen,mateAlive=sl25MateAlive();
+ const r=_die25.apply(this,arguments);
+ try{
+  if(SL2.baseHouse>=0){
+   if(sl25Code&&mateAlive){SL2.baseLocked=0;SL2.gen=prevGen;
+    msg('👥 En lagkamrat lever — basen hålls öppen, du vaknar där.')}
+   else{SL2.baseLocked=1;SL2.gen=0;
+    if(sl25Code)msg('🔒 Hela laget är dött — basen är låst. Rensa '+
+     'huset och starta generatorn för att ta tillbaka den.')}
+   saveSL();sl25PushBase();
+  }
+  if(sl25Code)sl25PushMember({dead:1,deadAt:Date.now(),sleep:null});
+ }catch(e){}
+ return r}}catch(e){}
+try{const _rs25=respawn;respawn=function(){
+ const r=_rs25.apply(this,arguments);
+ try{if(sl25Code)sl25PushMember({dead:0})}catch(e){}
+ return r}}catch(e){}
+/* ---- förrådsrader för plundring (samma loot-ruta som vanligt) ---- */
+try{const _rows25=slLootRows;slLootRows=function(){
+ if(typeof slLootCtx!=='undefined'&&slLootCtx&&
+    slLootCtx.kind==='raidstore'){
+  const hi=slLootCtx.house,entry=sl25HouseBase(hi);
+  const store=sl25RaidStore(entry),rows=[];
+  for(const k of sl25StoreKeys){
+   if(store[k]>0)rows.push({kind:k,
+    n:SLITEMS[k].n+' (plundra)',sub:'×'+store[k]+' · tryck för att stjäla allt',
+    take:()=>{
+     if(!raidOpen()){msg('🛡️ Plundringstiden är slut — basen är skyddad igen.');return false}
+     const amt=store[k];SL2[k]=(SL2[k]||0)+amt;store[k]=0;
+     if(entry&&entry.code&&sl25RaidDoc&&sl25RaidDoc.base)
+      sl25RaidDoc.base.store=store;
+     if(entry&&!entry.code)entry.store=store;
+     sl25RaidWrite(entry,hi,
+      entry&&entry.code?{base:{store:{[k]:0},rev:Date.now(),by:uid}}:null,
+      entry&&!entry.code?{store:Object.assign({},store),t:Date.now()}:null);
+     msg('🏴‍☠️ Du stal '+amt+' × '+SLITEMS[k].n+' ur förrådet!');
+     try{snd('coin')}catch(e){}
+     try{slItemSync()}catch(e){}
+     saveSL();drawHUD();return true}});
+  }
+  return rows;
+ }
+ return _rows25.apply(this,arguments)}}catch(e){}
+/* ---- interact: andras bas (plundra/skydd), egen bas (synka), jeep (synka) ---- */
+function sl25RaidAction(hi,entry){
+ const barr=sl25RaidBarr(entry);
+ const nearStore=Math.hypot(6*T-P.x,9*T-P.y)<115;
+ const nearGen=Math.hypot(14*T-P.x,6*T-P.y)<115;
+ const nearDoor=Math.hypot(10*T-P.x,10.5*T-P.y)<125;
+ const sleepers=sl25Sleepers(hi);
+ const sleeper=sleepers.find(s=>!s.dead&&
+  Math.hypot(s.x-P.x,s.y-P.y)<90);
+ if(sleeper)return{k:'sl',
+  l:raidOpen()?'Slå sovande '+sleeper.n+' · plundringstid'
+   :'Sovande '+sleeper.n+' — skyddad till 20:00',
+  f:()=>{
+   if(!raidOpen()){msg('🛡️ '+sleeper.n+' sover skyddad i basen — '+
+    'sovande kan bara skadas under plundringstid 20:00–22:30.');return}
+   if(barr>0){msg('🪵 Barrikaden ('+barr+' st) står i vägen — bryt den först.');return}
+   if(Date.now()<sl25SleeperCd)return;
+   sl25SleeperCd=Date.now()+800;
+   const hp=Math.max(0,sleeper.hp-25);
+   const dead=hp<=0;
+   if(entry.code){
+    if(sl25RaidDoc&&sl25RaidDoc.members&&
+       sl25RaidDoc.members[sleeper.uid]){
+     const m=sl25RaidDoc.members[sleeper.uid];
+     m.sleep=Object.assign({},m.sleep,{hp,dead:dead?1:0});
+     if(dead)m.dead=1;
+    }
+    sl25RaidWrite(entry,hi,{members:{[sleeper.uid]:
+     {sleep:{hp,dead:dead?1:0},dead:dead?1:0}}},null);
+   }else{
+    if(entry.sleep){entry.sleep.hp=hp;entry.sleep.dead=dead?1:0}
+    sl25RaidWrite(entry,hi,null,
+     {sleep:Object.assign({},entry.sleep),t:Date.now()});
+   }
+   try{snd('swing')}catch(e){}
+   try{pop(sleeper.x,sleeper.y-50,dead?'💀 Död i sömnen':'-25','#ff5a4d')}catch(e){}
+   msg(dead?'💀 '+sleeper.n+' dog i sömnen!'
+    :'Du slog sovande '+sleeper.n+' — '+hp+' liv kvar.');
+  }};
+ if(!(nearStore||nearGen||nearDoor))return null;
+ if(!raidOpen())return{k:'sl',
+  l:'🛡️ '+entry.name+'s bas — skyddad till 20:00',
+  f:()=>msg('🛡️ Basen är skyddad utanför plundringstid. '+
+   '20:00–22:30 kan barrikader brytas, förrådet plundras och '+
+   'sovande skadas.')};
+ if(barr>0)return{k:'sl',
+  l:'🪓 Bryta barrikad ('+barr+' kvar) · plundringstid',
+  f:()=>{
+   if(Date.now()<sl25BarrCd)return;
+   sl25BarrCd=Date.now()+900;
+   const left=Math.max(0,barr-1);
+   if(entry.code){
+    if(sl25RaidDoc&&sl25RaidDoc.base)sl25RaidDoc.base.barr=left;
+    sl25RaidWrite(entry,hi,
+     {base:{barr:left,rev:Date.now(),by:uid}},{barr:left,t:Date.now()});
+   }else{
+    entry.barr=left;
+    sl25RaidWrite(entry,hi,null,{barr:left,t:Date.now()});
+   }
+   try{snd('creak')}catch(e){}
+   try{slNoise(70)}catch(e){}
+   msg(left>0?'🪵 Barrikadplanka bruten — '+left+' kvar!'
+    :'🪵 Sista barrikaden bruten — förrådet är öppet!');
+  }};
+ if(nearStore)return{k:'sl',l:'🏴‍☠️ Plundra förrådet · plundringstid',
+  f:()=>slLootOpen('raidstore',{house:hi},
+   'Plundra förrådet — '+entry.name+'s bas')};
+ return{k:'sl',l:'🏴‍☠️ Basen är öppen — förrådet står vid hyllorna',
+  f:()=>msg('Gå till förrådet (hyllorna) för att plundra.')};
+}
+try{const _fa25=findAct;findAct=function(){
+ try{
+  if(hero&&P.dead<=0&&Z){
+   const hi=inHouse();
+   if(hi>=0){
+    sl25MaybeSubscribeRaid();
+    let entry=sl25HouseBase(hi);
+    /* egen bas i indexet men lokalt osynkad (nyss gått med): adoptera */
+    if(entry&&SL2.baseHouse!==hi&&
+       ((entry.code&&entry.code===sl25Code)||
+        (!entry.code&&entry.owner===uid))){
+     if(entry.code&&sl25Team&&sl25Team.base)sl25ApplyBase(sl25Team.base);
+     else if(!entry.code)sl25ApplyBase(entry);
+     entry=sl25HouseBase(hi);
+    }
+    /* förrådet/övertagandet vinner över loot-punkter på samma plats
+       (mat-loot ligger på förrådspunkten i vissa villor) */
+    if(sl25IsOwnBase(hi)&&SL2.gen&&!SL2.baseLocked&&
+       Math.hypot(6*T-P.x,9*T-P.y)<85)
+     return{k:'sl',l:'Öppna förrådet (delat med laget)',
+      f:()=>slLootOpen('store',{},'Basens förråd')};
+    if(!entry&&SL2.baseHouse!==hi&&
+       Math.hypot(10*T-P.x,8*T-P.y)<130&&
+       !(sl25Code&&sl25Team&&sl25Team.base&&
+         sl25Team.base.house>=0&&sl25Team.base.house!==hi))
+     return{k:'sl',l:'Ta över '+HOUSES[hi][4]+' som bas (lagets enda bas)',
+      f:()=>{SL2.baseHouse=hi;SL2.baseLocked=0;SL2.gen=0;
+       msg(HOUSES[hi][4]+' är lagets bas. Starta generatorn, bygg '+
+        'barrikader — plundring 20:00–22:30.');
+       try{snd('coin')}catch(e){}saveSL();drawHUD();sl25PushBaseSoon()}};
+    if(entry&&!sl25IsOwnBase(hi)){
+     const raid=sl25RaidAction(hi,entry);
+     if(raid)return raid;
+     const a=_fa25.apply(this,arguments);
+     if(a&&/^Ta över/.test(a.l))
+      return{k:'sl',l:'🛡️ '+entry.name+'s bas',
+       f:()=>msg(raidOpen()?'🏴‍☠️ Plundringstid! Bryt barrikaderna '+
+        'vid dörren/förrådet och stjäl allt.'
+        :'🛡️ '+entry.name+'s bas är skyddad till 20:00 '+
+        '(plundring 20:00–22:30).')};
+     return a;
+    }
+    const a=_fa25.apply(this,arguments);
+    if(a&&/^Ta över/.test(a.l)){
+     if(sl25Code&&sl25Team&&sl25Team.base&&
+        sl25Team.base.house>=0&&sl25Team.base.house!==hi)
+      return{k:'sl',
+       l:'Lagets bas är redan i '+HOUSES[sl25Team.base.house][4],
+       f:()=>msg('👥 Ett lag har en bas — den är i '+
+        HOUSES[sl25Team.base.house][4]+'.')};
+     const f0=a.f;a.f=()=>{f0();sl25PushBaseSoon()};
+    }else if(a&&/generatorn|barrikad|Öppna förrådet/i.test(a.l)){
+     const f0=a.f;a.f=()=>{f0();sl25PushBaseSoon()};
+    }
+    return a;
+   }
+   if(Z.z==='lindbyn'){
+    const a=_fa25.apply(this,arguments);
+    if(a&&/jeepen|bensin från dunk/i.test(a.l)){
+     if(/^Sätt dig/.test(a.l)){
+      let best=-1,bd=1e9;
+      SL2.jeeps.forEach((j,i)=>{const dd=Math.hypot(j.x-P.x,j.y-P.y);
+       if(dd<bd){bd=dd;best=i}});
+      const r=best>=0&&sl25JeepsRemote&&sl25JeepsRemote[best];
+      if(r&&r.driver&&r.driver!==uid&&Date.now()-(r.t||0)<6000)
+       return{k:'sl',l:'🚙 Jeepen körs av en annan spelare',
+        f:()=>msg('Jeepen är upptagen — den körs av en annan spelare.')};
+     }
+     const f0=a.f;a.f=()=>{f0();setTimeout(()=>sl25PushJeeps(),60);
+      sl25RefreshLook()};
+    }
+    return a;
+   }
+  }
+ }catch(e){}
+ return _fa25.apply(this,arguments)}}catch(e){}
+/* ---- sovande kroppar ritas i basen ---- */
+function sl25DrawSleeper(s,tm){
+ g.save();g.translate(s.x,s.y);
+ g.fillStyle='rgba(0,0,0,.4)';
+ g.beginPath();g.ellipse(0,10,34,9,0,0,7);g.fill();
+ /* madrass + filt */
+ g.fillStyle='#4a4238';g.fillRect(-32,-4,64,13);
+ g.fillStyle=s.dead?'#5a3a3a':'#3e5a6e';
+ g.beginPath();
+ if(g.roundRect)g.roundRect(-30,-13,58,15,7);else g.rect(-30,-13,58,15);
+ g.fill();
+ g.fillStyle='rgba(255,255,255,.13)';g.fillRect(-30,-13,58,4);
+ /* huvud på kudde */
+ g.fillStyle='#d8d2c2';g.fillRect(-34,-12,15,11);
+ g.fillStyle='#d9b48f';g.beginPath();g.arc(-26,-8,7.5,0,7);g.fill();
+ g.fillStyle='#3a2c20';g.beginPath();g.arc(-28,-11,6.5,Math.PI*.9,Math.PI*1.9);g.fill();
+ g.strokeStyle='rgba(20,14,8,.8)';g.lineWidth=1.4;
+ g.beginPath();g.moveTo(-29,-7);g.lineTo(-24,-7);g.stroke();
+ const bob=Math.sin(tm*1.6+s.x)*2;
+ g.font='800 13px system-ui';g.textAlign='center';
+ const label=(s.dead?'💀 ':'💤 ')+s.n+(s.dead?' (död)':' sover');
+ g.strokeStyle='rgba(0,0,0,.85)';g.lineWidth=4;
+ g.strokeText(label,0,-26+bob*.4);
+ g.fillStyle=s.dead?'#ff9c8a':'#ffe9c4';
+ g.fillText(label,0,-26+bob*.4);
+ if(!s.dead&&s.hp<120){
+  g.fillStyle='rgba(0,0,0,.6)';g.fillRect(-24,-20,48,5);
+  g.fillStyle=s.hp<40?'#ff5a4d':'#7ad06a';
+  g.fillRect(-24,-20,48*Math.max(0,s.hp)/120,5);
+ }
+ g.restore();
+}
+try{const _dmi25=drawMobIcons;drawMobIcons=function(){
+ const r=_dmi25.apply(this,arguments);
+ try{
+  const hi=inHouse();
+  if(hi>=0&&typeof Z!=='undefined'&&Z){
+   const tm=performance.now()/1000;
+   for(const s of sl25Sleepers(hi))sl25DrawSleeper(s,tm);
+  }
+ }catch(e){}
+ return r}}catch(e){}
+/* ---- lagpanel + HUD-knapp + plundringsvarning ---- */
+let sl25BtnEl=null,sl25WarnEl=null;
+function sl25EnsureHud(){
+ if(sl25BtnEl)return;
+ const st=document.createElement('style');
+ st.textContent=
+  '#slTeamBtn{position:fixed;top:calc(max(6px,env(safe-area-inset-top)) + 29px);left:50%;transform:translateX(-50%);z-index:5;pointer-events:auto;cursor:pointer;border:1px solid rgba(255,210,120,.4);background:rgba(10,14,10,.55);color:#ffe9c4;border-radius:999px;padding:2px 10px;font:600 11px system-ui;white-space:nowrap}'
+  +'#slRaidWarn{position:fixed;top:calc(max(6px,env(safe-area-inset-top)) + 54px);left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;border:1px solid #ff5a4d;background:rgba(60,8,8,.72);color:#ffd9d2;border-radius:999px;padding:3px 11px;font:800 11.5px system-ui;white-space:nowrap}'
+  +'.slTeamRow{display:block;width:100%;min-height:44px;padding:7px 10px;margin:4px 0;border:1px solid rgba(255,210,120,.35);border-radius:12px;background:rgba(255,240,210,.07);color:#ffe9c4;text-align:left;font:600 14px system-ui;box-sizing:border-box}'
+  +'button.slTeamRow{cursor:pointer}'
+  +'.slTeamIn{width:100%;min-height:46px;margin:4px 0;padding:8px 12px;border:1px solid rgba(255,210,120,.5);border-radius:12px;background:rgba(0,0,0,.45);color:#ffe9c4;font:700 16px system-ui;box-sizing:border-box;text-transform:uppercase}';
+ document.head.append(st);
+ sl25BtnEl=document.createElement('button');
+ sl25BtnEl.id='slTeamBtn';sl25BtnEl.type='button';
+ sl25BtnEl.textContent='👥 Lag';sl25BtnEl.style.display='none';
+ sl25BtnEl.onclick=e=>{e.stopPropagation();sl25OpenPanel()};
+ document.body.append(sl25BtnEl);
+ sl25WarnEl=document.createElement('div');
+ sl25WarnEl.id='slRaidWarn';sl25WarnEl.hidden=true;
+ sl25WarnEl.textContent='⚠️ PLUNDRINGSTID 20:00–22:30 — basen kan plundras!';
+ document.body.append(sl25WarnEl);
+}
+function sl25HudTick(){
+ sl25EnsureHud();
+ const panelOpen=!!sl25PanelEl||
+  (typeof slLootEl!=='undefined'&&!!slLootEl)||
+  [...document.querySelectorAll('.panel,#start,#updBox')].some(e=>{
+   if(!e||e.hidden)return false;
+   const cs=getComputedStyle(e),r=e.getBoundingClientRect();
+   return cs.display!=='none'&&r.width>0&&r.height>0});
+ const show=document.body.classList.contains('playing')&&!panelOpen&&
+  typeof P!=='undefined'&&P&&P.dead<=0;
+ sl25BtnEl.style.display=show?'':'none';
+ sl25BtnEl.textContent=sl25Code?
+  '👥 '+(SL2.teamName||'Lag')+' · '+sl25Code:'👥 Lag';
+ const hi=inHouse();
+ const inBaseHouse=hi>=0&&!!sl25HouseBase(hi);
+ const warn=show&&raidOpen()&&(SL2.baseHouse>=0||inBaseHouse);
+ sl25WarnEl.hidden=!warn;
+ if(warn)sl25WarnEl.textContent=SL2.baseHouse>=0?
+  '⚠️ PLUNDRINGSTID 20:00–22:30 — basen kan plundras!':
+  '⚠️ PLUNDRINGSTID 20:00–22:30 — baser kan plundras!';
+ if(warn&&!sl25RaidWarned){sl25RaidWarned=1;
+  msg('⚠️ PLUNDRINGSTID 20:00–22:30! Andra kan bryta barrikader, '+
+   'stjäla förrådet och skada sovande i basen.')}
+ if(!raidOpen())sl25RaidWarned=0;
+}
+function sl25ClosePanel(){
+ if(sl25PanelEl){sl25PanelEl.remove();sl25PanelEl=null}
+ try{slPadSyncPrev()}catch(e){}
+}
+function sl25OpenPanel(){
+ sl25ClosePanel();
+ try{if(typeof keys!=='undefined'&&keys&&keys.clear)keys.clear()}catch(e){}
+ const ov=document.createElement('div');ov.id='slTeamOv';
+ ov.style.cssText='position:fixed;inset:0;z-index:61;background:rgba(4,6,4,.45);display:flex;align-items:center;justify-content:center;pointer-events:auto';
+ const box=document.createElement('div');
+ box.style.cssText='width:min(430px,92vw);max-height:82dvh;overflow:auto;border:1px solid rgba(255,210,120,.55);border-radius:16px;background:rgba(16,14,10,.96);color:#ffe9c4;padding:14px;box-shadow:0 18px 50px rgba(0,0,0,.6);box-sizing:border-box';
+ const head=document.createElement('div');
+ head.style.cssText='display:flex;align-items:center;gap:10px';
+ const h=document.createElement('h3');
+ h.textContent='👥 Lag';h.style.cssText='flex:1;margin:0;font-size:19px';
+ const x=document.createElement('button');x.type='button';x.textContent='✕';
+ x.setAttribute('aria-label','Stäng lagpanelen');
+ x.style.cssText='width:48px;height:48px;border:0;border-radius:12px;background:rgba(255,255,255,.12);color:#ffe9c4;font-size:20px;cursor:pointer';
+ x.onclick=e=>{e.stopPropagation();sl25ClosePanel()};
+ head.append(h,x);
+ const body=document.createElement('div');body.id='slTeamBody';
+ box.append(head,body);ov.append(box);
+ ov.addEventListener('pointerdown',e=>{if(e.target===ov)sl25ClosePanel()});
+ document.body.append(ov);
+ sl25PanelEl=ov;sl25Sel=0;
+ sl25RenderPanel();
+ try{const gp=typeof padPick==='function'?padPick():null;
+  if(gp&&gp.buttons)sl25PadPrev=
+   Array.prototype.map.call(gp.buttons,b=>!!(b&&b.pressed))}catch(e){}
+}
+function sl25Row(html,btn){
+ const e=document.createElement(btn?'button':'div');
+ if(btn)e.type='button';
+ e.className='slTeamRow'+(btn?' slTeamBtnRow':'');
+ e.innerHTML=html;
+ return e;
+}
+function sl25RenderPanel(){
+ if(!sl25PanelEl)return;
+ const ae=document.activeElement;
+ if(ae&&ae.tagName==='INPUT'&&sl25PanelEl.contains(ae))return;
+ const body=sl25PanelEl.querySelector('#slTeamBody');
+ if(!body)return;
+ const nameVal=(body.querySelector('#slTeamName')||{}).value;
+ const codeVal=(body.querySelector('#slTeamCodeIn')||{}).value;
+ body.replaceChildren();
+ const sub=document.createElement('div');
+ sub.style.cssText='color:#cbbfa5;font-size:12.5px;margin:2px 0 8px';
+ sub.textContent=slPadConnected()?
+  '🎮 D-pad/spak: välj · A/✕: bekräfta · B/◯: stäng':
+  'Max 4 spelare. Bas, förråd, barrikader och generator delas.';
+ body.append(sub);
+ if(!sl25Db()){
+  body.append(sl25Row('Lag kräver inloggning/online.'));
+ }
+ if(!sl25Code){
+  const nameIn=document.createElement('input');
+  nameIn.id='slTeamName';nameIn.className='slTeamIn';
+  nameIn.placeholder='Lagnamn';nameIn.maxLength=24;
+  nameIn.style.textTransform='none';
+  if(nameVal)nameIn.value=nameVal;
+  const create=sl25Row('➕ Skapa lag (du får en inbjudningskod)',true);
+  create.onclick=async e=>{e.stopPropagation();
+   await sl25CreateTeam(nameIn.value)};
+  const codeIn=document.createElement('input');
+  codeIn.id='slTeamCodeIn';codeIn.className='slTeamIn';
+  codeIn.placeholder='Lagkod (6 tecken)';codeIn.maxLength=8;
+  if(codeVal)codeIn.value=codeVal;
+  const join=sl25Row('🔑 Gå med med kod',true);
+  join.onclick=async e=>{e.stopPropagation();
+   await sl25JoinTeam(codeIn.value)};
+  body.append(nameIn,create,codeIn,join);
+ }else{
+  const team=sl25Team||{};
+  body.append(sl25Row('<b>'+String(team.n||SL2.teamName||'Lag')+
+   '</b>&nbsp;· kod <b style="letter-spacing:2px">'+sl25Code+
+   '</b><br><small style="color:#cbbfa5">Bjud in: dela koden — '+
+   'kompisen trycker 👥 Lag och skriver in den.</small>'));
+  const mem=sl25Members(team);
+  if(!mem.length)body.append(sl25Row('Hämtar medlemmar…'));
+  for(const m of mem){
+   const online=sl25MemberOnline(m);
+   const state=m.dead?'💀 död':online?'🟢 online':
+    (m.sleep?'💤 sover i basen':'⚪ offline');
+   body.append(sl25Row((m.uid===uid?'⭐ ':'👤 ')+
+    '<b>'+String(m.n||'Överlevare')+'</b>&nbsp;· '+state+
+    (m.uid===uid?' · du':'')));
+  }
+  const b=sl25LocalBase();
+  body.append(sl25Row(b.house>=0?
+   '🏠 Bas: <b>'+HOUSES[b.house][4]+'</b> · '+
+   (b.locked?'🔒 LÅST — rensa + generator':
+    b.gen?'generator på':'starta generatorn')+
+   ' · barrikader '+b.barr+'<br><small style="color:#cbbfa5">'+
+   'Förråd: mat '+b.store.food+' · vatten '+b.store.water+
+   ' · medicin '+b.store.med+' · material '+b.store.mat+
+   ' · plundring 20:00–22:30</small>'
+   :'🏠 Ingen bas ännu — gå in i ett hus och ta över det tillsammans.'));
+  const leave=sl25Row('🚪 Lämna laget',true);
+  leave.style.borderColor='rgba(255,90,77,.6)';
+  leave.onclick=async e=>{e.stopPropagation();await sl25LeaveTeam()};
+  body.append(leave);
+ }
+ sl25ApplySel();
+}
+function sl25PanelButtons(){
+ if(!sl25PanelEl)return[];
+ return[...sl25PanelEl.querySelectorAll('.slTeamBtnRow')];
+}
+function sl25ApplySel(){
+ const btns=sl25PanelButtons();
+ sl25Sel=Math.max(0,Math.min(sl25Sel,Math.max(0,btns.length-1)));
+ btns.forEach((b,i)=>{
+  const sel=i===sl25Sel;
+  b.style.outline=sel?'3px solid #ffd66a':'';
+  b.style.outlineOffset=sel?'1px':'';
+  b.style.boxShadow=sel?'0 0 16px rgba(255,214,106,.55)':'';
+  if(sel)b.scrollIntoView({block:'nearest'});
+ });
+}
+function sl25Move(d){
+ const btns=sl25PanelButtons();if(!btns.length)return;
+ sl25Sel=(sl25Sel+d+btns.length)%btns.length;sl25ApplySel();
+ try{snd('coin')}catch(e){}
+}
+function sl25Confirm(){
+ const btns=sl25PanelButtons(),b=btns[sl25Sel];
+ if(b)b.click();else sl25ClosePanel();
+}
+/* panelen styrs med kontroll som loot/väska */
+try{const _pp25=padPoll;padPoll=function(){
+ if(!sl25PanelEl)return _pp25.apply(this,arguments);
+ let gp=null;
+ try{gp=typeof padPick==='function'?padPick():null}catch(e){}
+ if(!gp){try{const L=navigator.getGamepads?navigator.getGamepads():[];
+  for(const p of L)if(p&&p.connected){gp=p;break}}catch(e){}}
+ if(!gp)return;
+ const BT=gp.buttons||[],AX=gp.axes||[];
+ const b=i=>!!(BT[i]&&BT[i].pressed),edge=i=>b(i)&&!sl25PadPrev[i];
+ const now=Date.now(),ay=AX[1]||0,dir=ay>.55?1:ay<-.55?-1:0;
+ if(dir!==sl25StickDir){sl25StickDir=dir;sl25StickNext=0}
+ if(dir&&now>=sl25StickNext){sl25Move(dir);
+  sl25StickNext=now+(sl25StickNext?170:300)}
+ if(edge(15)||edge(9))sl25Move(1);
+ if(edge(12)||edge(8))sl25Move(-1);
+ if(edge(10))sl25Confirm(); /* A/✕ bekräftar */
+ if(edge(1)){sl25PadPrev=
+  Array.prototype.map.call(BT,x=>!!(x&&x.pressed));
+  sl25ClosePanel();return} /* B/◯ stänger */
+ sl25PadPrev=Array.prototype.map.call(BT,x=>!!(x&&x.pressed));
+}}catch(e){}
+addEventListener('keydown',e=>{
+ if(sl25PanelEl){
+  const t=e.target;
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();
+   sl25ClosePanel();return}
+  if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA')){
+   if(e.key==='Enter'){e.preventDefault();
+    const btns=sl25PanelButtons();
+    const b=t.id==='slTeamCodeIn'?btns[1]:btns[0];
+    if(b)b.click()}
+   return}
+  const k=e.key;
+  if(k==='ArrowDown'||k==='s'||k==='S'){e.preventDefault();
+   e.stopPropagation();sl25Move(1)}
+  else if(k==='ArrowUp'||k==='w'||k==='W'){e.preventDefault();
+   e.stopPropagation();sl25Move(-1)}
+  else if(k==='Enter'||k===' '){e.preventDefault();
+   e.stopPropagation();if(!e.repeat)sl25Confirm()}
+  return;
+ }
+ if((e.key==='l'||e.key==='L')&&hero&&
+    document.body.classList.contains('playing')&&
+    !(e.target&&(e.target.tagName==='INPUT'||
+      e.target.tagName==='TEXTAREA'))){
+  e.preventDefault();sl25OpenPanel()}
+},true);
+/* ---- init, heartbeat, synk-intervall, offline-sömn ---- */
+async function sl25GoOffline(){
+ if(sl25Code)await sl25PushMember({offline:1,sleep:sl25SleepObj()});
+ else if(SL2.baseHouse>=0){
+  const d=sl25Db();
+  if(d){try{await d.doc('event/sl25_bases').update({bases:
+   {[SL2.baseHouse]:{sleep:Object.assign({uid,n:sl25Name(),offline:1},
+     sl25SleepObj()||{}),t:Date.now()}}})}catch(e){}}
+ }
+}
+try{addEventListener('beforeunload',()=>{sl25GoOffline()});
+ addEventListener('pagehide',()=>{sl25GoOffline()});
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)sl25GoOffline();
+  else if(sl25Code&&sl25SleepApplied)sl25PushMember({})});
+}catch(e){}
+setInterval(()=>{
+ try{
+  sl25HudTick();
+  const d=sl25Db();
+  if(d&&hero&&document.body.classList.contains('playing')){
+   if(!sl25Init){
+    sl25Init=1;
+    sl25SubscribeShared();
+    if(sl25Code)sl25SubscribeTeam();
+    if(SL2.baseHouse>=0)sl25PushBase();
+    /* pushMember väntar tills sovskada tillämpats (snapshot) */
+    sl25RefreshLook();
+   }
+   /* egen bas/förråd ändrad lokalt (förrådspanel, barrikad, generator)
+      -> dela med laget + basindex */
+   if(sl25BaseJson(sl25LocalBase())!==sl25LastBaseJson)
+    sl25PushBase();
+   /* jeep ändrad (körning/bensin/skada) -> dela exakt läge */
+   if(Array.isArray(SL2.jeeps)){
+    const jJson=sl25JeepJson(sl25JeepsRemote||[]);
+    if(jJson!==sl25LastJeepJson)sl25PushJeeps();
+   }
+   /* annan spelare kör: jeepen följer hens position mjukt */
+   try{for(const q of peers.values()){
+    const idx=q.lk&&q.lk.slCarJeep;
+    if(typeof idx==='number'&&q.z==='lindbyn'&&SL2.jeeps[idx]&&
+       !(typeof slInJeep!=='undefined'&&slInJeep===idx)){
+     SL2.jeeps[idx].x=q.x;SL2.jeeps[idx].y=q.y;
+    }
+   }}catch(e){}
+   sl25MaybeSubscribeRaid();
+  }
+ }catch(e){}
+},700);
+setInterval(()=>{
+ try{
+  if(sl25Init&&sl25Code&&sl25SleepApplied&&hero&&
+     document.body.classList.contains('playing'))
+   sl25PushMember({});
+  sl25RefreshLook();
+ }catch(e){}
+},15000);
+window.SL25={createTeam:sl25CreateTeam,joinTeam:sl25JoinTeam,
+ leaveTeam:sl25LeaveTeam,openPanel:sl25OpenPanel,
+ closePanel:sl25ClosePanel,goOffline:sl25GoOffline,
+ pushBase:sl25PushBase,pushJeeps:sl25PushJeeps,
+ heartbeat:()=>sl25PushMember({}),mateAlive:sl25MateAlive,
+ sleepers:hi=>sl25Sleepers(hi==null?inHouse():hi),
+ houseBase:sl25HouseBase,
+ setRaidOverride:v=>{sl25RaidOverride=v;sl25HudTick();
+  return raidOpen()},
+ state:()=>({code:sl25Code,team:sl25Team,
+  members:sl25Members(sl25Team).map(m=>({uid:m.uid,n:m.n,
+   online:sl25MemberOnline(m),dead:!!m.dead,
+   sleep:m.sleep||null})),
+  base:sl25LocalBase(),bases:sl25Bases,
+  jeeps:(SL2.jeeps||[]).map(j=>({x:Math.round(j.x),y:Math.round(j.y),
+   col:j.col,fuel:Math.round(j.fuel*10)/10,hp:Math.round(j.hp)})),
+  raidOpen:raidOpen()})};
+
+
 })();

@@ -58,7 +58,7 @@ function begin(h){hero=h;P.lastAct=-1e9;P.bE=0;P.bF=0;P.dead=0;P.immCd=0;P.form=
 function toStart(){if(TR)tradeCancel(true);if(P.party)partyLeave();topWrite();save();closePnl();if(gUnsub){gUnsub();gUnsub=null}hero=null;Z=null;mobs=[];poolClear('shots',shots);loot=[];document.body.classList.remove('playing');$('#start').hidden=false;showMk(0);
  if(room)room.presence({z:null,x:null,y:null,b:null,exit:1}).catch(()=>{});presK=''}
 addEventListener('pagehide',event=>{
- if(!event.persisted&&hero&&room?.leave)room.leave().catch(()=>{});
+ if(!event.persisted&&hero&&room?.leave){const r=room.leave();if(r&&r.catch)r.catch(()=>{})}
 });
 let last=performance.now(),nextF=0,bspAct=0,bspIv=1000/60,fcA=8,cap30=0;/* steg 5: bildrutekostnad EMA + 30fps-auto-latch */
 /* Batterisparläge (Robin 2026-12-16 "mobilen blir varm"): ritningen (fyllnad av ~1,3 Mpx canvas 60 ggr/s)

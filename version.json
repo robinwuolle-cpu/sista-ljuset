@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 24,
- "version": 24,
- "label": "v24 — Inga zombie-rangeattacker, crafta pilar, Mörkervalv städat, knackande zombies kvar ute, bandage mot rivsår",
- "note": "Zombies kan bara klösa och bita på nära håll — inga projektiler, spells eller skada på avstånd. Plocka pinnar vid träd och sten vid älvstranden och crafta egna pilar i väskan: 1 pinne + 1 sten = 2 pilar, kunskapen växer när du gör det. Allt irrelevant från Mörkervalv är bortstädat ur menyer, väska, chatt och texter — bara Sista Ljuset kvar. Knackar zombies på fönstret eller dörren och du går ut står samma zombies kvar där ute och jagar dig vidare. Rivsår från klösning blöder: bandage (apotek, sjukhus, badrum) stoppar blödningen och läker lite, obehandlade sår kan förblöda dig. Bett ger infektion som stiger mot 100% och död — medicin (antibiotika) tar infektionen, bandage tar blödningen."
+ "v": 25,
+ "version": 25,
+ "label": "v25 — Lag max 4 med kod, delad bas/förråd/barrikader/generator, delad jeep, kropp sover i basen, plundring 20:00–22:30",
+ "note": "STEG 1 av 4: Skapa lag (max 4) med inbjudningskod via 👥 Lag-knappen uppe i mitten, eller gå med med en kod. Lagets bas, förråd, barrikader och generator delas — det en lagkamrat lägger i förrådet ser alla. Jeeparna är gemensamma: annan spelare ser var jeepen står och exakt bensin/skada. Utloggad lagmedlems kropp sover i basen. Plundring 20:00–22:30 svensk tid: då kan andra bryta barrikader, stjäla förrådet och slå sovande — utanför tiden är basen skyddad. Dör hela laget låses basen tills huset rensas och generatorn startas; lever en lagkamrat vaknar du i basen."
 }
