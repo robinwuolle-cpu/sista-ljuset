@@ -303,7 +303,7 @@ try{const _die=die;die=function(pvp){
   saveSL();
  }catch(e){}
  const r=_die.apply(this,arguments);
- try{msg('Du dog. Din kropp och bag ligger kvar där du föll — följ pilen tillbaka för att återfå en del. Andra kan plundra den!')}catch(e){}
+ try{msg('Du dog. Din kropp och bag ligger kvar där du föll — följ pilen tillbaka inom 20 minuter för att återfå en del. Andra kan plundra den!')}catch(e){}
  return r}}catch(e){}
 try{const _rs=respawn;respawn=function(){
  const r=_rs.apply(this,arguments);
@@ -746,6 +746,16 @@ try{addEventListener('beforeunload',()=>saveSL());
 /* v8 kropp/bag + pil (Robin): vid död lämnas allt där man dog, pil med meter tillbaka */
 if(!Array.isArray(SL2.corpses))SL2.corpses=[];
 window.SLcorpses=()=>SL2.corpses;
+/* v9: loot/kropp/bag ligger kvar exakt 20 min från döden (Robin), även vid omladdning */
+const slCorpseMs=()=>window.SL_CORPSE_MS||20*60e3;
+const slCorpseLeft=c=>Math.max(0,(c.t||0)+slCorpseMs()-Date.now());
+function slPruneCorpses(){
+ const before=SL2.corpses.length;
+ SL2.corpses=SL2.corpses.filter(c=>slCorpseLeft(c)>0);
+ if(SL2.corpses.length<before){saveSL();
+  try{msg('Din kropp och bag har försvunnit — 20 minuter har gått.')}catch(e){}}
+}
+window.SLcorpseLeft=slCorpseLeft;window.SLpruneCorpses=slPruneCorpses;
 const slCorpseEmpty=c=>!c||(!c.weapon&&!(c.bag&&c.bag.length)&&
  !Object.values(c.items||{}).some(v=>v>0));
 function drawCorpse(c){
@@ -761,16 +771,18 @@ function drawCorpse(c){
  g.fillStyle='#8a6f45';g.beginPath();g.roundRect(-3,17,20,10,4);g.fill();
  g.font='16px system-ui';g.textAlign='center';g.fillText('🎒',7,34);
  g.font='700 11px system-ui';g.lineWidth=3;g.strokeStyle='rgba(0,0,0,.75)';
- g.strokeText('Din kropp · bag',0,-22);g.fillStyle='#ffd97a';g.fillText('Din kropp · bag',0,-22);
+ const _l=slCorpseLeft(c),_t=Math.floor(_l/60000)+':'+String(Math.floor(_l%60000/1000)).padStart(2,'0');
+ g.strokeText('Din kropp · bag · '+_t,0,-22);g.fillStyle=_l<60000?'#ff8a7a':'#ffd97a';
+ g.fillText('Din kropp · bag · '+_t,0,-22);
  g.restore();
 }
 try{const _ve2=v5Ents;v5Ents=function(ents,vis,tm){_ve2.apply(this,arguments);
- try{if(Z)for(const c of SL2.corpses)if(c.z===Z.z&&!slCorpseEmpty(c)&&vis({x:c.x,y:c.y},160))
+ try{slPruneCorpses();if(Z)for(const c of SL2.corpses)if(c.z===Z.z&&!slCorpseEmpty(c)&&vis({x:c.x,y:c.y},160))
   ents.push({y:c.y+20,d:()=>drawCorpse(c)})}catch(e){}}}catch(e){}
 try{const _fa3=findAct;findAct=function(){
  try{
   if(hero&&P.dead<=0&&Z){
-   const c=SL2.corpses.find(c=>c.z===Z.z&&!slCorpseEmpty(c)&&Math.hypot(c.x-P.x,c.y-P.y)<85);
+   slPruneCorpses();const c=SL2.corpses.find(c=>c.z===Z.z&&!slCorpseEmpty(c)&&Math.hypot(c.x-P.x,c.y-P.y)<85);
    if(c)return{k:'sl',l:'Plocka upp din bag vid kroppen',f:()=>{
     const got=[];
     for(const k of['food','water','med','mat','book','ammo','arrows','fuelCan']){
@@ -794,6 +806,7 @@ try{const _fa3=findAct;findAct=function(){
 let slArrowEl=null;
 setInterval(()=>{
  try{
+  slPruneCorpses();
   const c=(typeof hero!=='undefined'&&hero&&typeof P!=='undefined'&&P&&P.dead<=0&&
    document.body.classList.contains('playing')&&Z)?
    SL2.corpses.filter(x=>x.own&&!slCorpseEmpty(x))
@@ -811,8 +824,14 @@ setInterval(()=>{
   slArrowEl.style.display='';
   slArrowEl.style.left=(onScreen?cx:cx+Math.cos(a)*rx)+'px';
   slArrowEl.style.top=(onScreen?64:cy+Math.sin(a)*ry)+'px';
+  const left=slCorpseLeft(c),mm=Math.floor(left/60000),ss=Math.floor(left%60000/1000);
+  const warn=left<60000;
+  slArrowEl.style.background=warn?'rgba(120,16,16,.92)':'rgba(20,12,8,.82)';
+  slArrowEl.style.color=warn?'#fff':'#ffd97a';
+  slArrowEl.style.animation=warn?'slPulse .6s infinite':'';
   slArrowEl.innerHTML='🎒 <span style="display:inline-block;transform:rotate('+a.toFixed(2)+'rad)">➜</span> '+
-   (sameZone?Math.max(1,Math.round(d/T))+' m till din kropp':'din kropp är i ett hus/annan plats');
+   (sameZone?Math.max(1,Math.round(d/T))+' m till din kropp':'din kropp är i ett hus/annan plats')+
+   ' · ⏳ '+mm+':'+String(ss).padStart(2,'0')+(warn?' — sista minuten!':'');
  }catch(e){}
 },200);
 

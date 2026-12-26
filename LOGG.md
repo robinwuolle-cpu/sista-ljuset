@@ -1,5 +1,11 @@
 # Arbetslogg · Sista Ljuset
 
+## v9 — 2026-12-26 · Muse (Baxter) · Kropp/bag kvar exakt 20 minuter
+- Robin preciserade: loot/kropp/bag försvinner efter exakt 20 minuter från dödstillfället om den inte plockats upp/plundrats. Tiden räknas från döden (corpse.t) och resetas inte av omladdning/utloggning.
+- Pilen visar avstånd i meter + nedräkning mm:ss, blir röd/pulserande med "sista minuten!" under 60 s kvar. Vid 0 försvinner kropp/bag och pil, med meddelande. Etiketten vid kroppen visar också nedräkningen.
+- Testat med förkortad timer: utgång tar bort kropp+pil, omladdning ger inte ny tid (kvarvarande tid fortsätter från döden).
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 9), index.html (?v=9), version.json, LOGG.md
+
 ## v8 — 2026-12-26 · Muse (Baxter) · Uppdateringsrutan går att stänga (iPhone-buggfix)
 - Robin: "Kan ej stänga uppdateringsrutan" på iPhone direkt efter v7. Rotorsak bevisad med riktigt touch-tryck i 844x390 + 390x844: index.html hade #updBox{pointer-events:none} (gammal Mörkervalv-regel där bara .updIn fick tryck), och v7-rutans inner saknade .updIn och satte aldrig pointer-events:auto — alla tryck gick rakt igenom Stäng/✕ till spelet bakom. Headless-testet i v7 använde element.click()/remove(), inte riktiga koordinattryck, därför såg det grönt ut.
 - Fix: pointer-events:auto på overlay, inner och alla knappar (inline + CSS), inner har .updIn, z-index 999, safe-area-padding, Stäng/Fortsätt minst 54 px höga, ✕ 52x52 px, pointerup+touchend+click med dedupe (ingen dubbeltrigging), tryck utanför rutan stänger, auto-stäng efter 12 s så rutan aldrig kan blockera spelet permanent.
