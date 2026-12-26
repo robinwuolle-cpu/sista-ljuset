@@ -312,7 +312,7 @@ try{const _die=die;die=function(pvp){
   if(!Array.isArray(SL2.corpses))SL2.corpses=[];
   const corpse={z:Z?Z.z:'lindbyn',x:P.x,y:P.y,t:Date.now(),own:1,
    items:{food:SL2.food||0,water:SL2.water||0,med:SL2.med||0,mat:SL2.mat||0,
-    book:SL2.book||0,ammo:SL2.ammo||0,arrows:SL2.arrows||0,cloth:SL2.cloth||0,
+    book:SL2.book||0,ammo:SL2.ammo||0,arrows:SL2.arrows||0,cloth:SL2.cloth||0,bandage:SL2.bandage||0,stick:SL2.stick||0,stone:SL2.stone||0,
     fuelCan:SL2.fuelCan||0},
    weapon:SL2.weapon&&SL2.weapon.k!=='hander'?{k:SL2.weapon.k,dur:SL2.weapon.dur}:null,
    bag:(hero&&hero.bag)?hero.bag.splice(0):[]};
@@ -321,7 +321,7 @@ try{const _die=die;die=function(pvp){
    corpse.bag.push(hero.eq.vapen);hero.eq.vapen=null;SL2.eqW=null;
    SL2.weapons=SL2.weapons.filter(x=>x.id!==corpse.bag[corpse.bag.length-1].id)}}catch(e){}
   SL2.food=0;SL2.water=0;SL2.med=0;SL2.mat=0;SL2.book=0;SL2.ammo=0;SL2.arrows=0;
-  SL2.cloth=0;SL2.fuelCan=0;SL2.weapon={k:'hander',dur:100};
+  SL2.cloth=0;SL2.fuelCan=0;SL2.bandage=0;SL2.stick=0;SL2.stone=0;SL2.wounds=0;SL2.weapon={k:'hander',dur:100};
   SL2.skill=1;SL2.inf=0; /* v19: död = inte infekterad */
   const partyAlive=!!(P.party&&P.party.mem&&P.party.mem.length>1);
   if(SL2.baseHouse>=0&&!partyAlive){SL2.baseLocked=1;SL2.gen=0}
@@ -452,7 +452,8 @@ setInterval(()=>{
    if(inHouse()>=0&&inHouse()===SL2.baseHouse&&!SL2.baseLocked&&Z.camps)Z.camps.length=0;
    SL2.hunger=Math.max(0,SL2.hunger-.04);SL2.thirst=Math.max(0,SL2.thirst-.07); /* törst fortare än hunger */
    if(SL2.inf>0)SL2.inf=Math.min(100,SL2.inf+.05); /* infektion stiger själv ~3%/min, medicin -55 */
-   if((SL2.hunger<=0||SL2.thirst<=0||SL2.inf>=100)&&tick%4===0){
+   if(SL2.inf>=100){P.hp=0;msg('☣ Infektionen nådde 100% — du dog. Medicin (antibiotika) hade räddat dig.');die(false)}
+   else if((SL2.hunger<=0||SL2.thirst<=0)&&tick%4===0){
      P.hp-=1.2;if(P.hp<=0){P.hp=0;die(false)}
      if(tick%20===0)msg(SL2.inf>=100?'Infektionen tar dig — medicin nu!':'Du svälter/törstar — ät och drick!');
    }
@@ -1981,22 +1982,25 @@ window.SLCorpses=slCorpses;window.SLStains=slStains;window.SLBlood=slBlood;
 const SLITEMS={
  food:{n:'Mat',icon:'🍗',use:'Ät',d:'Mättar hunger'},
  water:{n:'Vattenflaska',icon:'🧴',use:'Drick',d:'Släcker törst'},
- med:{n:'Medicinburk',icon:'💊',use:'Ta medicin',d:'Antibiotika — sänker infektion'},
+ med:{n:'Medicinburk',icon:'💊',use:'Ta medicin',d:'Antibiotika mot INFEKTION — hjälper inte mot blödning'},
+ bandage:{n:'Bandage',icon:'🩹',use:'Bandagera',d:'Stoppar BLÖDNING från rivsår — hjälper inte mot infektion'},
  fuel:{n:'Bensindunk',icon:'⛽',use:'Fyll bensin',d:'Fyll jeepen vid bilen'},
  ammo:{n:'Ammunition',icon:'🔸',use:'',d:'Till pistol, hagelgevär och gevär'},
  arrows:{n:'Pilar',icon:'🏹',use:'',d:'Till pilbåge och armborst'},
  mat:{n:'Material',icon:'🧱',use:'',d:'Barrikader och reparationer'},
  book:{n:'Bok',icon:'📖',use:'Läs',d:'Kunskap — vapen slits långsammare'},
- cloth:{n:'Tjocka kläder',icon:'🧥',use:'Ta på/av',d:'Mindre bettrisk och skada'}};
-const SLITEM_COUNTER={food:'food',water:'water',med:'med',fuel:'fuelCan',
- ammo:'ammo',arrows:'arrows',mat:'mat',book:'book',cloth:'cloth'};
+ cloth:{n:'Tjocka kläder',icon:'🧥',use:'Ta på/av',d:'Mindre bettrisk och skada'},
+ stick:{n:'Pinnar',icon:'🪵',use:'',d:'Crafta pilar: 1 pinne + 1 sten = 2 pilar'},
+ stone:{n:'Sten',icon:'🪨',use:'',d:'Crafta pilar: 1 pinne + 1 sten = 2 pilar'}};
+const SLITEM_COUNTER={food:'food',water:'water',med:'med',bandage:'bandage',fuel:'fuelCan',
+ ammo:'ammo',arrows:'arrows',mat:'mat',book:'book',cloth:'cloth',stick:'stick',stone:'stone'};
 /* v17: loot-items är riktiga Mörkervalv-items (giltig plats/bas så de
    överlever fixItem/sparning) med kodritad ikon i samma stil överallt —
    väska, loot-ruta och världen. Inga stora emoji-föremål. */
-const SLITEM_SLOT={food:'ring',water:'ring',med:'ring',fuel:'ring',
- ammo:'ring',arrows:'ring',mat:'ring',book:'ring',cloth:'rustning'};
-const SLITEM_BASE={food:'Amulett',water:'Amulett',med:'Amulett',fuel:'Amulett',
- ammo:'Amulett',arrows:'Amulett',mat:'Amulett',book:'Amulett',
+const SLITEM_SLOT={food:'ring',water:'ring',med:'ring',bandage:'ring',fuel:'ring',
+ ammo:'ring',arrows:'ring',mat:'ring',book:'ring',cloth:'rustning',stick:'ring',stone:'ring'};
+const SLITEM_BASE={food:'Amulett',water:'Amulett',med:'Amulett',bandage:'Amulett',fuel:'Amulett',
+ ammo:'Amulett',arrows:'Amulett',mat:'Amulett',book:'Amulett',stick:'Amulett',stone:'Amulett',
  cloth:'Läderrustning'};
 function slDrawThing(q,kind){
  const OL='#140b06';q.lineJoin='round';q.lineCap='round';
@@ -2042,6 +2046,10 @@ function slDrawThing(q,kind){
    [-12,19],[-12,2],[-17,-8]],'#5a6a7a');
   L(0,-17,0,19,'#3e4c59',3);L(-12,8,12,8,'#46545f',3);
   q.fillStyle='#c9a86a';q.fillRect(-3,5,6,6)}
+ else if(kind==='bandage'){R(-20,-8,40,16,'#efe6d4',4);R(-6,-16,12,32,'#f6efe0',4);
+  q.fillStyle='#c0392b';q.fillRect(-2,-8,4,16);q.fillRect(-8,-2,16,4)}
+ else if(kind==='stick'){L(-18,14,14,-12,'#7a5230',7);L(-14,18,18,-8,'#96683c',6);L(2,0,12,-14,'#7a5230',4)}
+ else if(kind==='stone'){P([[-18,10],[-12,-8],[2,-16],[16,-6],[18,10],[4,16]],'#8a929c');L(-12,-8,4,16,'#6a727c',2.4);L(2,-16,4,16,'#aeb8c2',2)}
  else{P([[0,-16],[5,-5],[16,-5],[7,3],[10,15],[0,8],[-10,15],[-7,3],
    [-16,-5],[-5,-5]],'#ffd34d')}
 }
@@ -2101,7 +2109,13 @@ function slUseItem(k){
  try{
   slItemSync();
   if(slItemCount(k)<=0){msg('Ingen '+SLITEMS[k].n.toLowerCase()+' i väskan.');return false}
-  if(k==='food'||k==='water'||k==='med'){slUse(k)}
+  if(k==='bandage'){
+   if((SL2.wounds||0)<=0){msg('Inga rivsår att bandagera. Bandage stoppar blödning — medicin tar infektion.');return false}
+   SL2.bandage--;SL2.wounds=0;
+   P.hp=Math.min(120,P.hp+12);
+   msg('🩹 Bandagerat — blödningen stoppad, +12 liv. (Bandage hjälper inte mot infektion.)');
+   try{snd('coin')}catch(e){}}
+  else if(k==='food'||k==='water'||k==='med'){slUse(k)}
   else if(k==='book'){SL2.book--;SL2.skill=Math.min(3,SL2.skill+.15);
    msg('Du läser boken. Kunskap '+SL2.skill.toFixed(1)+' — vapen slits långsammare. Böcker kvar '+SL2.book)}
   else if(k==='cloth'){SL2.clothOn=SL2.clothOn===0?1:0;
@@ -2241,7 +2255,7 @@ function slLootRows(){
   }
  }else if(slLootCtx.kind==='corpse'){
   const c=slLootCtx.c;
-  for(const k of['food','water','med','mat','book','ammo','arrows','fuelCan','cloth']){
+  for(const k of['food','water','med','bandage','mat','book','ammo','arrows','fuelCan','cloth','stick','stone']){
    if(c.items[k]>0){
     const key=k==='fuelCan'?'fuel':k,def=SLITEMS[key];
     rows.push({kind:key,n:def.n,sub:'×'+c.items[k]+' · '+def.d,
@@ -3523,9 +3537,9 @@ function slLootTakeAll(){
 function slBagButtons(){
  if(typeof pnlK==='undefined'||pnlK!=='inv'||typeof pnlB==='undefined')return[];
  const all=[...pnlB.querySelectorAll(
-  '#slWepBag button,#slLootBag button,[data-sl-use]')];
+  '#slWepBag button,#slLootBag button,#slCraftBag button,[data-sl-use]')];
  const extra=[...pnlB.querySelectorAll('button')].filter(b=>
-  /^(Equip|Av-equipa|Ät|Drick|Ta medicin|Läs|Ta på|Ta av)\b/.test(b.textContent.trim()));
+  /^(Equip|Av-equipa|Ät|Drick|Ta medicin|Bandagera|Läs|Ta på|Ta av)\b/.test(b.textContent.trim()));
  return[...new Set([...all,...extra])].filter(b=>b.offsetParent);
 }
 function slBagApplySel(){
@@ -5091,14 +5105,15 @@ try{const _hp22=hurtP;hurtP=function(d,pvp,src,dot){
  const before=P.hp;
  /* ingen osynlig skada: icke-PvP kräver synlig zombie nära med fri sikt,
     bett, eller överlevnad (hunger/törst/infektion tickar separat) */
- let source=pvp?'En annan spelare':dot?'Gift/infektion':null;
+ if(dot){window.SLlastBlocked={d,t:Date.now(),why:'zombie-DoT/range borttagen v24'};return 0} /* v24: zombies har ingen DoT/range */
+ let source=pvp?'En annan spelare':null;
  if(!pvp&&!dot){
   if(window.SLbiting)source='Zombie-bett';
   else{
    let best=null,bd=1e9;
    try{for(const m of mobs){if(m.dead||m.t>1)continue;
     const dd=Math.hypot(m.x-P.x,m.y-P.y);
-    if(dd<bd&&dd<135&&(typeof losClear!=='function'||losClear(m.x,m.y,P.x,P.y))){bd=dd;best=m}}}catch(e){}
+    if(dd<bd&&dd<85&&(typeof losClear!=='function'||losClear(m.x,m.y,P.x,P.y))){bd=dd;best=m}}}catch(e){}
    if(best)source=best.slCluster?'Zombiekluster klösning':'Zombie klösning';
    else{window.SLlastBlocked={d,t:Date.now(),why:'ingen synlig källa'};return 0}
   }
@@ -5164,5 +5179,242 @@ setInterval(()=>{
   }
  }catch(e){}
 },90);
+
+
+/* ===== v24 (Robin 2026-12-26 17:24): zombies ingen range, egna pilar
+   av pinnar+sten, allt Mörkervalv-irrelevant bort, zombies kvar ute ===== */
+SL2.stick=SL2.stick||0;SL2.stone=SL2.stone||0;SL2.craftSkill=SL2.craftSkill||0;
+/* 1) Zombie-range bort: strip ranged-fält, töm projektil/telegraf-arrayer,
+   hurtP-spärren ovan kräver zombie <85px (klösning) eller bett. */
+function slNoRange24(){
+ try{
+  if(typeof mobs!=='undefined'&&Array.isArray(mobs))
+   for(const m of mobs){if(!m||m.t>1)continue;
+    delete m.aff;delete m.vchan;delete m.vdrain;delete m.arb;
+    if(m.db)for(const k of['poison','burn','silence','freeze','fear','dazed','bleed','slow'])delete m.db[k];}
+  for(const nm of['ESH','TEL','UTG','raAoe'])
+   try{const a=window[nm];if(Array.isArray(a))a.length=0;
+    else if(a&&a.clear)a.clear()}catch(e){}
+  if(typeof P!=='undefined'&&P&&P.db)
+   for(const k of['poison','burn','silence','freeze','fear','dazed','bleed','slow'])delete P.db[k];
+ }catch(e){}
+}
+window.SLnoRange24=slNoRange24;slNoRange24();setInterval(slNoRange24,400);
+/* 2) Pinnar vid träd, sten vid älvstrand/mark — interact, touch+kontroll */
+function slNearWater24(){
+ try{if(!Z||Z.z!=='lindbyn'||!Z.M)return false;
+  const cx=Math.round(P.x/T),cy=Math.round(P.y/T);
+  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)
+   if(Z.M[(cy+dy)*Z.N+(cx+dx)]===3)return true;
+ }catch(e){}return false}
+try{const _fa24=findAct;findAct=function(){
+ /* sten före drick-act när pinnar finns (annars nås aldrig stenen) */
+ try{if(hero&&P.dead<=0&&Z&&Z.z==='lindbyn'&&(SL2.stick||0)>0&&slNearWater24()){
+  const id='stone'+Math.round(P.x/T/4)+'_'+Math.round(P.y/T/4);
+  if(!SL2.lootTaken[id]||Date.now()-SL2.lootTaken[id]>600e3)
+   return{k:'sl',l:'Plocka sten vid älvstranden',f:()=>{
+    SL2.lootTaken[id]=Date.now();SL2.stone+=2;
+    msg('🪨 Sten ×2 ('+SL2.stone+'). Crafta pilar i väskan: 1 pinne + 1 sten = 2 pilar.');
+    try{snd('coin')}catch(e){}saveSL();drawHUD()}}}}catch(e){}
+ const prev=_fa24.apply(this,arguments);
+ try{
+  if(prev&&prev.k==='sl')return prev;
+  if(hero&&P.dead<=0&&Z&&Z.z==='lindbyn'){
+   if(Z.decor){
+    const tr=Z.decor.find(d=>(d.k==='barr'||d.k==='pil')
+     &&Math.hypot(d.x-P.x,d.y-P.y)<76);
+    if(tr){const id='stick'+Math.round(tr.x)+'_'+Math.round(tr.y);
+     if(!SL2.lootTaken[id]||Date.now()-SL2.lootTaken[id]>600e3)
+      return{k:'sl',l:'Plocka pinnar vid trädet',f:()=>{
+       SL2.lootTaken[id]=Date.now();SL2.stick+=2;
+       msg('🪵 Pinnar ×2 ('+SL2.stick+'). Crafta pilar i väskan: 1 pinne + 1 sten = 2 pilar.');
+       try{snd('coin')}catch(e){}saveSL();drawHUD()}}}}
+   if(slNearWater24()){
+    const id='stone'+Math.round(P.x/T/4)+'_'+Math.round(P.y/T/4);
+    if(!SL2.lootTaken[id]||Date.now()-SL2.lootTaken[id]>600e3)
+     return{k:'sl',l:'Plocka sten vid älvstranden',f:()=>{
+      SL2.lootTaken[id]=Date.now();SL2.stone+=2;
+      msg('🪨 Sten ×2 ('+SL2.stone+'). Crafta pilar i väskan: 1 pinne + 1 sten = 2 pilar.');
+      try{snd('coin')}catch(e){}saveSL();drawHUD()}}}
+  }
+ }catch(e){}
+ return prev}}catch(e){}
+/* crafta pilar: kunskap växer genom att göra, bok snabbar upp */
+function slCraftArrows(){
+ if((SL2.stick||0)<1||(SL2.stone||0)<1){
+  msg('Crafta pilar behöver 1 pinne + 1 sten. Pinnar vid träd, sten vid älvstranden. (Har '
+   +(SL2.stick||0)+' pinnar, '+(SL2.stone||0)+' sten)');return false}
+ SL2.stick--;SL2.stone--;
+ SL2.craftSkill=(SL2.craftSkill||0)+(SL2.book>0?.5:.25);
+ const yld=SL2.craftSkill>=10?3:2;
+ SL2.arrows=(SL2.arrows||0)+yld;
+ msg('🏹 Du craftade '+yld+' pilar ('+SL2.arrows+' totalt). Kunskap '
+  +Math.min(10,Math.floor(SL2.craftSkill))+'/10'
+  +(SL2.craftSkill>=10?' — mästerlig, 3 pilar per craft!':''));
+ try{snd('coin')}catch(e){}
+ saveSL();drawHUD();
+ try{slItemSync();if(typeof renderPnl==='function')renderPnl()}catch(e){}
+ return true}
+window.SLcraftArrows=slCraftArrows;
+/* crafting-rad i väskan: touch + kontroll (slBagButtons) */
+try{const _rp24=renderPnl;renderPnl=function(){
+ const r=_rp24.apply(this,arguments);
+ try{
+  if(typeof pnlK==='undefined'||pnlK!=='inv'||typeof hero==='undefined'||!hero)return r;
+  if(pnlB.querySelector('#slCraftBag'))return r;
+  const box=document.createElement('div');box.id='slCraftBag';
+  box.style.cssText='margin:6px 0;padding:8px 10px;border:1px solid rgba(255,214,106,.5);border-radius:12px;background:rgba(24,18,8,.6);flex:none';
+  const can=(SL2.stick||0)>=1&&(SL2.stone||0)>=1;
+  const h=document.createElement('h3');h.textContent='Crafting';
+  h.style.cssText='margin:0 0 6px';box.append(h);
+  const row=document.createElement('div');
+  row.style.cssText='display:flex;align-items:center;gap:10px';
+  const tx=document.createElement('div');tx.style.flex='1';
+  tx.innerHTML='<b>🏹 Pilar ×'+(SL2.craftSkill>=10?3:2)+'</b><br><small>Recept: 1 pinne + 1 sten'
+   +' · Har: 🪵 '+(SL2.stick||0)+' pinnar · 🪨 '+(SL2.stone||0)+' sten'
+   +' · Pilar: '+(SL2.arrows||0)+' · Kunskap '+Math.min(10,Math.floor(SL2.craftSkill||0))+'/10</small>';
+  const btn=document.createElement('button');btn.type='button';
+  btn.textContent='Crafta pilar';
+  btn.style.cssText='min-height:48px;padding:0 18px;border:0;border-radius:10px;font-weight:800;font-size:15px;cursor:pointer;'
+   +(can?'background:linear-gradient(#e8b34a,#b97f22);color:#241505'
+        :'background:rgba(255,255,255,.14);color:#ffe9c4');
+  btn.onclick=e=>{e.stopPropagation();slCraftArrows()};
+  row.append(tx,btn);box.append(row);
+  const loot=pnlB.querySelector('#slLootBag');
+  const wep=pnlB.querySelector('#slWepBag');
+  if(loot)loot.before(box);else if(wep)wep.after(box);
+  else{const col=pnlB.querySelector('.bagR');
+   if(col){const srch=col.querySelector('input');
+    if(srch)srch.before(box);else col.append(box)}else pnlB.append(box)}
+ }catch(e){}
+ return r}}catch(e){}
+/* 3) Mörkervalv-svep: allt irrelevant osynligt/oåtkomligt.
+   Menyer/HUD/chatt/items/monster/spells/talanger/riddjur/husdjur/
+   valvmonster/arena/raid/dungeon/guld/quest/zonnamn/titlar. */
+const SL_BAD24=/mörkervalv|kronstad|lindbyn|molntopparna|nilriket|sandhavet|glödängarna|rimdalen|brandgapet|dimmyren|djupviken|eldfjället|isborgen|demoninvasion|mal'?zareth|ärkedemon|jättedraken|valvmonster|valvets|spellbok|talang|mästar|förmåge|statpoäng|klassförmåg|riddjur|hästknapp|husdjur|arena|raid|dungeon|topplista|klan|gille|smed|juvelerare|auktion|uppdrag|quest|berättelsen|världskarta|världsboss|bossjakt|tornet|rift|skattkistor|gruppsökare|prestationer|stridslogg|säsong|dagliga|emotes|hemsten|runor|samlingsalbum|hjältesidor|färgning|inloggningsbelöning|belöning|meteor|guldmynt|guld:|🪙|common|uncommon|\brare\b|epic|legendary|mythic|mana|sköld|mantel|smycke|axlar|plocka isär|transmog|pvp-mot|hjälten/i;
+window.SLbad24=SL_BAD24;
+function slSweep24(){
+ try{
+  /* synliga knappar/rader med Mörkervalv-innehåll döljs */
+  document.querySelectorAll('button,.row,.list>div,[class*=menu] div,h3,h2,.slot,.stat,.eqslot,td,th,.charStats>div,.stats>div,.cslot').forEach(e=>{
+   try{
+    if(e.closest('#slLootBag,#slWepBag,#slCraftBag,#slHud,#chat'))return;
+    const t=(e.textContent||'').trim();
+    if(t&&t.length<90&&SL_BAD24.test(t)&&e.offsetParent)
+     e.style.display='none';
+   }catch(x){}});
+  /* chattrader med Mörkervalv-systemtexter rensas */
+  document.querySelectorAll('#chatLog>div,#chat .msg,.chatline').forEach(e=>{
+   if(SL_BAD24.test(e.textContent||''))e.remove()});
+  /* titlar/zonnamn */
+  document.querySelectorAll('[class*=title],[id*=zone],[class*=zone]').forEach(e=>{
+   const t=e.textContent||'';
+   if(/Kronstad|Lindbyn|Molntopparna|Nilriket/.test(t))
+    e.textContent=t.replace(/Kronstad|Lindbyn|Molntopparna|Nilriket/g,'Älvudden')});
+ }catch(e){}
+}
+window.SLsweep24=slSweep24;slSweep24();setInterval(slSweep24,900);
+/* guld/valuta + fantasy-items i sparning -> material, realistiskt kvar */
+try{
+ if(typeof hero!=='undefined'&&hero){
+  if(hero.gold>0){SL2.mat=(SL2.mat||0)+Math.min(20,Math.floor(hero.gold/100));hero.gold=0}
+  try{slCleanGear()}catch(e){}
+ }
+}catch(e){}
+/* 4) Zombies vid fönster/dörr står kvar ute när spelaren går ut:
+   samma objekt, hälsa/aggro kvar, placeras vid dörren/fönstret ute. */
+try{const _tr24=travel;travel=function(to,o){
+ const fromZ=typeof Z!=='undefined'&&Z?Z.z:null;
+ const wasBreach=(typeof slBreach!=='undefined'&&slBreach&&slBreach.active
+  &&fromZ&&String(fromZ).startsWith('lindhus:'));
+ /* fånga samma zombie-objekt FÖRE inre travel() nollar slOutMobs */
+ const breachMobs=wasBreach&&Array.isArray(slOutMobs)
+  ?slOutMobs.filter(m=>m&&!m.dead).slice(0,slBreach.attackers||1):[];
+ const r=_tr24.apply(this,arguments);
+ try{
+  if(fromZ&&String(fromZ).startsWith('lindhus:')&&to==='lindbyn'){
+   const hi=+String(fromZ).slice(8),h=HOUSES[hi];
+   const doorX=h?(h[0]+Math.floor(h[2]/2)+.5)*T:P.x;
+   const doorY=h?(h[1]+h[3])*T+46:P.y;
+   /* inbrotts-zombies (knackar på fönster/dörr) = aggro vid dörren ute */
+   if(wasBreach&&breachMobs.length){
+    let n=0;
+    for(const m of breachMobs){
+     if(!m||m.dead||n>=(slBreach.attackers||1))continue;
+     m.aggro=1;m.acd=Math.max(m.acd||0,.5);
+     const a=n*2.399,rad=64+n*14;
+     m.x=doorX+Math.cos(a)*rad;m.y=doorY+Math.abs(Math.sin(a))*rad*.55+20;
+     m.hx=m.x;m.hy=m.y;
+     if(typeof mobs!=='undefined'&&!mobs.includes(m))mobs.push(m);
+     n++}
+    if(n)msg('⚠️ '+n+' zombie'+(n>1?'s':'')
+     +' som knackade på fönstret/dörren står kvar här ute!');
+    if(typeof slBreach!=='undefined'){slBreach.active=0;slBreach.breached=0}
+   }
+  }
+ }catch(e){}
+ return r}}catch(e){}
+window.SLv24={craft:slCraftArrows,noRange:slNoRange24,sweep:slSweep24,
+ nearWater:slNearWater24};
+
+
+/* v24 tillägg: rivsår/blödning/bandage vs bett/infektion/medicin */
+SL2.bandage=SL2.bandage||0;SL2.wounds=SL2.wounds||0;
+RESPAWN_H.bandage=4;
+/* bandage-loot: apotek(9) sjukhus(14) vårdcentral(15) + badrum i villor */
+for(const [hi,x,y,n] of [[9,9,8,'Ta bandage · Apoteket'],
+ [14,9,8,'Ta bandage · Sjukhuset'],[15,9,8,'Ta bandage · Vårdcentralen'],
+ [0,13,8,'Ta bandage · badrummet'],[5,13,8,'Ta bandage · badrummet'],
+ [16,13,8,'Ta bandage · badrummet'],[27,13,8,'Ta bandage · badrummet']])
+ LOOT.push({id:'bandage'+hi,z:'lindhus:'+hi,x,y,k:'bandage',n});
+let slWoundCd=0;
+try{const _hp24=hurtP;hurtP=function(d,pvp,src,dot){
+ const before=P?P.hp:0;
+ const r=_hp24.apply(this,arguments);
+ try{
+  const lost=before-(P?P.hp:before);
+  /* klösning (inte bett, inte PvP) kan riva upp sår */
+  if(lost>0&&!pvp&&!dot&&!window.SLbiting&&P.dead<=0
+     &&Date.now()>slWoundCd
+     &&typeof mobs!=='undefined'
+     &&mobs.some(m=>!m.dead&&m.t<=1&&Math.hypot(m.x-P.x,m.y-P.y)<85)){
+   slWoundCd=Date.now()+2500;
+   const chance=window.SLblocking&&window.SLblocking()?.25:.65;
+   if(Math.random()<chance&&(SL2.wounds||0)<5){
+    SL2.wounds=(SL2.wounds||0)+1;
+    msg('🩸 Rivsår! Du blöder ('+SL2.wounds+' sår) — bandagera ur väskan. '
+     +'Bandage stoppar blödning, medicin tar infektion.');
+    try{pop(P.x,P.y-80,'🩸 Rivsår','#ff5a4d')}catch(e){}
+    saveSL();drawHUD();
+   }
+  }
+ }catch(e){}
+ return r}}catch(e){}
+/* blödning tickar, bloddroppar/spår, förblödning till död */
+let slBleedTick=0;
+setInterval(()=>{
+ try{
+  if(!hero||!P||P.dead>0||!document.body.classList.contains('playing'))return;
+  const w=SL2.wounds||0;if(w<=0)return;
+  slBleedTick++;
+  P.hp-=w*.35; /* 1 sår långsamt, 3 sår ~1 liv/s, 5 sår livsfarligt */
+  try{pop(P.x+(Math.random()-.5)*24,P.y-46,'🩸','#c22a3a')}catch(e){}
+  if(typeof slStains!=='undefined'&&slStains.length<240)
+   slStains.push({x:P.x+(Math.random()-.5)*20,y:P.y+14,r:3+w,t0:Date.now(),life:20000});
+  if(slBleedTick%8===0)
+   msg('🩸 Du blöder från '+w+' rivsår — bandage ur väskan, annars förblöder du!');
+  if(P.hp<=0){P.hp=0;SL2.wounds=0;
+   msg('💀 Du förblödde av rivsåren. Bandage hade stoppat det.');
+   die(false)}
+  drawHUD();
+ }catch(e){}
+},1000);
+/* varning liten under staplarna: blödning + infektion nedräkning */
+try{const _ss24=slSurvivalState;slSurvivalState=function(){
+ const warn=_ss24.apply(this,arguments);
+ const w=SL2.wounds||0;
+ if(w>0)warn.unshift('🩸 '+w+' rivsår · blöder · BANDAGE NU');
+ return warn}}catch(e){}
+window.SLwounds=()=>SL2.wounds||0;
 
 })();

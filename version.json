@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 23,
- "version": 23,
- "label": "v23 — Inga zombie-taggar, health bar först efter träff, klustergrepp dödar",
- "note": "Zombies har aldrig namn, nivå eller Natt-taggar över sig längre. En liten health bar visas bara en stund efter att du slagit eller skjutit på en zombie, så du ser hur skadad den är utan att skärmen fylls av staplar. Blir du omringad eller greppad av zombieklustret har du ett kort fönster att trycka BLOCK direkt. Lyckas du bryter du greppet och klustret knuffas bakåt. Missar du blocket drar klustret ner dig och du dör snabbt. NaN-fixarna från v22 gäller fortfarande: livet kan aldrig bli ett ogiltigt tal och ingen skada kommer från osynliga källor."
+ "v": 24,
+ "version": 24,
+ "label": "v24 — Inga zombie-rangeattacker, crafta pilar, Mörkervalv städat, knackande zombies kvar ute, bandage mot rivsår",
+ "note": "Zombies kan bara klösa och bita på nära håll — inga projektiler, spells eller skada på avstånd. Plocka pinnar vid träd och sten vid älvstranden och crafta egna pilar i väskan: 1 pinne + 1 sten = 2 pilar, kunskapen växer när du gör det. Allt irrelevant från Mörkervalv är bortstädat ur menyer, väska, chatt och texter — bara Sista Ljuset kvar. Knackar zombies på fönstret eller dörren och du går ut står samma zombies kvar där ute och jagar dig vidare. Rivsår från klösning blöder: bandage (apotek, sjukhus, badrum) stoppar blödningen och läker lite, obehandlade sår kan förblöda dig. Bett ger infektion som stiger mot 100% och död — medicin (antibiotika) tar infektionen, bandage tar blödningen."
 }
