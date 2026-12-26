@@ -286,16 +286,24 @@ try{const _hm=hitMob;hitMob=function(m,d,o){
  return r}}catch(e){}
 try{const _die=die;die=function(pvp){
  try{
-  if(hero&&hero.bag&&hero.bag.length){
-   for(const it of hero.bag)loot.push({x:P.x+(Math.random()-.5)*70,y:P.y+(Math.random()-.5)*70,k:'sak',it});
-   hero.bag=[];}
-  SL2.food=0;SL2.water=0;SL2.med=0;SL2.mat=0;SL2.skill=1;SL2.inf=Math.min(SL2.inf,25);
+  /* v8: kropp + bag lämnas exakt där man dog, pil tillbaka efter respawn */
+  if(!Array.isArray(SL2.corpses))SL2.corpses=[];
+  const corpse={z:Z?Z.z:'lindbyn',x:P.x,y:P.y,t:Date.now(),own:1,
+   items:{food:SL2.food||0,water:SL2.water||0,med:SL2.med||0,mat:SL2.mat||0,
+    book:SL2.book||0,ammo:SL2.ammo||0,arrows:SL2.arrows||0,cloth:SL2.cloth||0,
+    fuelCan:SL2.fuelCan||0},
+   weapon:SL2.weapon&&SL2.weapon.k!=='hander'?{k:SL2.weapon.k,dur:SL2.weapon.dur}:null,
+   bag:(hero&&hero.bag)?hero.bag.splice(0):[]};
+  SL2.corpses.push(corpse);if(SL2.corpses.length>3)SL2.corpses.shift();
+  SL2.food=0;SL2.water=0;SL2.med=0;SL2.mat=0;SL2.book=0;SL2.ammo=0;SL2.arrows=0;
+  SL2.cloth=0;SL2.fuelCan=0;SL2.weapon={k:'hander',dur:100};
+  SL2.skill=1;SL2.inf=Math.min(SL2.inf,25);
   const partyAlive=!!(P.party&&P.party.mem&&P.party.mem.length>1);
   if(SL2.baseHouse>=0&&!partyAlive){SL2.baseLocked=1;SL2.gen=0}
   saveSL();
  }catch(e){}
  const r=_die.apply(this,arguments);
- try{msg('Du dog. Looten ligger kvar där du föll · level behålls · kunskapen är borta')}catch(e){}
+ try{msg('Du dog. Din kropp och bag ligger kvar där du föll — följ pilen tillbaka för att återfå en del. Andra kan plundra den!')}catch(e){}
  return r}}catch(e){}
 try{const _rs=respawn;respawn=function(){
  const r=_rs.apply(this,arguments);
@@ -734,54 +742,134 @@ try{addEventListener('beforeunload',()=>saveSL());
  document.addEventListener('visibilitychange',()=>{if(document.hidden)saveSL()});
  setInterval(()=>{if(slInJeep>=0)saveSL()},1000);}catch(e){}
 
-/* v7 uppdateringsruta (Robin bugg: försvann ej): tydlig X/Stäng, minns stängning per version */
+
+/* v8 kropp/bag + pil (Robin): vid död lämnas allt där man dog, pil med meter tillbaka */
+if(!Array.isArray(SL2.corpses))SL2.corpses=[];
+window.SLcorpses=()=>SL2.corpses;
+const slCorpseEmpty=c=>!c||(!c.weapon&&!(c.bag&&c.bag.length)&&
+ !Object.values(c.items||{}).some(v=>v>0));
+function drawCorpse(c){
+ g.save();g.translate(c.x,c.y);
+ g.fillStyle='rgba(90,10,10,.35)';g.beginPath();g.ellipse(0,8,44,16,0,0,6.29);g.fill();
+ /* liggande kropp */
+ g.fillStyle='#3a3f4a';g.beginPath();g.roundRect(-34,-9,58,18,9);g.fill();
+ g.fillStyle='#c9a07a';g.beginPath();g.arc(32,0,10,0,6.29);g.fill();
+ g.fillStyle='#2a2e36';g.beginPath();g.roundRect(-46,-7,20,6,3);g.roundRect(-46,3,20,6,3);g.fill();
+ /* ryggsäck/bag bredvid */
+ g.fillStyle='#6e5636';g.beginPath();g.roundRect(-8,12,30,24,7);g.fill();
+ g.strokeStyle='#3d2c17';g.lineWidth=2;g.beginPath();g.roundRect(-8,12,30,24,7);g.stroke();
+ g.fillStyle='#8a6f45';g.beginPath();g.roundRect(-3,17,20,10,4);g.fill();
+ g.font='16px system-ui';g.textAlign='center';g.fillText('🎒',7,34);
+ g.font='700 11px system-ui';g.lineWidth=3;g.strokeStyle='rgba(0,0,0,.75)';
+ g.strokeText('Din kropp · bag',0,-22);g.fillStyle='#ffd97a';g.fillText('Din kropp · bag',0,-22);
+ g.restore();
+}
+try{const _ve2=v5Ents;v5Ents=function(ents,vis,tm){_ve2.apply(this,arguments);
+ try{if(Z)for(const c of SL2.corpses)if(c.z===Z.z&&!slCorpseEmpty(c)&&vis({x:c.x,y:c.y},160))
+  ents.push({y:c.y+20,d:()=>drawCorpse(c)})}catch(e){}}}catch(e){}
+try{const _fa3=findAct;findAct=function(){
+ try{
+  if(hero&&P.dead<=0&&Z){
+   const c=SL2.corpses.find(c=>c.z===Z.z&&!slCorpseEmpty(c)&&Math.hypot(c.x-P.x,c.y-P.y)<85);
+   if(c)return{k:'sl',l:'Plocka upp din bag vid kroppen',f:()=>{
+    const got=[];
+    for(const k of['food','water','med','mat','book','ammo','arrows','fuelCan']){
+     if(c.items[k]>0){SL2[k]=(SL2[k]||0)+c.items[k];got.push(c.items[k]+' '+k);c.items[k]=0}}
+    if(c.items.cloth>0){const take=Math.min(3-(SL2.cloth||0),c.items.cloth);
+     if(take>0){SL2.cloth+=take;c.items.cloth-=take;got.push(take+' kläder')}}
+    if(c.weapon&&SL2.weapon.k==='hander'){SL2.weapon=c.weapon;
+     got.push(SLWEAPONS[c.weapon.k]?SLWEAPONS[c.weapon.k].n:c.weapon.k);c.weapon=null}
+    if(c.bag&&c.bag.length&&hero.bag){
+     while(c.bag.length&&hero.bag.length<(typeof BAG!=='undefined'?BAG:20))
+      {hero.bag.push(c.bag.shift());got.push('sak')}}
+    if(slCorpseEmpty(c)){SL2.corpses=SL2.corpses.filter(x=>x!==c);
+     msg('Du återfick: '+(got.join(', ')||'inget')+'. Bagen är tom — pilen är borta.')}
+    else msg('Du återfick en del: '+(got.join(', ')||'inget')+'. Resten ligger kvar (vapen/kläder/väska full) — pilen visar vägen.');
+    try{snd('coin')}catch(e){}saveSL();drawHUD()}};
+  }
+ }catch(e){}
+ return _fa3.apply(this,arguments);
+}}catch(e){}
+/* pil i skärmkant mot närmaste egna kropp, bara för den döde, med meter */
+let slArrowEl=null;
+setInterval(()=>{
+ try{
+  const c=(typeof hero!=='undefined'&&hero&&typeof P!=='undefined'&&P&&P.dead<=0&&
+   document.body.classList.contains('playing')&&Z)?
+   SL2.corpses.filter(x=>x.own&&!slCorpseEmpty(x))
+    .sort((a,b)=>Math.hypot(a.x-P.x,a.y-P.y)-Math.hypot(b.x-P.x,b.y-P.y))[0]:null;
+  if(!c){if(slArrowEl)slArrowEl.style.display='none';return}
+  if(!slArrowEl){slArrowEl=document.createElement('div');slArrowEl.id='slCorpseArrow';
+   slArrowEl.style.cssText='position:fixed;z-index:45;pointer-events:none;background:rgba(20,12,8,.82);border:1px solid #c9a26a;border-radius:999px;padding:5px 11px;color:#ffd97a;font:800 14px system-ui;transform:translate(-50%,-50%);white-space:nowrap;text-shadow:0 1px 2px #000';
+   document.body.append(slArrowEl)}
+  const sameZone=c.z===Z.z;
+  const dx=sameZone?c.x-P.x:0,dy=sameZone?c.y-P.y:-1;
+  const d=Math.hypot(dx,dy),a=Math.atan2(dy,dx);
+  const cx=innerWidth/2,cy=innerHeight/2;
+  const rx=Math.min(innerWidth/2-86,330),ry=Math.min(innerHeight/2-64,190);
+  const onScreen=sameZone&&d<Math.min(innerWidth,innerHeight)*.42;
+  slArrowEl.style.display='';
+  slArrowEl.style.left=(onScreen?cx:cx+Math.cos(a)*rx)+'px';
+  slArrowEl.style.top=(onScreen?64:cy+Math.sin(a)*ry)+'px';
+  slArrowEl.innerHTML='🎒 <span style="display:inline-block;transform:rotate('+a.toFixed(2)+'rad)">➜</span> '+
+   (sameZone?Math.max(1,Math.round(d/T))+' m till din kropp':'din kropp är i ett hus/annan plats');
+ }catch(e){}
+},200);
+
+/* v8 uppdateringsruta — ROTORSAK v7: index.html #updBox{pointer-events:none} och
+   v7-inner saknade .updIn, så alla tryck gick rakt igenom knapparna (Robins iPhone).
+   Fix: pointer-events:auto överallt, stora touchytor, pointerup+click med dedupe,
+   tryck utanför stänger, auto-stäng efter 12 s så rutan aldrig blockerar spelet. */
 try{
- const slUpdBox=(title,body,btnTxt,onBtn)=>{
+ const slUpdBox=(title,body,btnTxt,onBtn,onClose)=>{
   document.querySelectorAll('#updBox').forEach(e=>e.remove());
   const box=document.createElement('div');box.id='updBox';
   box.setAttribute('role','dialog');box.setAttribute('aria-label',title);
-  box.style.cssText='position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:rgba(5,8,5,.55);padding:16px;box-sizing:border-box';
-  const inner=document.createElement('div');
-  inner.style.cssText='position:relative;max-width:min(440px,92vw);max-height:86vh;overflow:auto;background:linear-gradient(#241a12,#140d09);border:1px solid #8a6a3a;border-radius:14px;padding:18px 18px 14px;color:#f3e6cf;font-family:system-ui;box-shadow:0 12px 40px rgba(0,0,0,.7)';
+  box.style.cssText='position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:rgba(5,8,5,.55);padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));box-sizing:border-box;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent';
+  const inner=document.createElement('div');inner.className='updIn';
+  inner.style.cssText='position:relative;max-width:min(440px,92vw);max-height:86dvh;overflow:auto;background:linear-gradient(#241a12,#140d09);border:1px solid #8a6a3a;border-radius:14px;padding:18px 18px 14px;color:#f3e6cf;font-family:system-ui;box-shadow:0 12px 40px rgba(0,0,0,.7);pointer-events:auto;touch-action:manipulation;text-align:left;width:auto';
   const x=document.createElement('button');x.type='button';x.textContent='✕';
   x.setAttribute('aria-label','Stäng');
-  x.style.cssText='position:absolute;top:6px;right:6px;width:40px;height:40px;border:0;border-radius:10px;background:rgba(255,255,255,.08);color:#ffe9c4;font-size:19px;font-weight:800;cursor:pointer';
-  const h=document.createElement('h2');h.textContent=title;h.style.cssText='margin:0 44px 8px 0;font-size:19px';
-  const p=document.createElement('p');p.textContent=body;p.style.cssText='margin:0 0 14px;line-height:1.45;font-size:14px';
-  const row=document.createElement('div');row.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
+  x.style.cssText='position:absolute;top:6px;right:6px;width:52px;height:52px;min-width:52px;min-height:52px;border:0;border-radius:12px;background:rgba(255,255,255,.12);color:#ffe9c4;font-size:22px;font-weight:800;cursor:pointer;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent';
+  const h=document.createElement('h2');h.textContent=title;h.style.cssText='margin:0 58px 8px 0;font-size:19px;text-align:left';
+  const p=document.createElement('p');p.textContent=body;p.style.cssText='margin:0 0 14px;line-height:1.45;font-size:14px;text-align:left';
+  const row=document.createElement('div');row.style.cssText='display:flex;gap:8px;flex-wrap:wrap;pointer-events:auto';
   const main=document.createElement('button');main.type='button';main.textContent=btnTxt;
-  main.style.cssText='flex:1;min-height:44px;border:0;border-radius:10px;background:linear-gradient(#e8b34a,#b97f22);color:#241505;font-weight:800;font-size:15px;cursor:pointer;padding:0 14px';
+  main.style.cssText='flex:1;min-height:54px;border:0;border-radius:12px;background:linear-gradient(#e8b34a,#b97f22);color:#241505;font-weight:800;font-size:16px;cursor:pointer;padding:0 14px;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent';
   const closeBtn=document.createElement('button');closeBtn.type='button';closeBtn.textContent='Stäng';
-  closeBtn.style.cssText='flex:1;min-height:44px;border:1px solid #8a6a3a;border-radius:10px;background:rgba(255,255,255,.06);color:#ffe9c4;font-weight:700;font-size:15px;cursor:pointer;padding:0 14px';
-  const close=()=>box.remove();
-  x.onclick=close;closeBtn.onclick=close;
-  main.onclick=()=>{close();if(onBtn)onBtn()};
-  box.addEventListener('pointerdown',e=>{if(e.target===box)close()});
+  closeBtn.style.cssText='flex:1;min-height:54px;border:1px solid #8a6a3a;border-radius:12px;background:rgba(255,255,255,.10);color:#ffe9c4;font-weight:800;font-size:16px;cursor:pointer;padding:0 14px;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent';
+  let done=false,timer=0;
+  const finish=(fn)=>{if(done)return;done=true;clearTimeout(timer);box.remove();if(fn)try{fn()}catch(e){}};
+  const close=()=>finish(onClose);
+  const tap=(el,fn)=>{let last=0;const go=e=>{e.preventDefault();e.stopPropagation();
+    const now=Date.now();if(now-last<700)return;last=now;fn()};
+   el.addEventListener('pointerup',go);el.addEventListener('touchend',go,{passive:false});
+   el.addEventListener('click',go)};
+  tap(x,close);tap(closeBtn,close);tap(main,()=>finish(onBtn));
+  let lastOut=0;const out=e=>{if(e.target!==box)return;e.preventDefault();e.stopPropagation();
+   const now=Date.now();if(now-lastOut<700)return;lastOut=now;close()};
+  box.addEventListener('pointerup',out);box.addEventListener('touchend',out,{passive:false});
+  box.addEventListener('click',out);
+  timer=setTimeout(close,12000);
   inner.append(x,h,p,row);row.append(main,closeBtn);box.append(inner);
   document.body.append(box);return box;
  };
  showUpd=function(v,note){
   try{if(Number(localStorage.getItem('sl_upd_dismissed'))>=v)return}catch(e){}
+  const dismiss=()=>{try{localStorage.setItem('sl_upd_dismissed',String(v))}catch(e){}};
   slUpdBox('Ny version v'+v+' av Sista Ljuset',
-   (note||'Spelet har fått nya saker och fixar.')+' Du har version v'+BUILD+'. Din hjälte sparas innan spelet laddas om.',
+   (note||'Spelet har fått nya saker och fixar.')+' Du har version v'+BUILD+'. Din hjälte sparas innan spelet laddas om. Rutan stänger sig själv om 12 sekunder.',
    'Uppdatera nu',()=>{
-    try{localStorage.setItem('sl_upd_dismissed',String(v));sessionStorage.setItem('mv_upd',String(v))}catch(e){}
+    dismiss();try{sessionStorage.setItem('mv_upd',String(v))}catch(e){}
     if(typeof hero!=='undefined'&&hero){try{dirty=1}catch(e){}
      Promise.resolve(save()).catch(()=>{}).then(()=>updReload(v))}
     else updReload(v);
-   });
-  const box=document.querySelector('#updBox');
-  if(box)box.querySelectorAll('button').forEach(b=>{
-   if(b.textContent==='Stäng'||b.textContent==='✕'){
-    const old=b.onclick;b.onclick=()=>{try{localStorage.setItem('sl_upd_dismissed',String(v))}catch(e){}old()}}});
+   },dismiss);
  };
  showPatchNotes=function(h,v,note){
   try{if(Number(localStorage.getItem('sl_patch_seen'))>=v)return}catch(e){}
-  const done=()=>{try{localStorage.setItem('sl_patch_seen',String(v))}catch(e){}};
-  slUpdBox('Nyheter i Sista Ljuset v'+v,note||'','Fortsätt spela',done);
-  const box=document.querySelector('#updBox');
-  if(box)box.querySelectorAll('button').forEach(b=>{
-   const old=b.onclick;b.onclick=()=>{done();old()}});
+  const done=()=>{try{localStorage.setItem('sl_patch_seen',String(v));localStorage.setItem('mv_patch_seen',String(v))}catch(e){}};
+  slUpdBox('Nyheter i Sista Ljuset v'+v,(note||'')+' Rutan stänger sig själv om 12 sekunder.','Fortsätt spela',done,done);
  };
 }catch(e){}
 

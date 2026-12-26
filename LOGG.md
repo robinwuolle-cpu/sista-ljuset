@@ -1,5 +1,13 @@
 # Arbetslogg · Sista Ljuset
 
+## v8 — 2026-12-26 · Muse (Baxter) · Uppdateringsrutan går att stänga (iPhone-buggfix)
+- Robin: "Kan ej stänga uppdateringsrutan" på iPhone direkt efter v7. Rotorsak bevisad med riktigt touch-tryck i 844x390 + 390x844: index.html hade #updBox{pointer-events:none} (gammal Mörkervalv-regel där bara .updIn fick tryck), och v7-rutans inner saknade .updIn och satte aldrig pointer-events:auto — alla tryck gick rakt igenom Stäng/✕ till spelet bakom. Headless-testet i v7 använde element.click()/remove(), inte riktiga koordinattryck, därför såg det grönt ut.
+- Fix: pointer-events:auto på overlay, inner och alla knappar (inline + CSS), inner har .updIn, z-index 999, safe-area-padding, Stäng/Fortsätt minst 54 px höga, ✕ 52x52 px, pointerup+touchend+click med dedupe (ingen dubbeltrigging), tryck utanför rutan stänger, auto-stäng efter 12 s så rutan aldrig kan blockera spelet permanent.
+- Stängning (alla vägar inkl. auto) minns per version i localStorage och kommer inte tillbaka vid omladdning.
+- Att veta: testat med riktiga touch-tryck på koordinater (Stäng, ✕, utanför), omladdning, joystick/knappar efteråt, 844x390 + 390x844, skärmbilder före/efter. Robins iPhone är slutbeviset.
+- Kropp/bag vid död (Robin): allt man bar (mat/vatten/medicin/material/bok/ammo/pilar/kläder/bensindunkar, vapen med slitage, hero.bag-saker) lämnas som synlig kropp + ryggsäck exakt där man dog. Efter respawn får bara den döde en pil i skärmkanten mot kroppen med avstånd i meter, uppdateras vid rörelse, försvinner när bagen är tom/plundrad/upplockad. Interact vid kroppen återfår saker, delvis om vapen redan bärs/kläder max/väska full — resten ligger kvar. Kropp/bag sparas lokalt vid omladdning; andra spelare kan plundra i PvP men multiplayer-synk av kroppen är inte delad ännu (lokal per klient).
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 8), index.html (?v=8), version.json, LOGG.md
+
 ## v7 — 2026-12-26 · Muse (Baxter) · Små staplar, bett vid grepp, jeep med bensin
 - HUD omgjord efter Robins avvisning av v5-formen: inga ikoner runt karaktären, ingen Mat-knapp. Hunger/törst som små tunna staplar uppe till vänster vid livstapeln (liten 🍗/💧), infektion ☣-stapel bara när >0. Gul under 30 %, röd/pulserande under 15 %. Tryck stapel äter/dricker/tar medicin med exakt procent.
 - Grön Poison-kontur på själva figuren (ingen oval), bara vid infektion >0, synk till andra via lk.slInf.
