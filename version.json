@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 25,
- "version": 25,
- "label": "v25 — Lag max 4 med kod, delad bas/förråd/barrikader/generator, delad jeep, kropp sover i basen, plundring 20:00–22:30",
- "note": "STEG 1 av 4: Skapa lag (max 4) med inbjudningskod via 👥 Lag-knappen uppe i mitten, eller gå med med en kod. Lagets bas, förråd, barrikader och generator delas — det en lagkamrat lägger i förrådet ser alla. Jeeparna är gemensamma: annan spelare ser var jeepen står och exakt bensin/skada. Utloggad lagmedlems kropp sover i basen. Plundring 20:00–22:30 svensk tid: då kan andra bryta barrikader, stjäla förrådet och slå sovande — utanför tiden är basen skyddad. Dör hela laget låses basen tills huset rensas och generatorn startas; lever en lagkamrat vaknar du i basen."
+ "v": 26,
+ "version": 26,
+ "label": "v26 — Eld i basen, koka vatten, laga mat, bär/svamp/fiske, kunskaper, bärvikt, panik/utmattning, el/vatten stängs av",
+ "note": "STEG 2 av 4: Tänd eld i basen (eldplatsen, 2 pinnar eller 1 material) — värme och lugn, men ljus kan locka zombies. Fyll flaskan vid älven/regntunnan och koka vid elden för säkert vatten; okokt vatten och rå mat har infektionsrisk. Laga rå mat/fisk vid elden för mer hunger och lite liv. Plocka bär och svamp i skogen (fel svamp är farlig utan matlagningskunskap), fiska i älven med pinne eller för hand. Kunskaper sjukvård/snickeri/matlagning/mekanik växer genom att göra, böcker snabbar upp, allt nollas vid död. Bärvikt: tung väska gör dig långsam — loota en ryggsäck för mer plats. Panik/utmattning/tung väska syns som små ikoner vid staplarna. Efter 2 speldygn stängs el och vatten av i husen — då gäller regntunnor, kokt älvvatten, generator och eld. Vapen som går sönder märks tydligt, tomma händer knuffar zombien bakåt."
 }

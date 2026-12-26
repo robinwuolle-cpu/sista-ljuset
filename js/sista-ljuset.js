@@ -6419,4 +6419,632 @@ window.SL25={createTeam:sl25CreateTeam,joinTeam:sl25JoinTeam,
   raidOpen:raidOpen()})};
 
 
+
+/* ===== v26 STEG 2/4: överlevnad på djupet + Zomboid-inspiration
+   (Robin godkände förslag 1-4 2026-12-26 22:17 + Zomboid 22:32/22:34).
+   Eld i basen, koka älvvatten, laga mat, bär/svamp, fiske, kunskaper
+   som växer genom att göra (nollas vid död), bärvikt/ryggsäck,
+   panik/utmattning/tung väska som små ikoner, el/vatten stängs av
+   efter speldygn + regntunna, vapen går sönder tydligt + knuff.
+   INTE: yrken/klasser, obotlig infektion, sömn/kyla-mätare. ===== */
+for(const k of['rawWater','safeWater','rawFood','cooked','berry','mushroom',
+ 'fish','backpack'])SL2[k]=SL2[k]||0;
+SL2.skills=Object.assign({sjuk:0,snick:0,mat:0,mek:0},SL2.skills||{});
+SL2.fire=SL2.fire||null; /* {house,until} */
+SL2.barrels=SL2.barrels||{}; /* husindex -> liter regnvatten */
+SL2.playSec=SL2.playSec||0;SL2.utilOff=SL2.utilOff||0;
+const SL26_UTIL_DAYS=2; /* speldygn (2h/dygn) innan el/vatten dör */
+Object.assign(SLITEMS,{
+ rawWater:{n:'Okokt vatten',icon:'🧴',use:'Drick (risk)',d:'Älv-/regnvatten — koka vid eld för säkert vatten'},
+ safeWater:{n:'Kokt vatten',icon:'💧',use:'Drick',d:'Säkert vatten, ingen infektionsrisk'},
+ rawFood:{n:'Rå mat',icon:'🥩',use:'Ät rå (risk)',d:'Laga vid eld = lagad mat, mer hunger + lite liv'},
+ cooked:{n:'Lagad mat',icon:'🍲',use:'Ät',d:'Lagad vid eld — mättar mer och ger lite liv'},
+ berry:{n:'Bär',icon:'🫐',use:'Ät',d:'Plockade i skogen, ätbara direkt'},
+ mushroom:{n:'Svamp',icon:'🍄',use:'Ät',d:'Vissa svampar är farliga om du inte kan matlagning'},
+ fish:{n:'Fisk',icon:'🐟',use:'Ät rå (risk)',d:'Laga vid eld för bästa effekt'},
+ backpack:{n:'Ryggsäck',icon:'🎒',use:'Ta på/av',d:'Större väska — bär mer innan du blir långsam'}});
+Object.assign(SLITEM_COUNTER,{rawWater:'rawWater',safeWater:'safeWater',
+ rawFood:'rawFood',cooked:'cooked',berry:'berry',mushroom:'mushroom',
+ fish:'fish',backpack:'backpack'});
+for(const k of['rawWater','safeWater','rawFood','cooked','berry','mushroom',
+ 'fish','backpack']){SLITEM_SLOT[k]='ring';SLITEM_BASE[k]='Amulett'}
+RESPAWN_H.backpack=72;
+/* ryggsäckar + rå mat i husen */
+HOUSES.forEach((h,i)=>{
+ if(i%6===0)LOOT.push({id:'backpack'+i,z:'lindhus:'+i,x:13,y:10,
+  k:'backpack',n:'Ta ryggsäck · '+h[4]});
+ if(h[5]==='mat'||h[5]==='gård'||h[5]==='hamn')
+  LOOT.push({id:'rawfood'+i,z:'lindhus:'+i,x:11,y:10,k:'rawFood',
+   n:'Ta rå mat · '+h[4]});
+});
+/* ikoner för nya items i samma kodritade stil */
+try{const _dt26=slDrawThing;slDrawThing=function(q,kind){
+ const known=['food','water','med','fuel','ammo','arrows','mat','book',
+  'cloth','bandage','stick','stone'];
+ if(known.includes(kind))return _dt26(q,kind);
+ const OL='#140b06';q.lineJoin='round';q.lineCap='round';
+ const R=(x,y,w,h,f,r)=>{q.beginPath();q.roundRect(x,y,w,h,r||3);
+  q.fillStyle=f;q.fill();q.strokeStyle=OL;q.lineWidth=2.2;q.stroke()};
+ const L=(x1,y1,x2,y2,c,w)=>{q.strokeStyle=c;q.lineWidth=w||3;
+  q.beginPath();q.moveTo(x1,y1);q.lineTo(x2,y2);q.stroke()};
+ if(kind==='rawWater'||kind==='safeWater'){
+  R(-8,-8,16,28,kind==='safeWater'?'rgba(90,200,160,.9)':'rgba(140,150,120,.85)',5);
+  R(-5,-16,10,9,kind==='safeWater'?'#2a7a5a':'#5a5a3a',2);
+  if(kind==='safeWater'){L(-4,4,0,9,'#fff',3);L(0,9,6,-2,'#fff',3)}
+  else{L(-4,-2,4,6,'#3a3a2a',2.6);L(4,-2,-4,6,'#3a3a2a',2.6)}}
+ else if(kind==='rawFood'){q.beginPath();q.ellipse(0,0,17,12,-.4,0,7);
+  q.fillStyle='#b04a4a';q.fill();q.strokeStyle=OL;q.lineWidth=2.4;q.stroke();
+  q.beginPath();q.ellipse(-3,-2,9,6,-.4,0,7);q.fillStyle='#c96a5a';q.fill()}
+ else if(kind==='cooked'){R(-17,-2,34,16,'#5a5a62',4);
+  q.beginPath();q.ellipse(0,-2,17,6,0,0,7);q.fillStyle='#c97a34';q.fill();
+  q.strokeStyle=OL;q.lineWidth=2;q.stroke();
+  L(-8,-12,-6,-18,'rgba(255,255,255,.7)',2.4);L(2,-12,4,-19,'rgba(255,255,255,.7)',2.4)}
+ else if(kind==='berry'){L(0,-4,4,-16,'#3a6a2e',3);
+  for(const[x,y]of[[-9,2],[2,-4],[10,4],[-2,10],[8,13]]){
+   q.beginPath();q.arc(x,y,7,0,7);q.fillStyle='#3a4a9a';q.fill();
+   q.strokeStyle=OL;q.lineWidth=1.8;q.stroke();
+   q.beginPath();q.arc(x-2,y-2,2,0,7);q.fillStyle='rgba(255,255,255,.6)';q.fill()}}
+ else if(kind==='mushroom'){R(-5,2,10,15,'#efe3c4',3);
+  q.beginPath();q.arc(0,4,17,Math.PI,0);q.closePath();
+  q.fillStyle='#b83a2e';q.fill();q.strokeStyle=OL;q.lineWidth=2.2;q.stroke();
+  for(const[x,y]of[[-8,-4],[4,-9],[10,-2]]){q.beginPath();q.arc(x,y,3,0,7);
+   q.fillStyle='#efe3c4';q.fill()}}
+ else if(kind==='fish'){q.beginPath();q.ellipse(-3,0,16,8,0,0,7);
+  q.fillStyle='#7aa8b8';q.fill();q.strokeStyle=OL;q.lineWidth=2.2;q.stroke();
+  q.beginPath();q.moveTo(11,0);q.lineTo(20,-8);q.lineTo(20,8);q.closePath();
+  q.fillStyle='#5a8a9a';q.fill();q.stroke();
+  q.beginPath();q.arc(-11,-2,2.2,0,7);q.fillStyle='#140b06';q.fill()}
+ else if(kind==='backpack'){R(-13,-14,26,32,'#5a6a3a',6);
+  R(-9,-20,18,9,'#46542e',4);R(-9,2,18,13,'#6a7a46',4);
+  L(-13,-6,13,-6,'#3a4626',3)}
+ else return _dt26(q,kind);
+};window.SLdrawThing=slDrawThing}catch(e){}
+/* --- kunskaper: växer genom att göra, bok snabbar upp --- */
+const SL26_SK={sjuk:'🩹 Sjukvård',snick:'🔨 Snickeri',mat:'🍲 Matlagning',
+ mek:'🔧 Mekanik'};
+function sl26Gain(k,amt){
+ const before=Math.floor(SL2.skills[k]||0);
+ SL2.skills[k]=Math.min(10,(SL2.skills[k]||0)+amt*(SL2.book>0?1.6:1));
+ const after=Math.floor(SL2.skills[k]);
+ if(after>before)msg('📈 '+SL26_SK[k]+' nivå '+after+'/10 — du lär dig genom att göra.'
+  +(SL2.book>0?' Boken i väskan snabbar upp.':''));
+ saveSL();
+}
+window.SL26gain=sl26Gain;
+/* --- bärvikt --- */
+const SL26_W={food:.6,water:1,rawWater:1,safeWater:1,med:.2,bandage:.1,
+ fuel:6,ammo:.05,arrows:.08,mat:2.5,book:.8,cloth:1.2,stick:.3,stone:.8,
+ rawFood:.7,cooked:.6,berry:.2,mushroom:.2,fish:.6,backpack:1};
+function sl26Weight(){
+ let w=0;
+ for(const k in SL26_W)w+=(SL2[SLITEM_COUNTER[k]]||0)*SL26_W[k];
+ if(SL2.weapon&&SL2.weapon.k!=='hander')w+=2;
+ return Math.round(w*10)/10;
+}
+const sl26Cap=()=>SL2.backpack>0&&SL2.backpackOn!==0?30:18;
+const sl26Heavy=()=>sl26Weight()>sl26Cap();
+/* --- eld i basen --- */
+const SL26_FIRE={x:4,y:10}; /* eldplats/kamin i basen */
+const sl26FireLit=()=>!!(SL2.fire&&SL2.fire.until>Date.now());
+const sl26NearFire=()=>inHouse()>=0&&SL2.baseHouse===inHouse()
+ &&Math.hypot(SL26_FIRE.x*T-P.x,SL26_FIRE.y*T-P.y)<120;
+function sl26LightFire(){
+ if(sl26FireLit()){ /* lägg på mer bränsle */
+  if((SL2.stick||0)>=1){SL2.stick--;SL2.fire.until+=5*60e3;
+   msg('🔥 Du lägger på pinnar — elden brinner längre.');}
+  else if((SL2.mat||0)>=1){SL2.mat--;SL2.fire.until+=8*60e3;
+   msg('🔥 Du lägger på material — elden brinner längre.');}
+  else{msg('🔥 Elden brinner. Lägg på pinnar/material för att hålla den vid liv.');return false}
+ }else{
+  if((SL2.stick||0)>=2)SL2.stick-=2;
+  else if((SL2.mat||0)>=1)SL2.mat-=1;
+  else{msg('Eldplatsen behöver 2 pinnar eller 1 material. Pinnar vid träd ute.');return false}
+  SL2.fire={house:inHouse(),until:Date.now()+8*60e3};
+  msg('🔥 Elden är tänd i basen. Värme och lugn här — koka vatten, laga mat. '
+   +'Men ljus och ljud kan locka zombies.');
+  try{snd('coin')}catch(e){}
+ }
+ slItemSync();saveSL();drawHUD();return true;
+}
+function sl26Boil(){
+ if(!sl26FireLit()||!sl26NearFire()){
+  msg('Koka vatten kräver en tänd eld i basen — stå vid eldplatsen.');return false}
+ if((SL2.rawWater||0)<1){
+  msg('Inget okokt vatten att koka. Fyll flaskan vid älven eller regntunnan.');return false}
+ SL2.rawWater--;SL2.safeWater++;
+ sl26Gain('mat',.3);
+ msg('💧 Vattnet kokar — säkert vatten i väskan ('+SL2.safeWater
+  +'), ingen infektionsrisk.');
+ try{snd('coin')}catch(e){}
+ slItemSync();saveSL();drawHUD();
+ if(typeof pnlK!=='undefined'&&pnlK==='inv')renderPnl();
+ return true;
+}
+function sl26Cook(){
+ if(!sl26FireLit()||!sl26NearFire()){
+  msg('Laga mat kräver en tänd eld i basen — stå vid eldplatsen.');return false}
+ const src=(SL2.fish||0)>0?'fish':(SL2.rawFood||0)>0?'rawFood':null;
+ if(!src){msg('Ingen rå mat eller fisk att laga. Fiska i älven, loota rå mat.');return false}
+ SL2[src]--;SL2.cooked++;
+ sl26Gain('mat',.35);
+ msg('🍲 '+(src==='fish'?'Fisken':'Maten')+' lagad vid elden — lagad mat ×'
+  +SL2.cooked+' (mättar mer + lite liv).');
+ try{snd('coin')}catch(e){}
+ slItemSync();saveSL();drawHUD();
+ if(typeof pnlK!=='undefined'&&pnlK==='inv')renderPnl();
+ return true;
+}
+/* --- fiske, bär, svamp --- */
+let sl26FishCd=0;
+function sl26Fish(){
+ if(Date.now()<sl26FishCd){msg('Fisken nappar inte än — vänta lite.');return false}
+ const rod=(SL2.stick||0)>=1;
+ sl26FishCd=Date.now()+(rod?9000:20000);
+ const chance=rod?.75:.4;
+ if(Math.random()<chance){
+  SL2.fish++;
+  msg('🐟 Du fick en fisk! ('+SL2.fish+' i väskan) Laga den vid elden i basen.');
+  try{snd('coin')}catch(e){}
+ }else msg(rod?'Fisken smet från pinnen/snöret. Försök igen om en stund.'
+  :'För hand är det långsamt — fisken smet. En pinne som spö hjälper.');
+ if(rod&&Math.random()<.12){SL2.stick--;
+  msg('Pinnen gick sönder som fiskespö.')}
+ slItemSync();saveSL();drawHUD();return true;
+}
+/* bärbuskar/svampställen vid träden i skogen (deterministiska) */
+function sl26ForageSpots(){
+ const spots=[];
+ try{
+  if(!Z||Z.z!=='lindbyn'||!Z.decor)return spots;
+  Z.decor.forEach((d,i)=>{
+   if(d.k!=='barr'&&d.k!=='pil')return;
+   if(i%7===3)spots.push({k:'berry',x:d.x+34,y:d.y+18,id:'berry'+i});
+   if(i%11===5)spots.push({k:'mushroom',x:d.x-32,y:d.y+22,id:'mush'+i});
+  });
+ }catch(e){}
+ return spots;
+}
+/* --- regn + regntunna + el/vatten av --- */
+let sl26RainOverride=null;
+const sl26Raining=()=>sl26RainOverride!=null?sl26RainOverride
+ :(Math.floor(Date.now()/600e3)%4===1); /* regn ~10 min av 40 */
+function sl26BarrelPos(i){
+ const h=HOUSES[i];
+ return{x:(h[0]+Math.floor(h[2]/2)+2.2)*T,y:(h[1]+h[3])*T+26};
+}
+function sl26UtilTick(){
+ if(!SL2.utilOff&&SL2.playSec>=SL26_UTIL_DAYS*7200){
+  SL2.utilOff=1;
+  msg('⚡💧 Elen och vattnet i husen har slutat fungera efter '
+   +SL26_UTIL_DAYS+' speldygn. Nu gäller kokt älvvatten, regntunnor, '
+   +'generator och eld.');
+  saveSL();
+ }
+}
+/* --- panik / utmattning --- */
+function sl26Status(){
+ let panic=0,exhausted=0;
+ try{
+  if(typeof mobs!=='undefined'&&P&&P.dead<=0){
+   const near=mobs.filter(m=>!m.dead&&m.t<=1
+    &&Math.hypot(m.x-P.x,m.y-P.y)<230);
+   const cluster=near.some(m=>m.slCluster);
+   panic=(near.length>=4||cluster)?1:0;
+   if(sl26FireLit()&&sl26NearFire())panic=0; /* lugn zon vid elden */
+  }
+  exhausted=((SL2.stam??100)<25||SL2.hunger<20||SL2.thirst<20)?1:0;
+ }catch(e){}
+ return{panic,exhausted,heavy:sl26Heavy()?1:0,
+  weight:sl26Weight(),cap:sl26Cap()};
+}
+/* små statusikoner vid staplarna */
+let sl26StatusEl=null;
+function sl26StatusHud(){
+ const st=sl26Status();
+ const icons=[];
+ if(st.panic)icons.push('<span title="Panik — sikte skakar, slag svagare">😨</span>');
+ if(st.exhausted)icons.push('<span title="Utmattad — slag och gång långsammare">🥵</span>');
+ if(st.heavy)icons.push('<span title="Tung väska '+st.weight+'/'+st.cap+' kg">🎒⚠️</span>');
+ if(!icons.length){if(sl26StatusEl)sl26StatusEl.style.display='none';return}
+ if(!sl26StatusEl){
+  sl26StatusEl=document.createElement('div');sl26StatusEl.id='slStatus26';
+  sl26StatusEl.style.cssText='position:fixed;left:max(8px,env(safe-area-inset-left));'
+   +'top:96px;z-index:6;pointer-events:none;background:rgba(10,14,10,.45);'
+   +'border:1px solid rgba(255,210,120,.3);border-radius:8px;padding:1px 6px;'
+   +'font-size:13px;line-height:1.5;opacity:.92';
+  document.body.appendChild(sl26StatusEl);
+ }
+ sl26StatusEl.style.display=document.body.classList.contains('playing')?'':'none';
+ sl26StatusEl.innerHTML=icons.join(' ');
+}
+/* effekter: tung/utmattad/panik på gång+slag+ork, efter överlevnadsbasen */
+try{const _ss26=slSurvivalState;slSurvivalState=function(){
+ const warn=_ss26.apply(this,arguments);
+ const st=sl26Status();
+ if(st.heavy){
+  const over=st.weight/st.cap;
+  window.SLmoveMul*=over>1.3?.55:.72;
+  window.SLstamMul*=.5;
+  warn.push('🎒 Tung väska '+st.weight+'/'+st.cap+' kg · långsam');
+ }
+ if(st.exhausted){window.SLweakMul*=.8;window.SLmoveMul*=.85}
+ if(st.panic)window.SLweakMul*=.85;
+ return warn};window.SLsurvival=slSurvivalState}catch(e){}
+/* panik: aim skakar lite */
+let sl26AimJit=0;
+setInterval(()=>{
+ try{
+  if(window.SLAim&&window.SLAim.on&&sl26Status().panic){
+   const j=Math.sin(Date.now()/90)*.035;
+   window.SLAim.ang+=j-sl26AimJit;sl26AimJit=j;
+  }else if(sl26AimJit&&window.SLAim){window.SLAim.ang-=sl26AimJit;sl26AimJit=0}
+ }catch(e){}
+},50);
+/* --- använda nya items + kunskapsvinster på gamla --- */
+try{const _ui26=slUseItem;slUseItem=function(k){
+ try{
+  const cnt=()=>SL2[SLITEM_COUNTER[k]]||0;
+  if(k==='cooked'||k==='berry'||k==='mushroom'||k==='fish'
+   ||k==='rawFood'||k==='safeWater'||k==='rawWater'||k==='backpack'){
+   if(cnt()<=0){msg('Ingen '+SLITEMS[k].n.toLowerCase()+' i väskan.');return false}
+   if(k==='cooked'){SL2.cooked--;SL2.hunger=Math.min(100,SL2.hunger+58);
+    P.hp=Math.min(120,P.hp+10);
+    msg('🍲 Lagad mat — hunger '+Math.round(SL2.hunger)+'% · +10 liv. Lagat ger mer än rått.')}
+   else if(k==='berry'){SL2.berry--;SL2.hunger=Math.min(100,SL2.hunger+16);
+    msg('🫐 Bär — hunger '+Math.round(SL2.hunger)+'% · bär kvar '+SL2.berry)}
+   else if(k==='mushroom'){SL2.mushroom--;
+    const knows=(SL2.skills.mat||0)>=3;
+    if(!knows&&Math.random()<.4){
+     const add=5+Math.random()*6;SL2.inf=Math.min(100,SL2.inf+add);
+     msg('🍄 Fel svamp! Magen protesterar, infektion +'+Math.round(add)
+      +'% (nu '+Math.round(SL2.inf)+'%). Matlagningskunskap 3+ känner igen dem.');
+    }else{SL2.hunger=Math.min(100,SL2.hunger+22);
+     msg('🍄 Svamp — hunger '+Math.round(SL2.hunger)+'%'
+      +(knows?' · du känner igen ätbara svampar.':''))}}
+   else if(k==='fish'||k==='rawFood'){SL2[k]--;
+    SL2.hunger=Math.min(100,SL2.hunger+24);
+    let extra='';
+    if(Math.random()<.3){const add=4+Math.random()*5;
+     SL2.inf=Math.min(100,SL2.inf+add);
+     extra=' Rått var riskabelt — infektion +'+Math.round(add)+'%. Laga vid eld nästa gång.'}
+    msg((k==='fish'?'🐟 Rå fisk':'🥩 Rå mat')+' — hunger '
+     +Math.round(SL2.hunger)+'%'+extra)}
+   else if(k==='safeWater'){SL2.safeWater--;
+    SL2.thirst=Math.min(100,SL2.thirst+48);
+    msg('💧 Kokt vatten — törst '+Math.round(SL2.thirst)
+     +'%, ingen infektionsrisk.')}
+   else if(k==='rawWater'){SL2.rawWater--;
+    SL2.thirst=Math.min(100,SL2.thirst+42);
+    let extra='';
+    if(Math.random()<.18){const add=4+Math.random()*5;
+     SL2.inf=Math.min(100,SL2.inf+add);
+     extra=' Okokt — infektion +'+Math.round(add)+'%. Koka vid eld för säkert vatten.'}
+    msg('🧴 Okokt vatten — törst '+Math.round(SL2.thirst)+'%'+extra)}
+   else if(k==='backpack'){SL2.backpackOn=SL2.backpackOn===0?1:0;
+    msg(SL2.backpackOn===0?'🎒 Ryggsäcken av — bärvikt '+sl26Cap()+' kg.'
+     :'🎒 Ryggsäck på — bärvikt '+sl26Cap()+' kg.')}
+   slItemSync();dirty=1;try{save()}catch(e){}saveSL();drawHUD();
+   if(typeof pnlK!=='undefined'&&pnlK==='inv')renderPnl();
+   return true;
+  }
+  const before={bandage:SL2.bandage||0,med:SL2.med||0,book:SL2.book||0,
+   fuel:SL2.fuelCan||0};
+  const r=_ui26.apply(this,arguments);
+  if(r){
+   if(k==='bandage'&&(SL2.bandage||0)<before.bandage)sl26Gain('sjuk',.4);
+   if(k==='med'&&(SL2.med||0)<before.med)sl26Gain('sjuk',.3);
+   if(k==='fuel'&&(SL2.fuelCan||0)<before.fuel)sl26Gain('mek',.3);
+   if(k==='book'&&(SL2.book||0)<before.book)
+    for(const s in SL26_SK)sl26Gain(s,.15);
+  }
+  return r;
+ }catch(e){return _ui26.apply(this,arguments)}
+};window.SLUseItem=slUseItem}catch(e){}
+/* crafta pilar = snickeri */
+try{const _ca26=slCraftArrows;slCraftArrows=function(){
+ const r=_ca26.apply(this,arguments);
+ if(r)sl26Gain('snick',.3);
+ return r};window.SLcraftArrows=slCraftArrows}catch(e){}
+/* barrikad/generator = snickeri/mekanik (diff-vakt) */
+let sl26Prev={barr:SL2.barr||0,gen:SL2.gen||0};
+setInterval(()=>{
+ try{
+  if((SL2.barr||0)>sl26Prev.barr)sl26Gain('snick',.4);
+  if(SL2.gen&&!sl26Prev.gen)sl26Gain('mek',.4);
+  sl26Prev={barr:SL2.barr||0,gen:SL2.gen||0};
+ }catch(e){}
+},800);
+/* --- interact: eld, koka, laga, fiske, bär/svamp, regntunna --- */
+try{const _fa26=findAct;findAct=function(){
+ try{
+  if(hero&&P.dead<=0&&Z){
+   /* eldplatsen i basen */
+   if(sl26NearFire()){
+    if(!sl26FireLit())
+     return{k:'sl',l:'🔥 Tänd eld i basen (2 pinnar / 1 material)',
+      f:()=>sl26LightFire()};
+    if((SL2.rawWater||0)>0)
+     return{k:'sl',l:'💧 Koka vatten vid elden (säkert vatten)',
+      f:()=>sl26Boil()};
+    if((SL2.fish||0)>0||(SL2.rawFood||0)>0)
+     return{k:'sl',l:'🍲 Laga mat vid elden',f:()=>sl26Cook()};
+    const mins=Math.max(1,Math.round((SL2.fire.until-Date.now())/60e3));
+    return{k:'sl',l:'🔥 Eldplats · brinner ~'+mins+' min · lägg på pinnar',
+     f:()=>sl26LightFire()};
+   }
+   if(Z.z==='lindbyn'&&!(typeof slInJeep!=='undefined'&&slInJeep>=0)){
+    /* regntunna vid husdörr */
+    for(let i=0;i<HOUSES.length;i++){
+     const bp=sl26BarrelPos(i),amt=SL2.barrels[i]||0;
+     if(amt>=1&&Math.hypot(bp.x-P.x,bp.y-P.y)<80)
+      return{k:'sl',l:'🛢️ Regntunna · '+Math.floor(amt)
+       +' liter — fyll flaskan (okokt)',f:()=>{
+        SL2.barrels[i]=Math.max(0,amt-1);SL2.rawWater++;
+        msg('🛢️ Du fyller flaskan ur regntunnan (okokt vatten ×'
+         +SL2.rawWater+'). Koka vid eld för säkert vatten.');
+        slItemSync();saveSL();drawHUD()}};
+    }
+    /* bär/svamp i skogen */
+    for(const s of sl26ForageSpots()){
+     if(Math.hypot(s.x-P.x,s.y-P.y)<72
+      &&(!SL2.lootTaken[s.id]||Date.now()-SL2.lootTaken[s.id]>900e3))
+      return{k:'sl',l:s.k==='berry'?'🫐 Plocka bär vid busken'
+        :'🍄 Plocka svamp vid trädet',f:()=>{
+        SL2.lootTaken[s.id]=Date.now();
+        if(s.k==='berry'){SL2.berry+=2;
+         msg('🫐 Bär ×2 ('+SL2.berry+') — ätbara direkt ur väskan.')}
+        else{SL2.mushroom+=2;
+         msg('🍄 Svamp ×2 ('+SL2.mushroom+') — vissa är farliga om matlagningen är låg.')}
+        try{snd('coin')}catch(e){}
+        slItemSync();saveSL();drawHUD()}};
+    }
+    /* älven: törstig = drick/fyll, annars fiska */
+    if(slNearRiver()){
+     if(SL2.thirst<50)
+      return{k:'sl',l:'Drick ur älven · fyll flaskan (okokt)',f:()=>{
+       SL2.thirst=Math.min(100,SL2.thirst+55);SL2.rawWater++;
+       let extra='';
+       if(Math.random()<.18){const add=4+Math.random()*5;
+        SL2.inf=Math.min(100,SL2.inf+add);
+        extra=' Magen protesterar — orenat vatten, infektion +'
+         +Math.round(add)+'%.'}
+       msg('Du dricker ur älven och fyller flaskan med okokt vatten ×'
+        +SL2.rawWater+'. Törst '+Math.round(SL2.thirst)
+        +'%. Koka vid eld i basen för säkert vatten.'+extra);
+       slItemSync();saveSL();drawHUD()}};
+     return{k:'sl',l:(SL2.stick||0)>=1
+      ?'🎣 Fiska i älven (pinne/snöre)':'🎣 Fiska för hand (långsamt)',
+      f:()=>sl26Fish()};
+    }
+   }
+  }
+ }catch(e){}
+ return _fa26.apply(this,arguments)}}catch(e){}
+/* el/vatten av: kranvatten i hus slutar (bas med generator undantagen) */
+try{const _lp26=slLootPickup;slLootPickup=function(l){
+ try{
+  if(l&&l.k==='water'&&SL2.utilOff&&String(l.z).startsWith('lindhus:')){
+   const hi=+String(l.z).slice(8);
+   if(!(hi===SL2.baseHouse&&SL2.gen)){
+    msg('💧 Kranen är död — el och vatten är avstängt i husen. '
+     +'Älvvatten/regntunna + koka vid eld, eller generator i basen.');
+    return false;
+   }
+  }
+ }catch(e){}
+ return _lp26.apply(this,arguments)}}catch(e){}
+/* --- väska: kunskaper + vikt + recept (touch + kontroll) --- */
+try{const _rp26=renderPnl;renderPnl=function(){
+ const r=_rp26.apply(this,arguments);
+ try{
+  if(typeof pnlK==='undefined'||pnlK!=='inv'||typeof hero==='undefined'
+   ||!hero)return r;
+  if(pnlB.querySelector('#sl26Bag'))return r;
+  const st=sl26Status();
+  const box=document.createElement('div');box.id='sl26Bag';
+  box.style.cssText='margin:6px 0;padding:8px 10px;border:1px solid '
+   +'rgba(140,220,160,.45);border-radius:12px;background:rgba(10,20,12,.6);flex:none';
+  const sk=Object.keys(SL26_SK).map(k=>SL26_SK[k]+' '
+   +Math.min(10,Math.floor(SL2.skills[k]||0))+'/10').join(' · ');
+  const h=document.createElement('h3');h.textContent='Kunskaper & bärvikt';
+  h.style.cssText='margin:0 0 4px';box.append(h);
+  const tx=document.createElement('div');
+  tx.innerHTML='<small>'+sk+'<br>🎒 Vikt '+st.weight+'/'+st.cap+' kg'
+   +(st.heavy?' · <b style="color:#ff8a7a">TUNG — långsam, orken dräneras</b>':'')
+   +(SL2.backpack>0?' · ryggsäck':' · ingen ryggsäck (loota en för mer plats)')
+   +'<br>Recept vid eld i basen: okokt vatten → kokt vatten · '
+   +'rå mat/fisk → lagad mat</small>';
+  box.append(tx);
+  const row=document.createElement('div');
+  row.style.cssText='display:flex;gap:8px;margin-top:6px;flex-wrap:wrap';
+  const mk=(label,fn)=>{
+   const b=document.createElement('button');b.type='button';
+   b.textContent=label;b.dataset.sl26='1';
+   b.style.cssText='min-height:46px;padding:0 14px;border:0;border-radius:10px;'
+    +'font-weight:800;font-size:14px;cursor:pointer;'
+    +'background:linear-gradient(#e8b34a,#b97f22);color:#241505';
+   b.onclick=e=>{e.stopPropagation();fn()};
+   row.append(b)};
+  mk('💧 Koka vatten',sl26Boil);
+  mk('🍲 Laga mat',sl26Cook);
+  box.append(row);
+  const craft=pnlB.querySelector('#slCraftBag');
+  if(craft)craft.after(box);else pnlB.append(box);
+ }catch(e){}
+ return r}}catch(e){}
+try{const _bb26=slBagButtons;slBagButtons=function(){
+ const base=_bb26.apply(this,arguments);
+ const extra=[...document.querySelectorAll('#sl26Bag button')]
+  .filter(b=>b.offsetParent);
+ return[...new Set([...base,...extra])]}}catch(e){}
+/* --- rita eld, bärbuskar, svamp, regntunnor, regn i världen --- */
+try{const _dmi26=drawMobIcons;drawMobIcons=function(){
+ const r=_dmi26.apply(this,arguments);
+ try{
+  if(typeof g==='undefined'||!Z)return r;
+  const now=Date.now();
+  if(inHouse()>=0&&SL2.baseHouse===inHouse()){
+   const fx=SL26_FIRE.x*T,fy=SL26_FIRE.y*T;
+   g.save();
+   /* eldplats: stenar + stockar alltid synliga */
+   g.fillStyle='#4a4238';
+   for(let i=0;i<7;i++){const a=i/7*Math.PI*2;
+    g.beginPath();g.arc(fx+Math.cos(a)*26,fy+Math.sin(a)*13,7,0,7);g.fill()}
+   g.strokeStyle='#5a3a22';g.lineWidth=7;g.lineCap='round';
+   g.beginPath();g.moveTo(fx-18,fy+6);g.lineTo(fx+16,fy-4);g.stroke();
+   g.beginPath();g.moveTo(fx-16,fy-5);g.lineTo(fx+18,fy+7);g.stroke();
+   if(sl26FireLit()){
+    const fl=1+Math.sin(now/110)*.18+Math.sin(now/47)*.08;
+    const glow=g.createRadialGradient(fx,fy-14,4,fx,fy-14,150);
+    glow.addColorStop(0,'rgba(255,170,60,.5)');
+    glow.addColorStop(1,'rgba(255,120,30,0)');
+    g.fillStyle=glow;g.beginPath();g.arc(fx,fy-14,150,0,7);g.fill();
+    for(const[s,c]of[[1,'#ff7a26'],[.68,'#ffb03a'],[.4,'#ffe08a']]){
+     g.beginPath();
+     g.moveTo(fx-15*s,fy+2);
+     g.quadraticCurveTo(fx-12*s,fy-26*s*fl,fx,fy-46*s*fl);
+     g.quadraticCurveTo(fx+12*s,fy-26*s*fl,fx+15*s,fy+2);
+     g.quadraticCurveTo(fx,fy+9*s,fx-15*s,fy+2);
+     g.fillStyle=c;g.fill();
+    }
+    g.fillStyle='rgba(255,210,120,.9)';
+    for(let i=0;i<5;i++){const ph=(now/700+i*.37)%1;
+     g.beginPath();g.arc(fx+Math.sin(i*7+now/300)*12,
+      fy-20-ph*46,2.2*(1-ph)+.6,0,7);g.fill()}
+   }
+   g.restore();
+  }
+  if(Z.z==='lindbyn'){
+   g.save();
+   for(const s of sl26ForageSpots()){
+    if(Math.hypot(s.x-P.x,s.y-P.y)>900)continue;
+    const ready=!SL2.lootTaken[s.id]
+     ||now-SL2.lootTaken[s.id]>900e3;
+    if(!ready)continue;
+    if(s.k==='berry'){
+     g.fillStyle='#2e5a2a';g.beginPath();
+     g.ellipse(s.x,s.y,26,17,0,0,7);g.fill();
+     g.fillStyle='#4a5ac9';
+     for(let i=0;i<9;i++){g.beginPath();
+      g.arc(s.x-16+(i%3)*15,s.y-8+Math.floor(i/3)*9,3.6,0,7);g.fill()}
+    }else{
+     for(const[dx,dy]of[[-10,4],[4,-3],[13,7]]){
+      g.fillStyle='#efe3c4';g.fillRect(s.x+dx-2.4,s.y+dy,4.8,8);
+      g.beginPath();g.arc(s.x+dx,s.y+dy+1,8,Math.PI,0);g.closePath();
+      g.fillStyle='#b83a2e';g.fill();
+      g.fillStyle='#efe3c4';g.beginPath();
+      g.arc(s.x+dx-2,s.y+dy-3,1.7,0,7);g.fill()}
+    }
+   }
+   /* regntunnor vid husdörrar */
+   for(let i=0;i<HOUSES.length;i++){
+    const bp=sl26BarrelPos(i);
+    if(Math.hypot(bp.x-P.x,bp.y-P.y)>900)continue;
+    const amt=SL2.barrels[i]||0;
+    g.fillStyle='#4a5a62';g.beginPath();
+    g.roundRect(bp.x-13,bp.y-20,26,32,4);g.fill();
+    g.strokeStyle='#2a343a';g.lineWidth=2;g.stroke();
+    if(amt>0){g.fillStyle='rgba(110,190,235,.85)';g.beginPath();
+     g.ellipse(bp.x,bp.y-19,11,4,0,0,7);g.fill()}
+    g.fillStyle='rgba(255,233,196,.85)';g.font='700 10px system-ui';
+    g.textAlign='center';
+    g.fillText('regntunna'+(amt>=1?' '+Math.floor(amt)+'l':''),bp.x,bp.y+24);
+   }
+   if(sl26Raining()&&typeof camX!=='undefined'){
+    g.strokeStyle='rgba(170,200,230,.45)';g.lineWidth=1.4;
+    g.beginPath();
+    for(let i=0;i<70;i++){
+     const x=camX+((i*173+now/6)%(typeof W!=='undefined'?W:900));
+     const y=camY+((i*251+now/2.4)%(typeof H!=='undefined'?H:500));
+     g.moveTo(x,y);g.lineTo(x-4,y+13);
+    }
+    g.stroke();
+   }
+   g.restore();
+  }
+ }catch(e){}
+ return r}}catch(e){}
+/* --- vapen går sönder tydligt + knuff skapar avstånd --- */
+SLWEAPONS.hander.knock=190;SLWEAPONS.hander.dmg=.38;
+SLWEAPONS.hander.d='knuffar zombies bakåt med stagger, skapar avstånd';
+try{const _sw26=slWear;slWear=function(w){
+ const wasK=SL2.weapon.k;
+ _sw26.apply(this,arguments);
+ if(wasK!=='hander'&&SL2.weapon.k==='hander'){
+  msg('💥 '+(w&&w.n||'Vapnet')+' gick sönder mitt i striden! '
+   +'Tomma händer nu — attackknappen knuffar zombien bakåt.');
+  try{pop(P.x,P.y-84,'💥 VAPNET GICK SÖNDER','#ff8a5a')}catch(e){}
+  try{snd('thunder')}catch(e){}
+  try{if(typeof addShake==='function')addShake(5,P.x,P.y)}catch(e){}
+  drawHUD();try{slAtkBtnSync()}catch(e){}
+ }
+}}catch(e){}
+/* --- död: kunskaper nollas (level kvar utan styrka), nya items i kroppen --- */
+try{const _die26=die;die=function(pvp){
+ const stash={};
+ for(const k of['rawWater','safeWater','rawFood','cooked','berry',
+  'mushroom','fish','backpack'])stash[k]=SL2[k]||0;
+ const r=_die26.apply(this,arguments);
+ try{
+  const c=SL2.corpses&&SL2.corpses[SL2.corpses.length-1];
+  if(c&&c.own){for(const k in stash)c.items[k]=stash[k]}
+  for(const k in stash)SL2[k]=0;
+  SL2.skills={sjuk:0,snick:0,mat:0,mek:0};
+  SL2.craftSkill=0;
+  msg('Kunskaperna måste läras om efter döden — leveln är kvar men ger ingen styrka.');
+  saveSL();
+ }catch(e){}
+ return r}}catch(e){}
+/* kroppens nya items går att plocka tillbaka (bag-items bär antalen) */
+/* --- tick: speltid, regn fyller tunnor, eld slocknar/lockar, lugn zon --- */
+let sl26Tick=0,sl26FireMsg=0;
+setInterval(()=>{
+ try{
+  sl26StatusHud();
+  if(typeof hero==='undefined'||!hero||!P||P.dead>0
+   ||!document.body.classList.contains('playing'))return;
+  sl26Tick++;
+  SL2.playSec=(SL2.playSec||0)+1;
+  sl26UtilTick();
+  if(sl26Raining()){
+   for(let i=0;i<HOUSES.length;i++)
+    SL2.barrels[i]=Math.min(8,(SL2.barrels[i]||0)+.02);
+  }
+  if(SL2.fire&&!sl26FireLit()){
+   SL2.fire=null;
+   msg('🔥 Elden i basen har slocknat. Tänd den igen med pinnar/material.');
+   saveSL();drawHUD();
+  }
+  if(sl26FireLit()){
+   /* värme/lugn: orken återhämtar sig fortare vid elden */
+   if(sl26NearFire())SL2.stam=Math.min(100,(SL2.stam??100)+2.5);
+   /* ljus/ljud lockar lite zombies */
+   if(sl26Tick%25===0&&Math.random()<.4){
+    if(inHouse()>=0&&SL2.baseHouse===inHouse()
+     &&typeof slBreach!=='undefined'&&!slBreach.active
+     &&typeof slBreachStart==='function'){
+     msg('🔥 Eldens ljus syns utifrån — något rör sig vid huset…');
+     slBreachStart(inHouse(),1);
+    }else if(typeof mobs!=='undefined'){
+     for(const m of mobs)if(!m.dead&&m.t<=1
+      &&Math.hypot(m.x-P.x,m.y-P.y)<520){m.aggro=1;m.hx=P.x;m.hy=P.y}
+    }
+   }
+  }
+  /* tung väska dränerar ork vid gång */
+  if(sl26Heavy()&&sl26Tick%2===0)
+   SL2.stam=Math.max(0,(SL2.stam??100)-.6);
+  if(sl26Tick%10===0)saveSL();
+ }catch(e){}
+},1000);
+window.SL26={lightFire:sl26LightFire,boil:sl26Boil,cook:sl26Cook,
+ fish:sl26Fish,status:sl26Status,weight:sl26Weight,cap:sl26Cap,
+ fireLit:sl26FireLit,nearFire:sl26NearFire,gain:sl26Gain,
+ raining:sl26Raining,setRain:v=>{sl26RainOverride=v;return sl26Raining()},
+ forage:sl26ForageSpots,barrelPos:sl26BarrelPos,utilDays:SL26_UTIL_DAYS,
+ state:()=>({skills:{...SL2.skills},fire:SL2.fire,fireLit:sl26FireLit(),
+  weight:sl26Weight(),cap:sl26Cap(),utilOff:SL2.utilOff,
+  playSec:SL2.playSec,raining:sl26Raining(),
+  barrels:{...SL2.barrels},status:sl26Status()})};
+
 })();
