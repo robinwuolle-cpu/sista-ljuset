@@ -1332,24 +1332,53 @@ const SLW_BASE={kniv:'Dolk',kofot:'Klubba',tra:'Klubba',hammare:'Klubba',
 if(!Array.isArray(SL2.weapons))SL2.weapons=[];
 function slWepItem(k,dur){
  const w=SLWEAPONS[k];if(!w||k==='hander')return null;
+ /* v17: riktigt Mörkervalv-item — b är basformen figuren/ikonen ritar
+    (Klubba/Yxa/Dolk/Svärd/Båge/Stav), s är utrustningsplatsen. Förut var
+    b='Hammare' o.s.v. som motorn inte känner igen, plus ett extra
+    handritat lager ovanpå = två vapen synliga samtidigt. */
  return{id:'slw'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),
-  n:w.n,b:w.n,s:'vapen',r:1,lv:1,v:10,slW:k,
-  dur:dur==null?100:dur,dmg:0};
+  n:w.n,b:SLW_BASE[k]||'Klubba',s:'vapen',r:0,lv:1,v:10,slW:k,
+  dur:dur==null?100:dur,dmg:0,def:0,hp:0,mp:0,res:0,crit:0,block:0,hit:0,dodge:0};
 }
 function slWepSync(){
  try{
-  if(typeof hero==='undefined'||!hero)return;
+  if(typeof hero==='undefined'||!hero||!hero.eq)return;
+  hero.bag=hero.bag||[];
+  /* v17 migrering: normalisera alla vapen-items till Mörkervalvs
+     basform/plats, rensa dubbletter (samma id i väska + equipat),
+     flytta gammalt Mörkervalv-vapen/transmog/dolk2 till väskan så
+     exakt ETT vapen är equipat och synligt. Inget tappas. */
+  const norm=it=>{if(it&&it.slW&&SLWEAPONS[it.slW]){
+   it.b=SLW_BASE[it.slW]||'Klubba';it.s='vapen';it.n=SLWEAPONS[it.slW].n;
+   if(it.dur==null)it.dur=100}return it};
+  hero.bag.forEach(norm);norm(hero.eq.vapen);
+  if(hero.tm){delete hero.tm.vapen;delete hero.tm.dolk2}
+  if(hero.eq.dolk2){if(!hero.bag.some(x=>x.id===hero.eq.dolk2.id))
+    hero.bag.push(hero.eq.dolk2);hero.eq.dolk2=null}
+  if(hero.eq.vapen&&!hero.eq.vapen.slW){
+   if(!hero.bag.some(x=>x.id===hero.eq.vapen.id))hero.bag.push(hero.eq.vapen);
+   hero.eq.vapen=null}
+  if(hero.eq.vapen)hero.bag=hero.bag.filter(x=>x.id!==hero.eq.vapen.id);
+  const seen=new Set();hero.bag=hero.bag.filter(x=>{
+   if(x&&x.slW){if(seen.has(x.id))return false;seen.add(x.id)}return true});
+  /* äldre sparning: vapen bara i SL2.weapon (före item-systemet) */
+  if(!hero.eq.vapen&&SL2.weapon&&SL2.weapon.k&&SL2.weapon.k!=='hander'
+   &&SLWEAPONS[SL2.weapon.k]){
+   const rec=(SL2.weapons||[]).find(w=>w.id===SL2.eqW&&w.k===SL2.weapon.k);
+   const inBag=hero.bag.find(x=>x.slW===SL2.weapon.k
+    &&(!rec||x.id===rec.id));
+   if(inBag){hero.bag=hero.bag.filter(x=>x!==inBag);hero.eq.vapen=inBag}
+   else{const it=slWepItem(SL2.weapon.k,SL2.weapon.dur);
+    if(rec)it.id=rec.id;hero.eq.vapen=it}}
   const items=[];
-  for(const it of[...(hero.bag||[]),hero.eq&&hero.eq.vapen].filter(Boolean))
+  for(const it of[...hero.bag,hero.eq.vapen].filter(Boolean))
    if(it.slW&&SLWEAPONS[it.slW])items.push(it);
   for(const it of items)if(!SL2.weapons.some(w=>w.id===it.id))
    SL2.weapons.push({id:it.id,k:it.slW,dur:it.dur==null?100:it.dur});
-  SL2.weapons=SL2.weapons.filter(w=>items.some(it=>it.id===w.id)||
-   (SL2.eqW===w.id&&SL2.weapon.k===w.k));
-  const eq=hero.eq&&hero.eq.vapen&&hero.eq.vapen.slW?hero.eq.vapen:null;
+  SL2.weapons=SL2.weapons.filter(w=>items.some(it=>it.id===w.id));
+  const eq=hero.eq.vapen&&hero.eq.vapen.slW?hero.eq.vapen:null;
   if(eq){SL2.eqW=eq.id;SL2.weapon={k:eq.slW,dur:eq.dur==null?100:eq.dur}}
-  else if(SL2.eqW&&!items.some(it=>it.id===SL2.eqW)){
-   SL2.eqW=null;SL2.weapon={k:'hander',dur:100}}
+  else{SL2.eqW=null;SL2.weapon={k:'hander',dur:100}}
  }catch(e){}
 }
 window.SLWepSync=slWepSync;
@@ -1367,7 +1396,7 @@ function slEquipWeapon(id){
   }else{
    const old=hero.eq.vapen;
    hero.bag=(hero.bag||[]).filter(x=>x.id!==id);
-   if(old&&old.slW&&!hero.bag.some(x=>x.id===old.id))hero.bag.push(old);
+   if(old&&!hero.bag.some(x=>x.id===old.id))hero.bag.push(old);
    hero.eq.vapen=it;SL2.eqW=id;
    SL2.weapon={k:it.slW,dur:it.dur==null?100:it.dur};
    if(!SL2.weapons.some(w=>w.id===id))
@@ -1381,7 +1410,8 @@ function slEquipWeapon(id){
   return true;
  }catch(e){return false}
 }
-window.SLEquipWeapon=slEquipWeapon;
+window.SLEquipWeapon=slEquipWeapon;window.slWepItem=slWepItem;
+window.slWepSync=slWepSync;window.slItemSync=slItemSync;
 function slPickupWeapon(k){
  const it=slWepItem(k,100);if(!it)return false;
  if(typeof hero!=='undefined'&&hero&&hero.bag&&hero.bag.length>=(typeof BAG!=='undefined'?BAG:20)){
@@ -1392,17 +1422,8 @@ function slPickupWeapon(k){
  dirty=1;try{save()}catch(e){}saveSL();drawHUD();return true;
 }
 window.SLPickupWeapon=slPickupWeapon;
-/* ikon i väskan: vapnets egen emoji på canvas */
-try{const _iie=itemIconEl;itemIconEl=function(it,size,cls){
- if(it&&it.slW&&SLWEAPONS[it.slW]){
-  const cv=document.createElement('canvas');cv.width=96;cv.height=96;
-  cv.className=cls||'iicon';cv.setAttribute('aria-hidden','true');
-  cv.style.cssText='width:'+(size||40)+'px;height:'+(size||40)+'px;flex:none;pointer-events:none';
-  const q=cv.getContext('2d');
-  q.fillStyle='rgba(255,217,122,.14)';q.beginPath();q.roundRect(4,4,88,88,16);q.fill();
-  q.font='58px system-ui';q.textAlign='center';q.textBaseline='middle';
-  q.fillText(SLWEAPONS[it.slW].icon,48,52);return cv}
- return _iie.apply(this,arguments)}}catch(e){}
+/* v17: väskikonen är Mörkervalvs itemikon för basformen — samma
+   form som i handen och på attackknappen. Ingen emoji-override. */
 /* tydlig Equip/Av-equip-knapp i vapnets detaljvy i väskan */
 try{const _iab=itemActBtns;itemActBtns=function(it,worn){
  if(it&&it.slW){
@@ -1430,8 +1451,7 @@ try{const _rp=renderPnl;renderPnl=function(){
    const eq=hero.eq.vapen&&hero.eq.vapen.id===it.id;
    const row=document.createElement('div');
    row.style.cssText='display:flex;align-items:center;gap:10px;padding:6px 0';
-   const ic=document.createElement('span');
-   ic.textContent=SLWEAPONS[it.slW].icon;ic.style.fontSize='30px';
+   const ic=itemIconEl(it,44);
    const tx=document.createElement('div');tx.style.flex='1';
    tx.innerHTML='<b>'+it.n+'</b>'+(eq?' · <span style="color:#7ad06a">equipad i handen</span>':'')
     +'<br><small>Skick '+Math.round(it.dur==null?100:it.dur)+'% · '
@@ -1449,52 +1469,71 @@ try{const _rp=renderPnl;renderPnl=function(){
   else pnlB.append(box);
  }catch(e){}
  return r}}catch(e){}
-/* vapnet syns i handen i 18 vinklar, även för andra spelare (lk.slWep) */
-function slDrawHandWeapon(q,x,y,f,k,sw,tm){
- const w=SLWEAPONS[k];if(!w||k==='hander')return;
- const swing=sw>0?Math.sin((.25-Math.min(.25,sw))/.25*Math.PI)*1.5:0;
- const a=f-.7+swing,hx=x+Math.cos(f)*16,hy=y-36+Math.sin(f)*7;
- q.save();q.translate(hx,hy);q.rotate(a);q.lineCap='round';
- if(k==='tra'){q.strokeStyle='#c99a5a';q.lineWidth=9;
-  q.beginPath();q.moveTo(0,0);q.lineTo(38,0);q.stroke();
-  q.strokeStyle='#8a5a2e';q.lineWidth=5;
-  q.beginPath();q.moveTo(0,0);q.lineTo(12,0);q.stroke()}
- else if(k==='kniv'||k==='machete'){q.strokeStyle='#dfe6ec';q.lineWidth=k==='machete'?7:5;
-  q.beginPath();q.moveTo(8,0);q.lineTo(k==='machete'?40:30,0);q.stroke();
-  q.strokeStyle='#3a2a1a';q.lineWidth=6;
-  q.beginPath();q.moveTo(0,0);q.lineTo(9,0);q.stroke()}
- else if(k==='kofot'){q.strokeStyle='#7a828c';q.lineWidth=6;
-  q.beginPath();q.moveTo(0,0);q.lineTo(34,0);q.lineTo(40,-8);q.stroke()}
- else if(k==='hammare'){q.strokeStyle='#8a5a2e';q.lineWidth=6;
-  q.beginPath();q.moveTo(0,0);q.lineTo(30,0);q.stroke();
-  q.fillStyle='#6e7884';q.fillRect(26,-8,13,16)}
- else if(k==='yxa'){q.strokeStyle='#8a5a2e';q.lineWidth=6;
-  q.beginPath();q.moveTo(0,0);q.lineTo(36,0);q.stroke();
-  q.fillStyle='#aeb8c2';q.beginPath();q.moveTo(30,-13);q.lineTo(46,-6);
-  q.lineTo(46,8);q.lineTo(30,13);q.closePath();q.fill()}
- else if(k==='bage'||k==='armborst'){q.strokeStyle='#7a4a26';q.lineWidth=5;
-  q.beginPath();q.arc(16,0,24,-1.15,1.15);q.stroke();
-  q.strokeStyle='rgba(240,240,230,.8)';q.lineWidth=2;
-  q.beginPath();q.moveTo(16+24*Math.cos(-1.15),24*Math.sin(-1.15));
-  q.lineTo(16+24*Math.cos(1.15),24*Math.sin(1.15));q.stroke()}
- else{ /* pistol/hagel/gevär */
-  const L=k==='pistol'?20:k==='hagel'?42:48;
-  q.strokeStyle='#2e3238';q.lineWidth=k==='pistol'?7:8;
-  q.beginPath();q.moveTo(0,0);q.lineTo(L,0);q.stroke();
-  q.strokeStyle='#5a4632';q.lineWidth=7;
-  q.beginPath();q.moveTo(2,2);q.lineTo(-4,11);q.stroke()}
- q.restore();
+/* v17: vapnet ritas av Mörkervalvs figur själv (drawHero2/h2weapon)
+   från utrustningsplatsen hero.eq.vapen i 18 vinklar — inget extra
+   handlager. look() ger basformen, nw=1 när obeväpnad (annars ritar
+   motorn klassens standardvapen vid höften). Skjutvapen får egen
+   kodritad form via lk.slGun i stället för trollstav. */
+function slGunDraw(q,k){
+ const L=k==='pistol'?17:k==='hagel'?34:40;
+ q.lineCap='round';q.strokeStyle='#140b06';q.lineWidth=6.4;
+ q.beginPath();q.moveTo(-3,0);q.lineTo(L,0);q.stroke();
+ q.strokeStyle='#3a4048';q.lineWidth=4.2;
+ q.beginPath();q.moveTo(-3,0);q.lineTo(L,0);q.stroke();
+ q.strokeStyle='#6a7684';q.lineWidth=1.6;
+ q.beginPath();q.moveTo(0,-1.4);q.lineTo(L-2,-1.4);q.stroke();
+ if(k!=='pistol'){q.strokeStyle='#6a4526';q.lineWidth=5;
+  q.beginPath();q.moveTo(4,1);q.lineTo(14,1);q.stroke();
+  q.strokeStyle='#140b06';q.lineWidth=5;
+  q.beginPath();q.moveTo(-3,0);q.lineTo(-9,6);q.stroke();
+  q.strokeStyle='#5a3a22';q.lineWidth=3.4;
+  q.beginPath();q.moveTo(-3,0);q.lineTo(-9,6);q.stroke()}
+ else{q.strokeStyle='#140b06';q.lineWidth=5.4;
+  q.beginPath();q.moveTo(1,1);q.lineTo(-2,9);q.stroke();
+  q.strokeStyle='#4a3421';q.lineWidth=3.6;
+  q.beginPath();q.moveTo(1,1);q.lineTo(-2,9);q.stroke()}
+ q.fillStyle='#22262c';q.fillRect(L-3,-3.4,3,2.4);
 }
-window.SLdrawHandWeapon=slDrawHandWeapon;
-try{const _dh15w=drawHero;drawHero=function(x,y,cls,race,lk,f,wk,sw,spin,hurt,dead,tm,ref){
- const r=_dh15w.apply(this,arguments);
+window.SLgunDraw=slGunDraw;
+try{const _h2w=h2weapon;h2weapon=function(wb,wr,lk,tm,c,W,bowDraw){
+ if(lk&&lk.slGun&&SLWEAPONS[lk.slGun]){slGunDraw(g,lk.slGun);return}
+ return _h2w.apply(this,arguments)}}catch(e){}
+try{const _look17=look;look=function(){
+ const o=_look17.apply(this,arguments);
  try{
-  const k=!dead&&(ref===P?SL2.weapon.k:(lk&&lk.slWep));
-  if(k&&k!=='hander')slDrawHandWeapon(g,x,y,f,k,sw,tm);
+  const eq=typeof hero!=='undefined'&&hero&&hero.eq&&hero.eq.vapen;
+  delete o.d2;delete o.d2v;delete o.d2f;
+  if(eq&&eq.slW&&SLWEAPONS[eq.slW]){
+   o.w=SLW_BASE[eq.slW]||'Klubba';o.wr=0;delete o.wv;delete o.wf;
+   delete o.nw;o.slWep=eq.slW;
+   if(['pistol','hagel','gevar'].includes(eq.slW))o.slGun=eq.slW;
+   else delete o.slGun;
+  }else{delete o.w;delete o.wr;delete o.wv;delete o.wf;
+   delete o.slWep;delete o.slGun;o.nw=1}
  }catch(e){}
- return r}}catch(e){}
-try{const _lk15w=lkFull;lkFull=function(){const o=_lk15w.apply(this,arguments);
- try{if(o&&SL2.weapon.k!=='hander')o.slWep=SL2.weapon.k}catch(e){}
+ return o}}catch(e){}
+try{const _lk17=lkFull;lkFull=function(){
+ const o=_lk17.apply(this,arguments);
+ try{
+  const eq=typeof hero!=='undefined'&&hero&&hero.eq&&hero.eq.vapen;
+  delete o.d2;delete o.d2v;delete o.d2f;
+  if(eq&&eq.slW&&SLWEAPONS[eq.slW]){
+   o.w=SLW_BASE[eq.slW]||'Klubba';o.wr=0;delete o.wv;delete o.wf;
+   delete o.nw;o.slWep=eq.slW;
+   if(['pistol','hagel','gevar'].includes(eq.slW))o.slGun=eq.slW;
+   else delete o.slGun;
+  }else{delete o.w;delete o.wr;delete o.wv;delete o.wf;
+   delete o.slWep;delete o.slGun;o.nw=1}
+ }catch(e){}
+ return o}}catch(e){}
+try{const _fl17=fixLook;fixLook=function(l){
+ const o=_fl17.apply(this,arguments);
+ try{if(l){
+  if(l.nw){o.nw=1;delete o.w;delete o.wr;delete o.wv;delete o.wf}
+  if(l.slWep&&SLWEAPONS[l.slWep]){o.slWep=l.slWep;
+   o.w=SLW_BASE[l.slWep]||'Klubba';o.wr=0;delete o.nw;
+   if(['pistol','hagel','gevar'].includes(l.slWep))o.slGun=l.slWep}
+ }}catch(e){}
  return o}}catch(e){}
 setInterval(()=>{try{slWepSync()}catch(e){}},1500);
 
@@ -1504,18 +1543,23 @@ setInterval(()=>{try{slWepSync()}catch(e){}},1500);
 function slAtkBtnSync(){
  try{
   const b=document.querySelector('#bAtk');if(!b)return;
-  if(b.classList.contains('iact')||b.classList.contains('ikick'))return;
   const k=SL2.weapon.k,w=SLWEAPONS[k];
-  if(!w||k==='hander'){if(b.dataset.slWep){delete b.dataset.slWep;
+  if(k!=='hander'&&(b.classList.contains('iact')
+   ||b.classList.contains('ikick')))return;
+  if(!w||k==='hander'){if(b.dataset.slWep||b.querySelector('canvas,.al')){
+    delete b.dataset.slWep;
     try{b.innerHTML=atkSVG;b.setAttribute('aria-label','Attack');
      b.title='Attack'}catch(e){try{updAtkBtn()}catch(_){}}}return}
   const sig=k+'|'+Math.round(SL2.weapon.dur)
    +(w.ammo==='arrows'?'|'+SL2.arrows:w.ammo==='ammo'?'|'+SL2.ammo:'');
-  if(b.dataset.slWep===sig)return;
+  if(b.dataset.slWep===sig&&b.querySelector('canvas'))return;
   b.dataset.slWep=sig;
-  b.replaceChildren(
-   Object.assign(document.createElement('span'),
-    {className:'ai',textContent:w.icon}),
+  const eqIt=hero&&hero.eq&&hero.eq.vapen;
+  const icEl=eqIt&&eqIt.slW===k?itemIconEl(eqIt,66)
+   :Object.assign(document.createElement('span'),
+    {className:'ai',textContent:w.icon});
+  icEl.style.cssText='width:66px;height:66px;pointer-events:none';
+  b.replaceChildren(icEl,
    Object.assign(document.createElement('span'),
     {className:'al',textContent:Math.round(SL2.weapon.dur)+'%'
      +(w.ammo==='arrows'?' · '+SL2.arrows+' pilar'
@@ -1782,6 +1826,76 @@ const SLITEMS={
  cloth:{n:'Tjocka kläder',icon:'🧥',use:'Ta på/av',d:'Mindre bettrisk och skada'}};
 const SLITEM_COUNTER={food:'food',water:'water',med:'med',fuel:'fuelCan',
  ammo:'ammo',arrows:'arrows',mat:'mat',book:'book',cloth:'cloth'};
+/* v17: loot-items är riktiga Mörkervalv-items (giltig plats/bas så de
+   överlever fixItem/sparning) med kodritad ikon i samma stil överallt —
+   väska, loot-ruta och världen. Inga stora emoji-föremål. */
+const SLITEM_SLOT={food:'ring',water:'ring',med:'ring',fuel:'ring',
+ ammo:'ring',arrows:'ring',mat:'ring',book:'ring',cloth:'rustning'};
+const SLITEM_BASE={food:'Amulett',water:'Amulett',med:'Amulett',fuel:'Amulett',
+ ammo:'Amulett',arrows:'Amulett',mat:'Amulett',book:'Amulett',
+ cloth:'Läderrustning'};
+function slDrawThing(q,kind){
+ const OL='#140b06';q.lineJoin='round';q.lineCap='round';
+ const P=(pts,f,lw)=>{q.beginPath();pts.forEach((pt,i)=>
+  i?q.lineTo(pt[0],pt[1]):q.moveTo(pt[0],pt[1]));q.closePath();
+  if(f){q.fillStyle=f;q.fill()}q.strokeStyle=OL;q.lineWidth=lw||2.2;q.stroke()};
+ const R=(x,y,w,h,f,r)=>{q.beginPath();q.roundRect(x,y,w,h,r||3);
+  q.fillStyle=f;q.fill();q.strokeStyle=OL;q.lineWidth=2.2;q.stroke()};
+ const L=(x1,y1,x2,y2,c,w)=>{q.strokeStyle=c;q.lineWidth=w||3;
+  q.beginPath();q.moveTo(x1,y1);q.lineTo(x2,y2);q.stroke()};
+ if(kind==='food'){q.save();q.rotate(-.5);
+  q.beginPath();q.ellipse(-4,-6,15,11,-.4,0,7);q.fillStyle='#a85a34';
+  q.fill();q.strokeStyle=OL;q.lineWidth=2.4;q.stroke();
+  q.beginPath();q.ellipse(-9,-10,7,4.5,-.4,0,7);q.fillStyle='#c97a48';q.fill();
+  L(6,2,16,12,'#efe3c4',5);q.beginPath();q.arc(18,14,4.6,0,7);
+  q.fillStyle='#efe3c4';q.fill();q.strokeStyle=OL;q.lineWidth=1.8;q.stroke();
+  q.beginPath();q.arc(13,17,4,0,7);q.fill();q.stroke();q.restore()}
+ else if(kind==='water'){R(-8,-8,16,28,'rgba(110,190,235,.9)',5);
+  R(-5,-16,10,9,'#2a6a9a',2);L(-8,2,8,2,'rgba(255,255,255,.65)',3);
+  L(-4,-4,-4,15,'rgba(255,255,255,.55)',3)}
+ else if(kind==='med'){R(-13,-10,26,30,'#eef2ee',4);R(-14,-17,28,8,'#c0392b',3);
+  q.fillStyle='#c0392b';q.fillRect(-3,-4,6,18);q.fillRect(-9,2,18,6);
+  L(-13,14,13,14,'#b8c4b8',2)}
+ else if(kind==='fuel'){R(-15,-14,30,34,'#b83a2e',4);
+  R(-15,-20,17,8,'#8a2a20',3);L(-11,-11,11,15,'#7a2018',4);
+  L(11,-11,-11,15,'#7a2018',4);q.beginPath();q.arc(0,2,5,0,7);
+  q.fillStyle='#e8dcc8';q.fill();q.strokeStyle=OL;q.lineWidth=1.8;q.stroke()}
+ else if(kind==='ammo'){R(-19,-2,38,20,'#4a5232',3);R(-19,-8,38,8,'#39402a',3);
+  for(const x of[-11,0,11]){P([[x-3.4,-8],[x,-20],[x+3.4,-8]],'#c9a86a',1.8);
+   q.fillStyle='#8a6a34';q.fillRect(x-3.4,-11,6.8,4)}}
+ else if(kind==='arrows'){for(const x of[-9,0,9]){
+   L(x,18,x,-14,'#c9a86a',3.4);P([[x-4,-13],[x,-22],[x+4,-13]],'#c8d2dc',1.6);
+   P([[x,10],[x-7,18],[x,15]],'#c22a3a',1.4);P([[x,10],[x+7,18],[x,15]],'#e8e0cc',1.4)}}
+ else if(kind==='mat'){q.save();q.rotate(-.14);R(-24,-6,48,10,'#a87a48',2);
+  R(-20,5,46,9,'#8a5f36',2);L(-18,-1,18,-1,'#7a4f28',1.8);q.restore();
+  R(2,-18,20,12,'#7a828c',2);L(6,-12,18,-12,'#aeb8c2',2.4)}
+ else if(kind==='book'){P([[-15,-18],[0,-13],[0,19],[-15,14]],'#7a2e2e');
+  P([[15,-18],[0,-13],[0,19],[15,14]],'#8a3a3a');
+  P([[-12,-14],[0,-10],[0,15],[-12,11]],'#efe3c4',1.6);
+  P([[12,-14],[0,-10],[0,15],[12,11]],'#e2d2ae',1.6);
+  L(0,-13,0,19,OL,2.4)}
+ else if(kind==='cloth'){P([[-8,-17],[8,-17],[17,-8],[12,2],[12,19],
+   [-12,19],[-12,2],[-17,-8]],'#5a6a7a');
+  L(0,-17,0,19,'#3e4c59',3);L(-12,8,12,8,'#46545f',3);
+  q.fillStyle='#c9a86a';q.fillRect(-3,5,6,6)}
+ else{P([[0,-16],[5,-5],[16,-5],[7,3],[10,15],[0,8],[-10,15],[-7,3],
+   [-16,-5],[-5,-5]],'#ffd34d')}
+}
+window.SLdrawThing=slDrawThing;
+function slItemIconEl(kind,count,size){
+ const cv=document.createElement('canvas');cv.width=96;cv.height=96;
+ cv.className='iicon';cv.setAttribute('aria-hidden','true');
+ cv.style.cssText='width:'+(size||40)+'px;height:'+(size||40)
+  +'px;flex:none;pointer-events:none';
+ const q=cv.getContext('2d');
+ q.fillStyle='rgba(20,16,10,.55)';q.beginPath();q.roundRect(4,4,88,88,16);
+ q.fill();q.strokeStyle='rgba(255,217,122,.35)';q.lineWidth=2;q.stroke();
+ q.save();q.translate(48,50);q.scale(1.25,1.25);slDrawThing(q,kind);q.restore();
+ if((count||0)>1){q.fillStyle='#ffe9c4';q.font='800 24px system-ui';
+  q.textAlign='right';q.strokeStyle='#140b06';q.lineWidth=4;
+  q.strokeText('×'+count,90,86);q.fillText('×'+count,90,86)}
+ return cv}
+window.SLitemIconEl=slItemIconEl;
 function slItemCount(k){
  try{const it=(hero.bag||[]).find(i=>i.slItem===k);
   return it?it.count||0:0}catch(e){return 0}
@@ -1794,13 +1908,28 @@ function slItemSync(){
    let it=hero.bag.find(i=>i.slItem===k);
    if(want>0&&!it){
     if(hero.bag.length>=(typeof BAG!=='undefined'?BAG:24))continue;
-    it={id:'sli-'+k,n:SLITEMS[k].n,b:SLITEMS[k].n,s:'ring',r:1,lv:1,v:5,
-     slItem:k,count:want};
+    it={id:'sli-'+k,n:SLITEMS[k].n,b:SLITEM_BASE[k],s:SLITEM_SLOT[k],
+     r:0,lv:1,v:5,dmg:0,def:0,hp:0,mp:0,res:0,crit:0,block:0,hit:0,
+     dodge:0,slItem:k,count:want};
     hero.bag.push(it);
    }
-   if(it){it.count=want;it.n=SLITEMS[k].n;
+   if(it){it.count=want;it.n=SLITEMS[k].n;it.b=SLITEM_BASE[k];
+    it.s=SLITEM_SLOT[k];it.r=0;
     if(want<=0)hero.bag=hero.bag.filter(i=>i!==it)}
   }
+  /* tjocka kläder på = riktig rustningsplats (syns på figuren),
+     av = platsen tom. Gammal rustning flyttas till väskan. */
+  const worn=hero.eq&&hero.eq.rustning;
+  if((SL2.cloth||0)>0&&SL2.clothOn!==0){
+   if(!worn||!worn.slCloth){
+    if(worn&&!hero.bag.some(x=>x.id===worn.id))hero.bag.push(worn);
+    hero.eq.rustning={id:'sl-cloth',n:'Tjocka kläder',b:'Läderrustning',
+     s:'rustning',r:0,lv:1,v:5,dmg:0,def:0,hp:0,mp:0,res:0,crit:0,
+     block:0,hit:0,dodge:0,slCloth:1};
+    try{LK=look()}catch(e){}
+   }
+  }else if(worn&&worn.slCloth){hero.eq.rustning=null;
+   try{LK=look()}catch(e){}}
  }catch(e){}
 }
 window.SLItemSync=slItemSync;
@@ -1828,19 +1957,10 @@ function slUseItem(k){
  }catch(e){return false}
 }
 window.SLUseItem=slUseItem;
-/* ikon + namn + antal i väskcellen */
+/* ikon + namn + antal i väskcellen: kodritad, samma som i världen */
 try{const _iie2=itemIconEl;itemIconEl=function(it,size,cls){
- if(it&&it.slItem&&SLITEMS[it.slItem]){
-  const cv=document.createElement('canvas');cv.width=96;cv.height=96;
-  cv.className=cls||'iicon';cv.setAttribute('aria-hidden','true');
-  cv.style.cssText='width:'+(size||40)+'px;height:'+(size||40)+'px;flex:none;pointer-events:none';
-  const q=cv.getContext('2d');
-  q.fillStyle='rgba(140,220,160,.13)';q.beginPath();q.roundRect(4,4,88,88,16);q.fill();
-  q.font='54px system-ui';q.textAlign='center';q.textBaseline='middle';
-  q.fillText(SLITEMS[it.slItem].icon,48,50);
-  if((it.count||0)>1){q.fillStyle='#ffe9c4';q.font='800 24px system-ui';
-   q.textAlign='right';q.fillText('×'+it.count,90,84)}
-  return cv}
+ if(it&&it.slItem&&SLITEMS[it.slItem])
+  return slItemIconEl(it.slItem,it.count,size);
  return _iie2.apply(this,arguments)}}catch(e){}
 try{const _cell2=cell;cell=function(it,label,onSel,off){
  const b=_cell2.apply(this,arguments);
@@ -1886,8 +2006,7 @@ try{const _rp2=renderPnl;renderPnl=function(){
    const def=SLITEMS[it.slItem];
    const row=document.createElement('div');
    row.style.cssText='display:flex;align-items:center;gap:10px;padding:5px 0';
-   const ic=document.createElement('span');
-   ic.textContent=def.icon;ic.style.fontSize='28px';
+   const ic=slItemIconEl(it.slItem,it.count,42);
    const tx=document.createElement('div');tx.style.flex='1';
    tx.innerHTML='<b>'+it.n+' ×'+(it.count||0)+'</b><br><small>'+def.d+'</small>';
    row.append(ic,tx);
@@ -1945,13 +2064,13 @@ function slLootRows(){
   for(const l of LOOT){
    if(l.z!==Z.z||!lootReady(l))continue;
    if(Math.hypot(l.x*T-P.x,l.y*T-P.y)>240)continue;
-   if(l.k==='weapon')rows.push({icon:SLWEAPONS[l.w].icon,
+   if(l.k==='weapon')rows.push({weapon:l.w,
     n:SLWEAPONS[l.w].n,sub:'Skick 100% · '+SLWEAPONS[l.w].d,
     take:()=>slLootPickup(l)});
    else{
     const key=l.k==='fuel'?'fuel':l.k;
     const def=SLITEMS[key];
-    rows.push({icon:def?def.icon:'✦',
+    rows.push({kind:key,
      n:def?def.n:l.k,sub:(l.k==='arrows'?'×3 · ':'×1 · ')+(def?def.d:''),
      take:()=>slLootPickup(l)});
    }
@@ -1961,13 +2080,13 @@ function slLootRows(){
   for(const k of['food','water','med','mat','book','ammo','arrows','fuelCan','cloth']){
    if(c.items[k]>0){
     const key=k==='fuelCan'?'fuel':k,def=SLITEMS[key];
-    rows.push({icon:def.icon,n:def.n,sub:'×'+c.items[k]+' · '+def.d,
+    rows.push({kind:key,n:def.n,sub:'×'+c.items[k]+' · '+def.d,
      take:()=>{SL2[k]=(SL2[k]||0)+c.items[k];c.items[k]=0;
       msg(def.icon+' '+def.n+' tillbaka i väskan');
       slItemSync();saveSL();drawHUD();return true}});
    }
   }
-  if(c.weapon)rows.push({icon:SLWEAPONS[c.weapon.k].icon,
+  if(c.weapon)rows.push({weapon:c.weapon.k,
    n:SLWEAPONS[c.weapon.k].n,
    sub:'Skick '+Math.round(c.weapon.dur)+'% · equipa den i väskan',
    take:()=>{const it=slWepItem(c.weapon.k,c.weapon.dur);
@@ -1977,7 +2096,7 @@ function slLootRows(){
     c.weapon=null;msg(it.n+' i väskan — equipa den där.');
     dirty=1;saveSL();drawHUD();return true}});
   (c.bag||[]).forEach((it,i)=>{
-   rows.push({icon:it.slW?SLWEAPONS[it.slW].icon:it.slItem?SLITEMS[it.slItem].icon:'🎒',
+   rows.push({weapon:it.slW||null,kind:it.slItem||null,
     n:it.n,sub:it.slW?'Skick '+Math.round(it.dur==null?100:it.dur)+'%'
      :it.slItem?'×'+(it.count||0):'',
     take:()=>{if(hero.bag.length>=(typeof BAG!=='undefined'?BAG:24)){
@@ -1990,12 +2109,12 @@ function slLootRows(){
   });
  }else if(slLootCtx.kind==='store'){
   for(const k of['food','water','med','mat']){
-   if(SL2.store[k]>0)rows.push({icon:SLITEMS[k].icon,
+   if(SL2.store[k]>0)rows.push({kind:k,
     n:SLITEMS[k].n+' (i förrådet)',sub:'×'+SL2.store[k]+' · tryck för att ta till väskan',
     take:()=>{SL2[k]=(SL2[k]||0)+SL2.store[k];SL2.store[k]=0;
      msg(SLITEMS[k].icon+' '+SLITEMS[k].n+' till väskan');
      slItemSync();saveSL();drawHUD();return true}});
-   if((SL2[k]||0)>0)rows.push({icon:SLITEMS[k].icon,
+   if((SL2[k]||0)>0)rows.push({kind:k,
     n:SLITEMS[k].n+' (i väskan)',sub:'×'+SL2[k]+' · tryck för att lägga i förrådet',
     take:()=>{SL2.store[k]+=SL2[k];SL2[k]=0;
      msg(SLITEMS[k].icon+' '+SLITEMS[k].n+' lagt i förrådet');
@@ -2019,9 +2138,14 @@ function slLootRender(){
   const b=document.createElement('button');b.type='button';
   b.className='slLootRow';
   b.style.cssText='display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:8px 10px;margin:4px 0;border:1px solid rgba(255,210,120,.35);border-radius:12px;background:rgba(255,240,210,.07);color:#ffe9c4;text-align:left;cursor:pointer;font:600 15px system-ui';
-  b.innerHTML='<span style="font-size:30px">'+r.icon+'</span><span style="flex:1"><b>'
-   +r.n+'</b><br><small style="color:#cbbfa5">'+r.sub+'</small></span>'
-   +'<span style="font-weight:800;color:#7ad06a">Ta</span>';
+  const ic=r.weapon?itemIconEl(slWepItem(r.weapon,100),46)
+   :slItemIconEl(r.kind||'mat',0,46);
+  const tx=document.createElement('span');tx.style.flex='1';
+  tx.innerHTML='<b>'+r.n+'</b><br><small style="color:#cbbfa5">'
+   +r.sub+'</small>';
+  const ta=document.createElement('span');
+  ta.textContent='Ta';ta.style.cssText='font-weight:800;color:#7ad06a';
+  b.append(ic,tx,ta);
   b.onclick=e=>{e.stopPropagation();if(r.take())slLootRender()};
   body.append(b);
  }
@@ -2086,10 +2210,13 @@ try{const _fi=fixItem;fixItem=function(it){
  try{if(o&&it){
   if(it.slW&&typeof SLWEAPONS!=='undefined'&&SLWEAPONS[it.slW]){
    o.slW=it.slW;o.dur=Math.max(0,Math.min(100,+it.dur||100));
-   o.n=SLWEAPONS[it.slW].n;o.b=SLWEAPONS[it.slW].n}
+   o.n=SLWEAPONS[it.slW].n;o.b=SLW_BASE[it.slW]||'Klubba';o.s='vapen';o.r=0}
+  if(it.slCloth){o.slCloth=1;o.n='Tjocka kläder';o.b='Läderrustning';
+   o.s='rustning';o.r=0}
   if(it.slItem&&typeof SLITEMS!=='undefined'&&SLITEMS[it.slItem]){
    o.slItem=it.slItem;o.count=Math.max(0,Math.min(999,+it.count||0));
-   o.n=SLITEMS[it.slItem].n;o.b=SLITEMS[it.slItem].n}
+   o.n=SLITEMS[it.slItem].n;o.b=SLITEM_BASE[it.slItem]||'Ring';
+   o.s=SLITEM_SLOT[it.slItem]||'ring';o.r=0}
  }}catch(e){}
  return o}}catch(e){}
 /* ---- synlig loot i världen ---- */
@@ -2099,54 +2226,39 @@ function slDrawLootPoint(l,tm){
  const pulse=near?.55+.35*Math.sin(tm*5):.22;
  g.save();g.translate(x,y);
  g.fillStyle='rgba(0,0,0,.38)';
- g.beginPath();g.ellipse(0,16,30,9,0,0,7);g.fill();
- if(near){g.strokeStyle='rgba(255,217,122,'+pulse+')';g.lineWidth=3;
-  g.beginPath();g.ellipse(0,14,38,13,0,0,7);g.stroke()}
+ g.beginPath();g.ellipse(0,13,24,7.5,0,0,7);g.fill();
+ if(near){g.strokeStyle='rgba(255,217,122,'+pulse+')';g.lineWidth=2.6;
+  g.beginPath();g.ellipse(0,11,31,11,0,0,7);g.stroke()}
  const shelf=(w2,h2,col)=>{
   g.fillStyle=col;g.fillRect(-w2/2,-h2,w2,h2);
-  g.fillStyle='rgba(255,255,255,.14)';g.fillRect(-w2/2,-h2,w2,5);
-  g.fillStyle='rgba(0,0,0,.28)';g.fillRect(-w2/2,-6,w2,6)};
- const icon=(e,sz,dy)=>{g.font=(sz||34)+'px system-ui';
-  g.textAlign='center';g.textBaseline='middle';g.fillText(e,0,dy||-16)};
- if(l.k==='mat'){ /* plankor + metallskrot på golvet */
-  g.save();g.rotate(-.16);g.fillStyle='#a87a48';
-  g.fillRect(-34,-8,68,11);g.fillStyle='#8a5f36';g.fillRect(-30,3,64,10);
-  g.restore();g.fillStyle='#7a828c';g.fillRect(8,-22,22,14);
-  g.fillStyle='#9aa4ae';g.fillRect(12,-26,14,6);icon('🧱',26,-34)}
- else if(l.k==='med'){shelf(58,52,'#33543f');icon('💊',36,-30);
-  g.fillStyle='#eef2ee';g.fillRect(-20,-14,12,16);g.fillRect(8,-14,12,16);
-  g.fillStyle='#c0392b';g.fillRect(-17,-10,6,3);g.fillRect(-15.5,-12,3,7)}
- else if(l.k==='food'){shelf(62,40,'#6e4a2e');icon('🍗',38,-30);
-  g.fillStyle='#c9a86a';g.fillRect(-24,-16,16,12);g.fillStyle='#8a5f36';
-  g.fillRect(10,-16,16,12)}
- else if(l.k==='water'){icon('🧴',40,-18);
-  g.fillStyle='rgba(120,200,240,.75)';g.fillRect(-22,-8,10,20);
-  g.fillRect(13,-8,10,20)}
- else if(l.k==='fuel'){icon('⛽',44,-18)}
- else if(l.k==='book'){shelf(56,54,'#4a3421');
-  for(let i=0;i<5;i++){g.fillStyle=['#8a3a3a','#3a5a8a','#3f7a4a','#a87a2e','#6a3a7a'][i];
-   g.fillRect(-22+i*10,-46,8,30)}icon('📖',26,-58)}
- else if(l.k==='ammo'){g.fillStyle='#4a5232';g.fillRect(-28,-24,56,34);
-  g.fillStyle='#39402a';g.fillRect(-28,-24,56,8);icon('🔸',30,-38)}
- else if(l.k==='arrows'){g.save();g.rotate(.5);g.strokeStyle='#c9a86a';
-  g.lineWidth=4;for(let i=-1;i<=1;i++){g.beginPath();
-   g.moveTo(i*8,14);g.lineTo(i*8,-30);g.stroke()}g.restore();icon('🏹',30,-42)}
- else if(l.k==='cloth'){g.fillStyle='#5a6a7a';
-  g.beginPath();g.ellipse(0,-6,28,15,0,0,7);g.fill();
-  g.fillStyle='#46545f';g.beginPath();g.ellipse(-6,-14,20,11,0,0,7);g.fill();
-  icon('🧥',36,-34)}
- else if(l.k==='weapon'){ /* lutat mot vägg/bord */
-  shelf(54,30,'#5a4632');
-  g.save();g.translate(6,-8);g.rotate(-.62);
-  if(typeof slDrawHandWeapon==='function')
-   slDrawHandWeapon(g,-16,0,0,l.w,0,tm);
-  g.restore();icon(SLWEAPONS[l.w].icon,26,-52)}
- else icon('✦',34,-18);
+  g.fillStyle='rgba(255,255,255,.14)';g.fillRect(-w2/2,-h2,w2,4);
+  g.fillStyle='rgba(0,0,0,.28)';g.fillRect(-w2/2,-5,w2,5);
+  g.strokeStyle='rgba(20,11,6,.7)';g.lineWidth=1.6;
+  g.strokeRect(-w2/2,-h2,w2,h2)};
+ const thing=(kind,dx,dy,sc)=>{g.save();g.translate(dx||0,dy||0);
+  g.scale(sc||.95,sc||.95);slDrawThing(g,kind);g.restore()};
+ if(l.k==='mat'){thing('mat',0,-4,1)}
+ else if(l.k==='med'){thing('med',0,-8,1)}
+ else if(l.k==='food'){thing('food',0,-6,1)}
+ else if(l.k==='water'){thing('water',-11,-2,.9);thing('water',12,-2,.9)}
+ else if(l.k==='fuel'){thing('fuel',0,-6,1.05)}
+ else if(l.k==='book'){thing('book',0,-8,1)}
+ else if(l.k==='ammo'){thing('ammo',0,-4,1.05)}
+ else if(l.k==='arrows'){thing('arrows',0,-4,1)}
+ else if(l.k==='cloth'){thing('cloth',0,-6,1)}
+ else if(l.k==='weapon'){ /* lutat mot hylla, Mörkervalvs vapenform */
+  shelf(44,24,'#7a5a38');
+  g.save();g.translate(2,-14);g.rotate(-.55);g.scale(1.05,1.05);
+  if(['pistol','hagel','gevar'].includes(l.w))slGunDraw(g,l.w);
+  else if(typeof h2weapon==='function')
+   h2weapon(SLW_BASE[l.w]||'Klubba',0,{},tm,null,null);
+  g.restore()}
+ else thing('mat',0,-4,.9);
  if(near){g.font='800 13px system-ui';g.textAlign='center';
   g.strokeStyle='rgba(0,0,0,.8)';g.lineWidth=4;
   const label=l.k==='weapon'?SLWEAPONS[l.w].n:
    (SLITEMS[l.k==='fuel'?'fuel':l.k]||{}).n||l.k;
-  g.strokeText(label,0,-72);g.fillStyle='#ffe9c4';g.fillText(label,0,-72)}
+  g.strokeText(label,0,-58);g.fillStyle='#ffe9c4';g.fillText(label,0,-58)}
  g.restore();
 }
 try{const _dmi2=drawMobIcons;drawMobIcons=function(){
@@ -2154,6 +2266,9 @@ try{const _dmi2=drawMobIcons;drawMobIcons=function(){
  try{
   if(typeof Z!=='undefined'&&Z&&typeof LOOT!=='undefined'){
    const tm=performance.now()/1000;
+   const hiW=inHouse();
+   if(hiW>=0&&!(slBreach.active&&slBreach.house===hiW))
+    for(const w of slHouseWindows(hiW))slDrawWindowPlain(w.x*T,w.y*T,w.wall!=='norr');
    for(const l of LOOT){
     if(l.z!==Z.z||!lootReady(l))continue;
     if(Math.abs(l.x*T-P.x)>760||Math.abs(l.y*T-P.y)>560)continue;
@@ -2162,6 +2277,64 @@ try{const _dmi2=drawMobIcons;drawMobIcons=function(){
   }
  }catch(e){}
  return r}}catch(e){}
+/* ---- fönster på riktiga ytterväggar (Robin: fönstret satt mitt i
+   medicinhyllan som en tavla). Rummet är x3-16,y4-11; norrväggen är
+   raden y3. Fönster räknas ut per hus i luckor på norrväggen där inga
+   möbler/hyllor (y4) eller loot står under, ritas alltid, och
+   inbrottszombien slår på och klättrar in genom samma fönster. ---- */
+function slHouseWindows(hi){
+ const h=HOUSES[hi];if(!h)return[];
+ const furn=FURN[h[5]]||FURN.villa;
+ const loot=LOOT.filter(l=>l.z==='lindhus:'+hi);
+ const furnAt=(x0,x1,y0,y1)=>furn.some(f=>{
+  const fw=f[3]||1;return f[1]<x1&&f[1]+fw>x0&&f[2]<y1&&f[2]+1>y0});
+ const lootAt=(x0,x1,y0,y1)=>loot.some(l=>
+  l.x+0.5>x0&&l.x+0.5<x1&&l.y+0.5>y0&&l.y+0.5<y1);
+ const wins=[];
+ /* sidoväggar först: syns i rummet, inbrottsfönstret sitter här */
+ for(const side of['vast','ost']){
+  const wx=side==='vast'?2.55:16.45;
+  const x0=side==='vast'?2.8:15.2,x1=side==='vast'?4.8:16.2;
+  let best=null;
+  for(let y=5.5;y<=10.5;y+=0.5){
+   if(furnAt(x0,x1,y-0.85,y+0.85)||lootAt(x0,x1,y-0.85,y+0.85))continue;
+   if(best==null||Math.abs(y-7)<Math.abs(best-7))best=y;
+  }
+  if(best!=null)wins.push({x:wx,y:best,wall:side});
+ }
+ /* norrvägg i lucka mellan hyllor/möbler, om sådan finns */
+ const cand=[];
+ for(let x=4;x<=15;x++){
+  const cx=x+0.5;
+  if(!furnAt(cx-0.75,cx+0.75,3.4,4.9)&&!lootAt(cx-0.9,cx+0.9,3.4,5.6))
+   cand.push(cx);
+ }
+ if(cand.length){
+  const cx=cand.reduce((a,b)=>Math.abs(b-9.5)<Math.abs(a-9.5)?b:a);
+  wins.push({x:cx,y:4.02,wall:'norr'});
+ }
+ return wins;
+}
+window.SLHouseWindows=slHouseWindows;
+window.SLWindowCheck=()=>HOUSES.map((h,i)=>({hus:h[4],kind:h[5],
+ wins:slHouseWindows(i)}));
+function slDrawWindowPlain(wx,wy,side){
+ g.save();g.translate(wx,wy);if(side)g.scale(.74,1.18);
+ g.fillStyle='rgba(0,0,0,.35)';g.fillRect(-29,-19,58,44);
+ g.fillStyle='#2c3e4a';g.fillRect(-26,-22,52,42);
+ const gr=g.createLinearGradient(0,-22,0,20);
+ gr.addColorStop(0,'rgba(190,220,240,.75)');
+ gr.addColorStop(1,'rgba(90,120,140,.55)');
+ g.fillStyle=gr;g.fillRect(-22,-18,44,34);
+ g.strokeStyle='rgba(255,255,255,.35)';g.lineWidth=3;
+ g.beginPath();g.moveTo(-16,12);g.lineTo(-4,-16);
+ g.moveTo(-4,14);g.lineTo(10,-16);g.stroke();
+ g.strokeStyle='#4a3421';g.lineWidth=5;g.strokeRect(-26,-22,52,42);
+ g.lineWidth=3.4;g.beginPath();g.moveTo(0,-22);g.lineTo(0,20);
+ g.moveTo(-26,-1);g.lineTo(26,-1);g.stroke();
+ g.fillStyle='#5a4028';g.fillRect(-30,20,60,6);
+ g.restore();
+}
 /* ---- inbrott: zombies bryter sig in i huset ---- */
 const slBreach={active:0,house:-1,hp:100,max:100,attackers:0,hitT:0,
  winHp:60,planks:0,started:0,breached:0};
@@ -2254,7 +2427,10 @@ setInterval(()=>{
       slOutMobs.find(m=>m&&!m.dead))||null;
      const m=src?Object.assign({},src):{t:1,lv:2,hp:60,mhp:60,r:14,ph:0,db:{}};
      m.dead=0;m.aggro=1;
-     if(slBreach.winHp<=0){m.x=5*T;m.y=4.2*T}
+     if(slBreach.winHp<=0){const w=slHouseWindows(slBreach.house)[0];
+      if(w&&w.wall==='vast'){m.x=3.7*T;m.y=w.y*T}
+      else if(w&&w.wall==='ost'){m.x=15.3*T;m.y=w.y*T}
+      else{m.x=(w?w.x:9.5)*T;m.y=4.7*T}}
      else{m.x=10*T;m.y=12.4*T}
      m.hx=P.x;m.hy=P.y;
      if(typeof mobs!=='undefined')mobs.push(m);
@@ -2324,8 +2500,8 @@ try{const _dmi3=drawMobIcons;drawMobIcons=function(){
    }
    g.restore();
   };
-  const drawWindow=(x,y)=>{
-   g.save();g.translate(x+shake*.6,y);
+  const drawWindow=(x,y,side)=>{
+   g.save();g.translate(x+shake*.6,y);if(side)g.scale(.74,1.18);
    g.fillStyle='rgba(16,24,30,.92)';g.fillRect(-30,-26,60,52);
    /* zombieansikte + händer i fönstret */
    const bob=Math.sin(tm*2.4)*3;
@@ -2354,11 +2530,14 @@ try{const _dmi3=drawMobIcons;drawMobIcons=function(){
   };
   if(inHouse()===slBreach.house){
    drawDoor(10*T,11.7*T,true);
-   drawWindow(5*T,4.5*T);
+   const wins=slHouseWindows(slBreach.house);
+   wins.forEach((w,i)=>{if(i===0)drawWindow(w.x*T,w.y*T,w.wall!=='norr');
+    else slDrawWindowPlain(w.x*T,w.y*T,w.wall!=='norr')});
   }else if(Z.z==='lindbyn'){
    const h=HOUSES[slBreach.house];
    if(h){drawDoor((h[0]+h[2]/2+.5)*T,(h[1]+h[3])*T+16,false);
-    drawWindow((h[0]+2)*T,(h[1]+2)*T)}
+    /* fönster på sydfasaden, bredvid dörren — inte på taket */
+    drawWindow((h[0]+1.4)*T,(h[1]+h[3])*T-8)}
   }
  }catch(e){}
  return r}}catch(e){}
