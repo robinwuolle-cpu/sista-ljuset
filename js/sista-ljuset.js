@@ -804,6 +804,22 @@ try{addEventListener('beforeunload',()=>saveSL());
  setInterval(()=>{if(slInJeep>=0)saveSL()},1000);}catch(e){}
 
 
+
+/* v11 jeep-markörer på minimapen (Robin frågade vart jeeparna är):
+   🚙 i jeepens färg, klämd till minimap-kanten om den är utanför vyn */
+try{const _mini=mini;mini=function(){_mini.apply(this,arguments);
+ try{if(!Z||Z.z!=='lindbyn'||typeof mc==='undefined')return;
+  const s=208,tx=P.x/T,ty=P.y/T,span=40,k=s/span;
+  for(const j of SL2.jeeps){
+   const bx=Math.max(13,Math.min(s-13,(j.x/T-tx)*k+s/2));
+   const by=Math.max(13,Math.min(s-13,(j.y/T-ty)*k+s/2));
+   mc.beginPath();mc.arc(bx,by,12,0,7);
+   mc.fillStyle='rgba(253,246,224,.94)';mc.fill();
+   mc.strokeStyle=SLJEEP_COLS[j.col%SLJEEP_COLS.length][1];mc.lineWidth=3;mc.stroke();
+   mc.font='13px sans-serif';mc.textAlign='center';mc.textBaseline='middle';
+   mc.fillText('🚙',bx,by+1);mc.textBaseline='alphabetic'}
+ }catch(e){}}}catch(e){}
+
 /* v8 kropp/bag + pil (Robin): vid död lämnas allt där man dog, pil med meter tillbaka */
 if(!Array.isArray(SL2.corpses))SL2.corpses=[];
 window.SLcorpses=()=>SL2.corpses;

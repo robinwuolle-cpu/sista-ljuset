@@ -1,5 +1,10 @@
 # Arbetslogg · Sista Ljuset
 
+## v11 — 2026-12-26 · Muse (Baxter) · Jeep-markörer på minimapen
+- Robin frågade vart jeeparna är. 🚙-markörer i jeepens färg på minimapen, klämda till kanten om jeepen är utanför minimap-vyn så riktningen syns.
+- Platser: svart söder om Polisstationen (närmast start), militärgrön sydost om Verkstaden vid bensinmacken, röd söder om Industrihallen, sand sydost om Hamnhuset/Lagret, blå sydost om Bondgården i nordväst. Alla verifierade på marken, inte i hus/älv.
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 11), index.html (?v=11), version.json, LOGG.md
+
 ## v10 — 2026-12-26 · Muse (Baxter) · BLOCK mot zombie-grepp
 - Robin: om en zombie greppar ska man kunna trycka block-knappen. Befintliga block-knappen från Mörkervalv-motorn används på sin vanliga plats i HUD/kontroller — ingen ny knapp, ingen flytt (R/Shift på PC, LB knapp 10 på handkontroll), varningstexten säger "Tryck BLOCK!".
 - Tryck i greppfönstret: bryter greppet, knuffar zombies tillbaka, ingen infektion, kostar 25 ork. För sent/utan block = bett som förut. Ork under 10 kan inte bryta greppet.
