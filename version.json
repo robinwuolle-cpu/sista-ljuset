@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 30,
- "version": 30,
- "label": "v30 — Buggfix: zombies kastar/skjuter aldrig",
- "note": "BUGGFIX (Robin live: vissa zombies kastar/skjuter saker visuellt). ROTORSAK: Mörkervalv-motorns v10-lager gav ~11% av vilda monster rollen 'ranged' (skytt) och ~6% 'heal' vid spawn, och dess AI sköt projektiler (eshot) varannan sekund inom 430 px och kitade bakåt. v24 spärrade skadan och rensade projektiler var 400 ms men tog aldrig bort rollen, så kastet hann synas mellan rensningarna. FIX: beteendet borttaget helt — role/aff/vchan/arb/cast/boss/rare/wb och alla spell-fält strippas vid spawn och varje tick för alla zombies (alla typer, kluster, inbrott, natt), eshot/bossMech/healTick/urTel/drawEsh/drawTel är avstängda, ESH/TEL/UTG töms kontinuerligt. Inga projektiler, inga telegrafer, ingen kastanimation någonsin. Spelarens egna pilar påverkas inte. Test: 120 spawnade zombies utan ranged/heal/aff/boss; 7 aggro-zombies med tvingade ranged/heal/boss/aff/vchan/arb-fält + kluster på 300 px avstånd i 30 s: 0 projektiler, 0 telegrafer, 0 skada."
+ "v": 31,
+ "version": 31,
+ "label": "v31 — Steg 4/4: natten + jeepbuggfix",
+ "note": "STEG 4/4 NATTEN + JEEPBUGGFIX (Robin godkände 1-4 + Zomboid + jeepbugg). JEEP: rotorsak var träff varje frame inom 72 px (skada/stagger skrevs över, riktning från bilens centrum) + motorns direkta 7 px + separation som knuffade ut hela överlappet i en frame = snap/teleport-känsla. Nu en träff per passage, impuls efter fart i bilens riktning, mjuk fysik (kast/rull med friktion/ligger/reser sig långsamt på samma plats) för jeep, slag, skott, pil och knockdown; ingen positions-snap någonstans; zombie väjer aldrig för bil utan går mot ljudet. NATTEN: zombies dras till ljus/ljud/bas (generator/eld/ficklampa/skott/jeep), fler i centrum på natten, klustret vandrar centrum/sjukhus/bas, minne av senast sedda plats + gruppen drar varandra, riktigt mörker med begränsad sikt, ficklampans kon med skuggor, svagt månljus, ljus genom fönster/dörr och gardiner som blockerar, ficklampa+batterier som loot (tar slut, blinkar, byt batteri; knapp/F/R3), dimma/regn/snö påverkar sikt (regn fyller tunnor, snöspår), haltar/blöder synligt vid rivsår/lågt liv, panik värre på natten, skymningsvarning och gryning som lugnar. Dag loota, natt håll bas. Detta avslutar steg 1-4."
 }

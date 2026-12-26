@@ -313,7 +313,7 @@ try{const _die=die;die=function(pvp){
   const corpse={z:Z?Z.z:'lindbyn',x:P.x,y:P.y,t:Date.now(),own:1,
    items:{food:SL2.food||0,water:SL2.water||0,med:SL2.med||0,mat:SL2.mat||0,
     book:SL2.book||0,ammo:SL2.ammo||0,arrows:SL2.arrows||0,cloth:SL2.cloth||0,bandage:SL2.bandage||0,stick:SL2.stick||0,stone:SL2.stone||0,
-    fuelCan:SL2.fuelCan||0},
+    fuelCan:SL2.fuelCan||0,torch:SL2.torch||0,battery:SL2.battery||0},
    weapon:SL2.weapon&&SL2.weapon.k!=='hander'?{k:SL2.weapon.k,dur:SL2.weapon.dur}:null,
    bag:(hero&&hero.bag)?hero.bag.splice(0):[]};
   SL2.corpses.push(corpse);if(SL2.corpses.length>3)SL2.corpses.shift();
@@ -321,7 +321,7 @@ try{const _die=die;die=function(pvp){
    corpse.bag.push(hero.eq.vapen);hero.eq.vapen=null;SL2.eqW=null;
    SL2.weapons=SL2.weapons.filter(x=>x.id!==corpse.bag[corpse.bag.length-1].id)}}catch(e){}
   SL2.food=0;SL2.water=0;SL2.med=0;SL2.mat=0;SL2.book=0;SL2.ammo=0;SL2.arrows=0;
-  SL2.cloth=0;SL2.fuelCan=0;SL2.bandage=0;SL2.stick=0;SL2.stone=0;SL2.wounds=0;SL2.weapon={k:'hander',dur:100};
+  SL2.cloth=0;SL2.fuelCan=0;SL2.torch=0;SL2.battery=0;SL2.torchOn=0;SL2.bandage=0;SL2.stick=0;SL2.stone=0;SL2.wounds=0;SL2.weapon={k:'hander',dur:100};
   SL2.skill=1;SL2.inf=0; /* v19: död = inte infekterad */
   const partyAlive=!!(P.party&&P.party.mem&&P.party.mem.length>1);
   if(SL2.baseHouse>=0&&!partyAlive){SL2.baseLocked=1;SL2.gen=0}
@@ -1052,13 +1052,33 @@ let slJeepLastT=0,slJeepSaveT=0,slScrapeT=0;
     if(Math.random()<dt*5)slNoise(700);
     if(typeof mobs!=='undefined')for(const m of mobs){
      if(m.dead||m.t>1)continue;
-     if(Math.hypot(m.x-j.x,m.y-j.y)<72&&Math.abs(slJeepV)>90){
-      window._slHitKind='jeep';hitMob(m,26);window._slHitKind=null;
-      const d=slJeepDmg(j);d.front=Math.min(100,d.front+3);
-      d.glass=Math.min(100,d.glass+1.5);slJeepHpSync(j);
+     /* v31 jeepbuggfix: EN träff per passage (förut varje frame
+        inom 72 px = snap/fastna), impuls efter fart i bilens
+        riktning, zombie väjer aldrig — den går mot ljudet */
+     const _dx=m.x-j.x,_dy=m.y-j.y,_dd=Math.hypot(_dx,_dy);
+     const _vx=Math.cos(j.a)*slJeepV,_vy=Math.sin(j.a)*slJeepV;
+     const _front=_dd>1?(_dx*_vx+_dy*_vy)/(_dd*Math.abs(slJeepV)):1;
+     if(_dd<80&&Math.abs(slJeepV)>28&&_front>-.25
+      &&Date.now()-(m.slJeepHitT||0)>1700){
+      m.slJeepHitT=Date.now();
+      const _sp=Math.abs(slJeepV);
+      window._slHitKind='jeep';
+      hitMob(m,Math.round(10+_sp*.045));window._slHitKind=null;
+      const d=slJeepDmg(j);d.front=Math.min(100,d.front+2+_sp/130);
+      d.glass=Math.min(100,d.glass+1.2);slJeepHpSync(j);
       slNoiseBurst(.16,300,'lowpass',.35,90);slCarLog('zombie-pakorning');
-      if(!m.dead){const a=Math.atan2(m.y-j.y,m.x-j.x);slStagger(m,a,340)}
-      msg('Du körde på en zombie! Jeepens skick '+Math.round(j.hp)+'%');
+      if(!m.dead&&typeof sl31Impulse==='function'){
+       /* kastas mjukt åt bilens riktning + lite åt sidan */
+       const _lat=(_dx*Math.sin(j.a)-_dy*Math.cos(j.a))>=0?1:-1;
+       const _iv=Math.max(215,Math.abs(slJeepV)*1.12)
+        *Math.sign(slJeepV);
+       sl31Impulse(m,Math.cos(j.a)*_iv-Math.sin(j.a)*_lat*55,
+        Math.sin(j.a)*_iv+Math.cos(j.a)*_lat*55,true);
+       m.aggro=1;m.slMem={x:j.x,y:j.y,t:Date.now(),k:'jeep'};
+      }
+      slJeepV*=.84; /* dunsen bromsar bilen lite */
+      msg('Du körde på en zombie! Den kastades omkull. Jeepens skick '
+       +Math.round(j.hp)+'%');
       saveSL();
      }}
     if(Date.now()-slJeepSaveT>1000){slJeepSaveT=Date.now();saveSL()}
@@ -2424,6 +2444,8 @@ function slDrawLootPoint(l,tm){
  else if(l.k==='ammo'){thing('ammo',0,-4,1.05)}
  else if(l.k==='arrows'){thing('arrows',0,-4,1)}
  else if(l.k==='cloth'){thing('cloth',0,-6,1)}
+ else if(l.k==='torch'){thing('torch',0,-6,1)}
+ else if(l.k==='battery'){thing('battery',0,-6,1)}
  else if(l.k==='weapon'){ /* lutat mot hylla, Mörkervalvs vapenform */
   shelf(44,24,'#7a5a38');
   g.save();g.translate(2,-14);g.rotate(-.55);g.scale(1.05,1.05);
@@ -9554,6 +9576,844 @@ window.SL30={strip:sl30Strip,sweep:sl30Sweep,
   esh:(typeof ESH!=='undefined'&&Array.isArray(ESH))?ESH.length:-1,
   tel:(typeof TEL!=='undefined'&&Array.isArray(TEL))?TEL.length:-1,
   utg:(typeof UTG!=='undefined'&&Array.isArray(UTG))?UTG.length:-1})};
+
+
+
+/* ===== v31 STEG 4/4: NATTEN + JEEPBUGGFIX (Robin godkände 1-4
+   2026-12-26 22:17 + Zomboid + jeepbugg 2026-12-27 00:01).
+   JEEPBUGG rotorsak: påkörningen träffade VARJE frame så länge
+   zombien var inom 72 px (26 skada/frame, stagger-hastigheten
+   skrevs över varje frame, riktning från jeepens centrum i
+   stället för körriktningen), motorns hitMob flyttade zombien
+   7 px direkt och spelar-separationen knuffade ut hela
+   överlappet i en frame — tillsammans såg det ut som teleport/
+   snap och zombien kunde fastna i bilen. FIX: en träff per
+   passage, impuls efter fart i bilens riktning, mjuk fysik
+   (hastighet+friktion+rull+ligg+reser sig långsamt på SAMMA
+   plats) för jeep/slag/skott/pil/knockdown. Ingen positions-
+   snap någonstans: move() kapas för zombies och hitMob:s
+   direkta 7 px blir hastighet i stället. Zombie väjer aldrig
+   för bil — den går långsamt mot ljudet.
+   NATTEN: zombies dras till ljus/ljud/bas (generator/eld/
+   ficklampa/skott/jeep), fler i centrum på natten, klustret
+   vandrar centrum/sjukhus/bas, minne av senast sedda plats +
+   gruppen drar varandra, riktigt mörker (sikt begränsad,
+   ficklampans kon med skuggor, svagt månljus, ljus genom
+   fönster/dörr, gardiner blockerar), ficklampa+batterier
+   (loot, tar slut, blinkar, byt batteri), dimma/regn/snö
+   påverkar sikt, haltar/blöder synligt vid rivsår/lågt liv,
+   panik värre på natten, skymningsvarning + gryning lugnar.
+   Dag loota / natt håll bas. 18 vinklar + små HUD kvar. ===== */
+SL2.torch=SL2.torch||0;SL2.battery=SL2.battery||0;
+SL2.torchCharge=SL2.torchCharge==null?60:SL2.torchCharge;
+SL2.torchOn=SL2.torchOn?1:0;
+SL2.store=SL2.store||{};SL2.store.torch=SL2.store.torch||0;
+SL2.store.battery=SL2.store.battery||0;
+try{if(typeof sl25StoreKeys!=='undefined'){
+ if(!sl25StoreKeys.includes('torch'))sl25StoreKeys.push('torch');
+ if(!sl25StoreKeys.includes('battery'))sl25StoreKeys.push('battery');
+}}catch(e){}
+try{MT[0].beast=0;MT[1].beast=0}catch(e){} /* zombie flyr/väjer aldrig */
+/* --- items: ficklampa + batterier (riktiga items som allt loot) --- */
+SLITEMS.torch={n:'Ficklampa',icon:'🔦',use:'Tänd/släck',
+ d:'Ljuskon i mörkret — men zombies ser ljuset. Batteriet tar slut'};
+SLITEMS.battery={n:'Batterier',icon:'🔋',use:'Byt batteri',
+ d:'Nya batterier till ficklampan'};
+SLITEM_COUNTER.torch='torch';SLITEM_COUNTER.battery='battery';
+SLITEM_SLOT.torch='ring';SLITEM_SLOT.battery='ring';
+SLITEM_BASE.torch='Amulett';SLITEM_BASE.battery='Amulett';
+try{SL28_CAT.material.push('torch','battery')}catch(e){}
+try{const _dt31=slDrawThing;slDrawThing=function(q,kind){
+ if(kind!=='torch'&&kind!=='battery')return _dt31(q,kind);
+ const OL='#140b06';q.lineJoin='round';q.lineCap='round';
+ const R=(x,y,w,h,f,r)=>{q.beginPath();q.roundRect(x,y,w,h,r||3);
+  q.fillStyle=f;q.fill();q.strokeStyle=OL;q.lineWidth=2.2;q.stroke()};
+ if(kind==='torch'){
+  q.save();q.rotate(-.6);
+  R(-7,-4,14,26,'#3a4148',4);R(-11,-16,22,13,'#565f68',3);
+  q.beginPath();q.arc(0,-10,6.5,0,7);q.fillStyle='#ffe9a8';q.fill();
+  q.strokeStyle=OL;q.lineWidth=2;q.stroke();
+  q.fillStyle='rgba(255,233,168,.35)';q.beginPath();
+  q.moveTo(-6,-16);q.lineTo(6,-16);q.lineTo(13,-30);q.lineTo(-13,-30);
+  q.closePath();q.fill();
+  R(-3,4,6,7,'#c94a3a',2);q.restore();
+ }else{
+  for(const dx of[-9,5]){
+   R(dx,-14,12,30,'#2e4a3a',3);R(dx,-14,12,9,'#c9a86a',2);
+   q.fillStyle='#efe3c4';q.font='900 13px system-ui';q.textAlign='center';
+   q.fillText('+',dx+6,8);
+  }
+ }
+};window.SLdrawThing=slDrawThing}catch(e){}
+/* loot: ficklampa/batterier i polis/verkstad/sjukhus/villor */
+try{
+ RESPAWN_H.torch=48;RESPAWN_H.battery=24;
+ HOUSES.forEach((h,i)=>{
+  const kind=h[5],z='lindhus:'+i;
+  const add=(k,n,x,y)=>LOOT.push({id:'h31_'+i+'_'+k,z,x,y,k,n});
+  if(kind==='polis'){add('torch','Ta ficklampa · Polisstationen',8,9);
+   add('battery','Ta batterier · Polisstationen',14,9)}
+  else if(kind==='verkstad'||kind==='industri'||kind==='lager'){
+   add('battery','Ta batterier · '+h[4],9,9);
+   if(kind==='verkstad')add('torch','Ta ficklampa · Verkstaden',6,9)}
+  else if(kind==='sjukhus'){add('battery','Ta batterier · Sjukhuset',14,9)}
+  else if(kind==='mat'){add('battery','Ta batterier · Mataffären',14,9)}
+  else if(kind==='villa'&&i%3===0)add('torch','Ta ficklampa · '+h[4],13,7);
+  else if(kind==='villa'&&i%3===1)add('battery','Ta batterier · '+h[4],13,7);
+ });
+}catch(e){}
+try{const _lp31=slLootPickup;slLootPickup=function(l){
+ if(l&&(l.k==='torch'||l.k==='battery')){
+  if(!lootReady(l))return false;
+  if(l.k==='torch'){SL2.torch++;
+   if(SL2.torch===1)SL2.torchCharge=Math.max(SL2.torchCharge,60);
+   msg('🔦 Ficklampa i väskan (batteri '+Math.round(SL2.torchCharge)
+    +'%). Tänd med 🔦-knappen, F eller väskan — zombies ser ljuset!')}
+  else{SL2.battery++;msg('🔋 Batterier i väskan ×'+SL2.battery
+   +' — byt i väskan när ficklampan blinkar')}
+  SL2.lootTaken[l.id]=Date.now();
+  try{snd('coin')}catch(e){}
+  try{slItemSync()}catch(e){}
+  dirty=1;try{save()}catch(e){}saveSL();drawHUD();sl31TorchBtn();
+  return true;
+ }
+ return _lp31.apply(this,arguments)}}catch(e){}
+/* --- dygn/mörker/väder --- */
+let sl31WeatherOverride=null,sl31PhaseSeen=null,sl31DarkCache=0;
+function sl31Phase(){return sl27Phase()}
+function sl31Dark(){
+ const p=sl31Phase();let d;
+ if(p>=.62&&p<.97)d=1;                       /* natt */
+ else if(p>=.54&&p<.62)d=(p-.54)/.08;        /* skymning */
+ else if(p>=.97)d=1-(p-.97)/.03*.7;          /* gryning börjar */
+ else if(p<.06)d=.3*(1-p/.06);               /* gryning klarnar */
+ else d=0;
+ sl31DarkCache=Math.max(0,Math.min(1,d));return sl31DarkCache;
+}
+const sl31Night=()=>sl31Dark()>.55;
+function sl31Weather(){
+ if(sl31WeatherOverride)return sl31WeatherOverride;
+ try{if(sl26Raining())return 'regn'}catch(e){}
+ const slot=Math.floor(Date.now()/600e3);
+ const r=((slot*2654435761)>>>0)%100;
+ return r<16?'dimma':r<30?'snö':'klart';
+}
+/* sikt: hur långt spelaren ser (px) */
+function sl31Sight(){
+ const w=sl31Weather(),dark=sl31Dark();
+ let s=dark>.55?165:dark>.1?340:900;         /* månljus svagt */
+ if(w==='dimma')s=Math.min(s,dark>.55?105:150);
+ else if(w==='regn')s=Math.min(s,300);
+ else if(w==='snö')s=Math.min(s,250);
+ if(SL2.torchOn&&SL2.torch>0&&SL2.torchCharge>0)s=Math.max(s,430);
+ return s;
+}
+/* hur långt zombien upptäcker spelaren */
+function sl31ZombieSight(){
+ const w=sl31Weather(),dark=sl31Dark();
+ let s=310;
+ if(dark>.55)s=SL2.torchOn&&SL2.torchCharge>0?540:185;
+ else if(dark>.1)s=SL2.torchOn?420:260;
+ if(w==='dimma')s=Math.min(s,175);
+ else if(w==='regn')s=Math.min(s,240);
+ else if(w==='snö')s=Math.min(s,230);
+ return s;
+}
+/* --- ficklampa --- */
+let sl31TorchMsgT=0;
+function sl31TorchToggle(){
+ if((SL2.torch||0)<1){msg('Du har ingen ficklampa — loota polisstationen, verkstaden eller villor.');return false}
+ if(!SL2.torchOn&&SL2.torchCharge<=0){
+  if((SL2.battery||0)>0){SL2.battery--;SL2.torchCharge=100;
+   msg('🔋 Du byter batteri — ficklampan lyser starkt igen. Batterier kvar '+SL2.battery)}
+  else{msg('🔦 Ficklampan är död — batteriet är slut. Leta batterier (verkstad/polis/mataffär).');return false}
+ }
+ SL2.torchOn=SL2.torchOn?0:1;
+ msg(SL2.torchOn?'🔦 Ficklampan tänd — du ser långt, men zombies dras till ljuset.'
+  :'🔦 Ficklampan släckt — mörkret döljer dig, men du ser knappt.');
+ try{snd('click')}catch(e){}
+ saveSL();sl31TorchBtn();return true;
+}
+function sl31BatterySwap(){
+ if((SL2.torch||0)<1){msg('Ingen ficklampa att byta batteri i.');return false}
+ if((SL2.battery||0)<1){msg('Inga batterier i väskan — loota verkstad/polis/mataffär.');return false}
+ SL2.battery--;SL2.torchCharge=100;
+ msg('🔋 Nytt batteri i ficklampan (100%). Batterier kvar '+SL2.battery);
+ try{snd('coin')}catch(e){}
+ saveSL();sl31TorchBtn();return true;
+}
+try{const _use31=slUseItem;slUseItem=function(k){
+ if(k==='torch'){const r=sl31TorchToggle();
+  try{slItemSync();drawHUD();if(typeof pnlK!=='undefined'&&pnlK==='inv')renderPnl()}catch(e){}
+  return r}
+ if(k==='battery'){const r=sl31BatterySwap();
+  try{slItemSync();drawHUD();if(typeof pnlK!=='undefined'&&pnlK==='inv')renderPnl()}catch(e){}
+  return r}
+ return _use31.apply(this,arguments)}}catch(e){}
+/* diskret knapp nere vänster ovanför joysticken */
+function sl31TorchBtn(){
+ let el=document.getElementById('sl31Torch');
+ if(!el){
+  el=document.createElement('button');el.id='sl31Torch';
+  el.style.cssText='position:fixed;left:10px;bottom:118px;z-index:60;'
+   +'min-width:52px;height:44px;border-radius:14px;'
+   +'border:1px solid rgba(255,220,150,.45);'
+   +'background:rgba(18,16,12,.55);color:#ffe9c4;'
+   +'font:800 15px system-ui;padding:2px 8px;cursor:pointer;'
+   +'touch-action:manipulation;-webkit-tap-highlight-color:transparent';
+  el.addEventListener('click',e=>{e.stopPropagation();sl31TorchToggle()});
+  document.body.append(el);
+ }
+ const has=(SL2.torch||0)>0&&document.body.classList.contains('playing');
+ el.style.display=has?'block':'none';
+ if(has){
+  const c=Math.round(SL2.torchCharge);
+  el.textContent=(SL2.torchOn?'🔦':'🔦̸')+' '+c+'%';
+  el.style.opacity=SL2.torchOn?'1':'.72';
+  el.style.borderColor=c<18?'rgba(255,90,70,.8)':'rgba(255,220,150,.45)';
+ }
+}
+document.addEventListener('keydown',e=>{
+ if((e.key==='f'||e.key==='F')&&document.body.classList.contains('playing')
+  &&!(typeof pnlK!=='undefined'&&pnlK))sl31TorchToggle();
+});
+/* handkontroll: R3 (knapp 11) tänd/släck */
+let sl31PadPrev=false;
+setInterval(()=>{
+ try{
+  const gp=navigator.getGamepads?[...navigator.getGamepads()]
+   .find(g=>g&&g.connected):null;
+  const on=!!(gp&&gp.buttons&&gp.buttons[11]&&gp.buttons[11].pressed);
+  if(on&&!sl31PadPrev&&document.body.classList.contains('playing'))
+   sl31TorchToggle();
+  sl31PadPrev=on;
+ }catch(e){}
+},80);
+/* --- MJUK FYSIK: hastighet, friktion, rull, ligg, reser sig --- */
+let sl31PhysFlag=false;
+function sl31Impulse(m,vx,vy,hard){
+ if(!m||m.dead||m.t>1)return;
+ if(m.slCluster){vx*=.22;vy*=.22}            /* klustret är tungt */
+ const cur=m.slVel;
+ if(cur&&(cur.phase==='roll'||cur.phase==='stagger')){
+  cur.vx+=vx;cur.vy+=vy;
+  cur.peak=Math.max(cur.peak,Math.hypot(cur.vx,cur.vy));
+  return;
+ }
+ const sp=Math.hypot(vx,vy);
+ m.slVel={vx,vy,peak:sp,roll:0,ang:Math.atan2(vy,vx),
+  phase:sp>200?'roll':'stagger',t0:Date.now(),
+  lieUntil:0,riseFrom:0,hard:!!hard};
+}
+window.SL31impulse=sl31Impulse;
+/* all knockback (slag/skott/pil/knuff) = hastighet, aldrig snap */
+try{const _stag31=slStagger;slStagger=function(m,ang,power){
+ if(m&&m.t<=1&&!m.dead){
+  sl31Impulse(m,Math.cos(ang)*power,Math.sin(ang)*power,power>300);
+  return;
+ }
+ return _stag31.apply(this,arguments)}}catch(e){}
+/* motorns hitMob flyttar 7 px direkt — gör det till hastighet */
+try{const _hm31=hitMob;hitMob=function(m,d,crit,src){
+ const ox=m?m.x:0,oy=m?m.y:0;
+ const r=_hm31.apply(this,arguments);
+ try{if(m&&m.t<=1&&!m.dead){
+  const dx=m.x-ox,dy=m.y-oy;
+  if(dx||dy){m.x=ox;m.y=oy;sl31Impulse(m,dx*15,dy*15,false)}
+ }}catch(e){}
+ return r}}catch(e){}
+/* move() kapas för zombies: ingen förflyttning >10 px i en frame
+   (separation/flank/knuff blir mjuk i stället för snap) */
+try{const _mv31=move;move=function(e,dx,dy,mob){
+ try{
+  if(e&&e!==P&&e.t!=null&&e.t<=1&&!sl31PhysFlag){
+   if(typeof slInJeep!=='undefined'&&slInJeep>=0&&P
+    &&Math.hypot(e.x-P.x,e.y-P.y)<95)return; /* jeep träffar, puttar inte */
+   const nowB=performance.now();
+   if(!e.slMoveWin||nowB-e.slMoveWin>16){e.slMoveWin=nowB;e.slMoveUsed=0}
+   const budget=Math.max(0,14-(e.slMoveUsed||0));
+   const d=Math.hypot(dx,dy);
+   if(d>budget){if(budget<=0)return;dx*=budget/d;dy*=budget/d}
+   e.slMoveUsed=(e.slMoveUsed||0)+Math.hypot(dx,dy);
+  }
+ }catch(err){}
+ return _mv31.call(this,e,dx,dy,mob)}}catch(e){}
+let sl31PhysT=performance.now(),sl31MaxJump=0;
+(function sl31PhysLoop(ts){
+ requestAnimationFrame(sl31PhysLoop);
+ const now=performance.now();
+ const dt=Math.min(.033,Math.max(.001,(now-sl31PhysT)/1000));
+ sl31PhysT=now;
+ try{
+  if(typeof mobs==='undefined')return;
+  for(const m of mobs){
+   const v=m&&m.slVel;if(!v||m.dead)continue;
+   const ox=m.x,oy=m.y;
+   if(v.phase==='roll'||v.phase==='stagger'){
+    const sp=Math.hypot(v.vx,v.vy);
+    /* substeps: max ~6 px per steg, väggar stoppar mjukt */
+    const steps=Math.max(1,Math.ceil(sp*dt/6));
+    sl31PhysFlag=true;
+    for(let i=0;i<steps;i++){
+     const sx=v.vx*dt/steps,sy=v.vy*dt/steps;
+     try{
+      if(!blocked(m.x+sx,m.y+sy,m.r||14)){m.x+=sx;m.y+=sy}
+      else if(!blocked(m.x+sx,m.y,m.r||14)){m.x+=sx;v.vy*=.35}
+      else if(!blocked(m.x,m.y+sy,m.r||14)){m.y+=sy;v.vx*=.35}
+      else{v.vx*=.25;v.vy*=.25;break}
+     }catch(e){m.x+=sx;m.y+=sy}
+    }
+    sl31PhysFlag=false;
+    v.roll+=sp*dt/17;                       /* rullar */
+    /* friktion: marken bromsar, hårdare ju fortare */
+    const dec=(v.phase==='roll'?300:520)+sp*1.15;
+    const nsp=Math.max(0,sp-dec*dt);
+    if(sp>0){v.vx*=nsp/sp;v.vy*=nsp/sp}
+    if(nsp<52&&v.phase==='roll'){
+     /* ligger kvar där den stannade, reser sig långsamt */
+     v.phase='lie';v.vx=0;v.vy=0;
+     const lieMs=2100+Math.min(1500,v.peak*2.2);
+     v.lieUntil=Date.now()+lieMs;v.riseFrom=v.lieUntil-1250;
+     m.slDown={t0:Date.now(),until:v.lieUntil,ang:v.ang};
+     m.acd=Math.max(m.acd||0,1.4);
+     try{pop(m.x,m.y-70,'⬇ Omkullkastad!','#ffb1a1')}catch(e){}
+    }else if(nsp<14&&v.phase==='stagger'){
+     m.slVel=null;
+    }
+   }else if(v.phase==='lie'){
+    v.vx=0;v.vy=0;                          /* ligger stilla */
+    if(Date.now()>=v.riseFrom)v.phase='rise';
+   }else if(v.phase==='rise'){
+    v.vx=0;v.vy=0;                          /* reser sig på plats */
+    if(Date.now()>=v.lieUntil){
+     m.slVel=null;
+     if(m.slDown&&Date.now()>=m.slDown.until)m.slDown=null;
+     m.acd=Math.max(m.acd||0,.9);
+    }
+   }
+   const jump=Math.hypot(m.x-ox,m.y-oy);
+   if(jump>sl31MaxJump)sl31MaxJump=jump;
+  }
+ }catch(e){}
+})();
+/* rita rull/ligg/reser sig + knockdown mjukt in/ut (aldrig snap) */
+try{const _dm31=drawMob;drawMob=function(m,tm){
+ try{
+  if(m&&m.t<=1&&!m.dead){
+   const v=m.slVel;
+   let rot=0,sy=1,dy=0;
+   if(v&&v.phase==='roll'){
+    rot=Math.sin(v.roll)*.85;dy=-Math.abs(Math.sin(v.roll))*7;
+    sy=1-.3*Math.abs(Math.sin(v.roll));
+   }else if(v&&(v.phase==='lie'||v.phase==='rise')){
+    const now=Date.now();
+    let p; /* 0=ligger, 1=står; fall-in första 320 ms */
+    const t0=m.slDown?m.slDown.t0:now;
+    const fallIn=Math.min(1,Math.max(0,(now-t0)/320));
+    p=v.phase==='rise'
+     ?Math.min(1,Math.max(0,(now-v.riseFrom)/1250)):0;
+    const lie=1-p;
+    rot=(v.ang+Math.PI/2)*lie*fallIn*.92;
+    sy=1-.58*lie*fallIn;dy=4*lie*fallIn;
+   }else if(m.slDown&&typeof sl28Down==='function'&&sl28Down(m)){
+    /* v28-knockdown: mjukt fall + långsam uppstigning */
+    const now=Date.now(),t0=m.slDown.t0||now,until=m.slDown.until;
+    const fallIn=Math.min(1,Math.max(0,(now-t0)/340));
+    const riseP=until-now<1150?1-(until-now)/1150:0;
+    const lie=fallIn*(1-riseP);
+    rot=((m.slDown.ang||0)+Math.PI/2)*lie*.92;
+    sy=1-.58*lie;dy=4*lie;
+   }
+   /* dimma: zombie tonar fram ur dimman, poppar aldrig */
+   let alpha=1;
+   if(sl31Weather()==='dimma'&&typeof P!=='undefined'&&P){
+    const d=Math.hypot(m.x-P.x,m.y-P.y),s=sl31Sight();
+    alpha=d<s*.55?1:Math.max(.06,1-(d-s*.55)/(s*.75));
+   }
+   if(rot||sy!==1||dy||alpha<1){
+    g.save();
+    if(alpha<1)g.globalAlpha=alpha;
+    g.translate(m.x,m.y+dy);g.rotate(rot);g.scale(1,sy);
+    g.translate(-m.x,-m.y);
+    const saveDown=m.slDown;m.slDown=null; /* vi ritar ligget själva */
+    const r=_dm31.apply(this,arguments);
+    m.slDown=saveDown;
+    g.restore();
+    if(v&&(v.phase==='lie'||v.phase==='rise')){
+     const left=Math.max(0,(v.lieUntil-Date.now())/1000);
+     g.save();g.fillStyle='#ffe38a';g.font='900 13px system-ui';
+     g.textAlign='center';
+     g.fillText(v.phase==='rise'?'reser sig…'
+      :'💤 omkull · reser sig om '+left.toFixed(1)+' s',m.x,m.y-34);
+     g.restore();
+    }
+    return r;
+   }
+  }
+ }catch(e){}
+ return _dm31.apply(this,arguments)}}catch(e){}
+/* --- zombie-AI: minne, grupp, ljus/ljud, kluster-vandring --- */
+const SL31_CENTRE={x:97*T,y:105*T},SL31_HOSP={x:153*T,y:72*T};
+let sl31ClusterTarget=null,sl31ClusterIdx=0,sl31GroupMsgT=0;
+function sl31BaseDoor(){
+ try{
+  if(SL2.baseHouse>=0&&HOUSES[SL2.baseHouse]){
+   const h=HOUSES[SL2.baseHouse];
+   return{x:(h[0]+Math.floor(h[2]/2)+.5)*T,y:(h[1]+h[3])*T+30};
+  }
+ }catch(e){}
+ return null;
+}
+function sl31LightSources(){
+ const src=[];const dark=sl31Dark();
+ try{
+  if(SL2.torchOn&&SL2.torch>0&&SL2.torchCharge>0&&P)
+   src.push({x:P.x,y:P.y,r:dark>.1?560:260,k:'ficklampa',aggroR:270});
+  if(typeof slInJeep!=='undefined'&&slInJeep>=0&&SL2.jeeps[slInJeep]){
+   const j=SL2.jeeps[slInJeep];
+   src.push({x:j.x,y:j.y,r:640,k:'jeep',aggroR:330});
+  }
+  const door=sl31BaseDoor();
+  if(door){
+   let leak=0;try{leak=sl27LightLeak(SL2.baseHouse)}catch(e){}
+   const gen=!!SL2.gen,fire=typeof sl26FireLit==='function'&&sl26FireLit();
+   if((gen||fire)&&leak>0)
+    src.push({x:door.x,y:door.y,r:170+760*leak,k:gen?'generator':'eld',
+     aggroR:150+260*leak,leak});
+   else if(gen||fire)
+    src.push({x:door.x,y:door.y,r:150,k:'ljud-bas',aggroR:90,leak:0});
+  }
+ }catch(e){}
+ return src;
+}
+function sl31Steer(m,tx,ty,sp,dt){
+ const dx=tx-m.x,dy=ty-m.y,d=Math.hypot(dx,dy)||1;
+ if(d<26)return true;
+ try{
+  if(typeof mobPathStep==='function')mobPathStep(m,tx,ty,sp,dt);
+  else move(m,dx/d*sp*dt,dy/d*sp*dt,1);
+ }catch(e){try{move(m,dx/d*sp*dt,dy/d*sp*dt,1)}catch(err){}}
+ m.wa=Math.atan2(dy,dx);
+ return d<60;
+}
+try{const _ai31=mobAI;mobAI=function(m,dt){
+ try{
+  if(m&&m.t<=1&&!m.dead&&typeof P!=='undefined'&&P&&P.dead<=0){
+   const v=m.slVel;
+   if(v&&(v.phase==='roll'||v.phase==='lie'||v.phase==='rise')){
+    m.acd=Math.max(m.acd||0,.4);m.hit-=dt;return; /* fysiken styr */
+   }
+   const now=Date.now();
+   const dP=Math.hypot(P.x-m.x,P.y-m.y);
+   const sight=sl31ZombieSight();
+   let sees=false;
+   try{sees=dP<sight&&losClear(m.x,m.y,P.x,P.y)
+    &&!(typeof slInJeep!=='undefined'&&slInJeep>=0&&dP>120)}catch(e){}
+   if(sees){
+    m.slMem={x:P.x,y:P.y,t:now};
+    if(dP<sight*.92&&(!m.aggro||now-(m.slGroupT||0)>4000)){
+     m.aggro=1;m.slGroupT=now;
+     /* gruppen drar varandra: närliggande får samma minne */
+     let pulled=0;
+     for(const o of mobs){
+      if(o===m||o.dead||o.t>1||o.aggro)continue;
+      if(Math.hypot(o.x-m.x,o.y-m.y)<270){
+       o.slMem={x:P.x,y:P.y,t:now};o.hx=P.x;o.hy=P.y;
+       if(Math.random()<.75)o.aggro=1;
+       pulled++;
+      }
+     }
+     if(pulled&&now-sl31GroupMsgT>9000){
+      sl31GroupMsgT=now;
+      msg('🧟 En zombie såg dig — stönet drar de andra i gruppen!');
+     }
+    }
+   }
+   /* ljus/ljud drar: undersök källan, aggro nära */
+   if(!m.aggro){
+    for(const s of sl31LightSources()){
+     const d=Math.hypot(s.x-m.x,s.y-m.y);
+     if(d<s.r){
+      m.slMem={x:s.x,y:s.y,t:now,k:s.k};
+      m.hx=s.x;m.hy=s.y;
+      if(d<s.aggroR)m.aggro=1;
+      break;
+     }
+    }
+   }
+   /* klustret vandrar långsamt centrum/sjukhus/bas på natten */
+   if(m.slCluster&&!m.aggro&&dP>320){
+    if(!sl31ClusterTarget||Math.hypot(sl31ClusterTarget.x-m.x,
+        sl31ClusterTarget.y-m.y)<90){
+     const spots=[SL31_CENTRE,SL31_HOSP,sl31BaseDoor()||SL31_CENTRE];
+     sl31ClusterIdx=(sl31ClusterIdx+1)%spots.length;
+     sl31ClusterTarget=spots[sl31ClusterIdx];
+    }
+    m.hx=sl31ClusterTarget.x;m.hy=sl31ClusterTarget.y;
+    if(sl31Dark()>.1||dP>700){
+     sl31Steer(m,sl31ClusterTarget.x,sl31ClusterTarget.y,27,dt);
+     m.acd=Math.max(m.acd||0,.3);return;
+    }
+   }
+   /* minne: gå till senast sedda platsen och leta där */
+   if(!m.aggro&&m.slMem&&now-m.slMem.t<50000&&dP>sight){
+    const arrived=sl31Steer(m,m.slMem.x,m.slMem.y,
+     Math.min(46,(m.sp||44)*1.05),dt);
+    m.hx=m.slMem.x;m.hy=m.slMem.y;
+    if(arrived&&now-m.slMem.t>14000)m.slMem=null; /* letat klart */
+    m.acd=Math.max(m.acd||0,.3);
+    if(!arrived)return;
+   }
+   /* natten: fler dras mot centrum när de inget annat har */
+   if(!m.aggro&&sl31Night()&&!m.slMem
+    &&Math.hypot(m.x-SL31_CENTRE.x,m.y-SL31_CENTRE.y)>420
+    &&Math.hypot(P.x-SL31_CENTRE.x,P.y-SL31_CENTRE.y)<1100
+    &&(m.cid||'').startsWith('alv:')&&!(m.cid||'').includes('hus')){
+    m.hx=SL31_CENTRE.x+((hash(m.cid+'cx')%17)-8)*T;
+    m.hy=SL31_CENTRE.y+((hash(m.cid+'cy')%13)-6)*T;
+   }
+   const wasAggro=!!m.aggro;
+   const r=_ai31.apply(this,arguments);
+   /* mörker/dimma: motorn aggrar på 310 — begränsa till sikten */
+   if(!wasAggro&&m.aggro&&!sees&&dP>sight
+    &&!(m.slMem&&now-m.slMem.t<6000))m.aggro=0;
+   /* gryning/dag lugnar: långt borta + inget minne = släpper */
+   if(m.aggro&&sl31Dark()<.15&&dP>380
+    &&!(m.slMem&&now-m.slMem.t<8000))m.aggro=0;
+   return r;
+  }
+ }catch(e){}
+ return _ai31.apply(this,arguments)}}catch(e){}
+/* panik värre på natten/dimma */
+try{const _pan31=sl28Panic;sl28Panic=function(){
+ const base=_pan31.apply(this,arguments);
+ if(base)return 1;
+ try{
+  if((sl31Night()||sl31Weather()==='dimma')&&typeof mobs!=='undefined'&&P){
+   const near=mobs.filter(m=>!m.dead&&m.t<=1&&!sl28Down(m)
+    &&Math.hypot(m.x-P.x,m.y-P.y)<230);
+   if(near.length>=2)return 1;
+   if(near.length>=1&&P.hp<42)return 1;
+  }
+ }catch(e){}
+ return 0}}catch(e){}
+/* --- natten: fler zombies i centrum, skymning/gryning, batteri --- */
+let sl31Tick=0,sl31NightSpawned=[];
+setInterval(()=>{
+ try{
+  sl31TorchBtn();
+  if(typeof hero==='undefined'||!hero||!P||P.dead>0
+   ||!document.body.classList.contains('playing'))return;
+  sl31Tick++;
+  const p=sl31Phase(),dark=sl31Dark(),w=sl31Weather();
+  /* skymning/gryning-varningar (små, en gång per övergång) */
+  const band=p>=.54&&p<.62?'skymning':p>=.62&&p<.97?'natt'
+   :p>=.97||p<.06?'gryning':'dag';
+  if(sl31PhaseSeen&&band!==sl31PhaseSeen){
+   if(band==='skymning')msg('🌆 Skymning över Älvudden — snart mörkt. Loota klart eller håll basen. Ficklampa?');
+   else if(band==='natt')msg('🌙 Natten faller. Zombies dras till ljus och ljud — gardiner för, eller släck.');
+   else if(band==='gryning')msg('🌅 Gryning — zombies lugnar sig och släpper jakten. Dags att loota.');
+  }
+  sl31PhaseSeen=band;
+  /* ficklampans batteri */
+  if(SL2.torchOn&&SL2.torch>0){
+   SL2.torchCharge=Math.max(0,SL2.torchCharge-100/(12*60));
+   if(SL2.torchCharge<18&&SL2.torchCharge>0
+    &&Date.now()-sl31TorchMsgT>20000){
+    sl31TorchMsgT=Date.now();
+    msg('🔦 Ficklampan blinkar — batteriet tar snart slut'
+     +((SL2.battery||0)>0?' (byt i väskan).':'! Leta batterier.'));
+   }
+   if(SL2.torchCharge<=0){
+    SL2.torchOn=0;
+    msg('🔦 Ficklampan dog — batteriet är slut.'
+     +((SL2.battery||0)>0?' Byt batteri i väskan.':' Leta batterier!'));
+    saveSL();
+   }
+   if(sl31Tick%5===0)saveSL();
+  }
+  /* regn fyller tunnor (v26) — vädret är samma regn */
+  if(w==='regn'&&sl31WeatherOverride==='regn'){
+   for(let i=0;i<HOUSES.length;i++)
+    SL2.barrels[i]=Math.min(8,(SL2.barrels[i]||0)+.02);
+  }
+  /* haltar/blöder: långsammare + blodspår */
+  const limp=(SL2.wounds||0)>0||P.hp<36;
+  if(limp&&typeof slInJeep!=='undefined'&&slInJeep<0){
+   window.SLmoveMul=Math.min(window.SLmoveMul||1,
+    (SL2.wounds||0)>=3?.68:.8);
+   if(sl31Tick%3===0&&Math.hypot(P.x-(P.px||P.x),P.y-(P.py||P.y))>2)
+    slStains.push({x:P.x+(Math.random()-.5)*10,y:P.y+8,
+     r:2+Math.random()*3,t0:Date.now(),life:14000});
+  }
+  /* fler i centrum på natten: vandrar in från mörkret, aldrig
+     synligt (<520 px), tak så det inte blir orimligt */
+  if(band==='natt'&&Z&&Z.z==='lindbyn'&&sl31Tick%2===0){
+   const dCentre=Math.hypot(P.x-SL31_CENTRE.x,P.y-SL31_CENTRE.y);
+   const inCentre=mobs.filter(m=>!m.dead&&m.t<=1
+    &&Math.hypot(m.x-SL31_CENTRE.x,m.y-SL31_CENTRE.y)<520).length;
+   if(dCentre<1150&&inCentre<11&&mobs.length<30){
+    for(let att=0;att<14;att++){
+     const a=Math.random()*6.28,dd=560+Math.random()*200;
+     const sx=SL31_CENTRE.x+Math.cos(a)*dd,sy=SL31_CENTRE.y+Math.sin(a)*dd;
+     if(Math.hypot(sx-P.x,sy-P.y)>540&&!blocked(sx,sy,14)){
+      const m=mkMobFrom(1,3,sx,sy,{cid:''});
+      if(m){m.hx=SL31_CENTRE.x;m.hy=SL31_CENTRE.y;
+       m.slNight31=1;mobs.push(m);sl31NightSpawned.push(m);
+       if(sl31NightSpawned.length%2===0)break;
+      }
+     }
+    }
+   }
+  }
+  /* gryning: nattzombies som ingen ser vandrar bort/tas bort */
+  if(band!=='natt'&&sl31NightSpawned.length){
+   for(const m of sl31NightSpawned){
+    if(m&&!m.dead&&Math.hypot(m.x-P.x,m.y-P.y)>900)m.gone=1;
+   }
+   sl31NightSpawned=sl31NightSpawned.filter(m=>m&&!m.dead&&!m.gone);
+   if(typeof mobs!=='undefined')mobs=mobs.filter(m=>!m.gone);
+  }
+ }catch(e){}
+},1000);
+/* --- MÖRKER: overlay med ljushål, ficklampans kon + skuggor --- */
+let sl31DarkCv=null;
+function sl31ConePoly(x,y,ang,len,half){
+ /* raycast: väggar/hus klipper konen = skuggor bakom hörn */
+ const pts=[[x,y]],rays=26;
+ for(let i=0;i<=rays;i++){
+  const a=ang-half+2*half*i/rays;
+  let d=len;
+  for(let s=26;s<len;s+=22){
+   const px=x+Math.cos(a)*s,py=y+Math.sin(a)*s;
+   try{if(blocked(px,py,7)){d=s;break}}catch(e){break}
+  }
+  pts.push([x+Math.cos(a)*d,y+Math.sin(a)*d]);
+ }
+ return pts;
+}
+function sl31DrawDarkness(){
+ try{
+  if(!hero||!Z||!P||typeof W==='undefined'||!W)return;
+  const dark=sl31Dark(),w=sl31Weather();
+  const fogAmt=w==='dimma'?.5:w==='regn'?.16:w==='snö'?.2:0;
+  if(dark<.03&&fogAmt<.05&&P.hp>=30)return;
+  if(!sl31DarkCv)sl31DarkCv=document.createElement('canvas');
+  const cv=sl31DarkCv;
+  if(cv.width!==Math.ceil(W)||cv.height!==Math.ceil(H)){
+   cv.width=Math.ceil(W);cv.height=Math.ceil(H);
+  }
+  const q=cv.getContext('2d');
+  q.globalCompositeOperation='source-over';
+  q.clearRect(0,0,cv.width,cv.height);
+  const inside=inHouse()>=0;
+  let alpha=dark*(inside?.88:.84);
+  if(w==='dimma')alpha=Math.max(alpha,.52+dark*.3);
+  else if(fogAmt)alpha=Math.max(alpha,fogAmt+dark*.55);
+  q.fillStyle=w==='dimma'?'rgba(148,158,150,'+alpha+')'
+   :w==='snö'?'rgba(16,22,38,'+alpha+')'
+   :'rgba(4,6,16,'+alpha+')';
+  q.fillRect(0,0,cv.width,cv.height);
+  q.globalCompositeOperation='destination-out';
+  const hole=(wx,wy,r,strength)=>{
+   const sx=wx-camX,sy=wy-camY;
+   if(sx<-r||sy<-r||sx>cv.width+r||sy>cv.height+r)return;
+   const gr=q.createRadialGradient(sx,sy,0,sx,sy,r);
+   gr.addColorStop(0,'rgba(0,0,0,'+strength+')');
+   gr.addColorStop(.55,'rgba(0,0,0,'+(strength*.72)+')');
+   gr.addColorStop(1,'rgba(0,0,0,0)');
+   q.fillStyle=gr;q.beginPath();q.arc(sx,sy,r,0,7);q.fill();
+  };
+  /* månljus runt spelaren (svagt), dimma kortare */
+  const moonR=w==='dimma'?105:dark>.55?168:300;
+  hole(P.x,P.y-16,moonR,.82);
+  /* ficklampans kon med skuggor */
+  let torchI=0;
+  if(SL2.torchOn&&SL2.torch>0&&SL2.torchCharge>0){
+   torchI=SL2.torchCharge<18
+    ?(Math.random()<.28?.25:.75+Math.random()*.25):1;
+   const ang=typeof slInJeep!=='undefined'&&slInJeep>=0
+    &&SL2.jeeps[slInJeep]?SL2.jeeps[slInJeep].a:P.face;
+   const len=(w==='dimma'?300:455)*(.55+.45*torchI);
+   const pts=sl31ConePoly(P.x,P.y-18,ang,len,.34);
+   q.save();
+   q.beginPath();
+   pts.forEach(([px,py],i)=>i?q.lineTo(px-camX,py-camY)
+    :q.moveTo(px-camX,py-camY));
+   q.closePath();q.clip();
+   const ex=P.x+Math.cos(ang)*len,ey=P.y-18+Math.sin(ang)*len;
+   const gr=q.createLinearGradient(P.x-camX,P.y-18-camY,
+    ex-camX,ey-camY);
+   gr.addColorStop(0,'rgba(0,0,0,'+(.96*torchI)+')');
+   gr.addColorStop(.6,'rgba(0,0,0,'+(.8*torchI)+')');
+   gr.addColorStop(1,'rgba(0,0,0,0)');
+   q.fillStyle=gr;
+   q.fillRect(0,0,cv.width,cv.height);
+   q.restore();
+   hole(P.x,P.y-18,90,.9*torchI);
+  }
+  /* jeepens strålkastare */
+  if(typeof slInJeep!=='undefined'&&slInJeep>=0&&SL2.jeeps[slInJeep]){
+   const j=SL2.jeeps[slInJeep];
+   const pts=sl31ConePoly(j.x,j.y-10,j.a,520,.4);
+   q.save();q.beginPath();
+   pts.forEach(([px,py],i)=>i?q.lineTo(px-camX,py-camY)
+    :q.moveTo(px-camX,py-camY));
+   q.closePath();q.clip();
+   const gr=q.createRadialGradient(j.x-camX,j.y-camY,10,
+    j.x-camX,j.y-camY,520);
+   gr.addColorStop(0,'rgba(0,0,0,.92)');
+   gr.addColorStop(1,'rgba(0,0,0,0)');
+   q.fillStyle=gr;q.fillRect(0,0,cv.width,cv.height);q.restore();
+  }
+  /* eld/generator: varmt hål; ljus genom fönster, gardin blockerar */
+  const hi=inHouse();
+  const fire=typeof sl26FireLit==='function'&&sl26FireLit();
+  if(hi>=0){
+   if(SL2.gen&&SL2.baseHouse===hi)hole(10*T,8*T,430,.88);
+   if(fire&&SL2.fire&&SL2.fire.house===hi)
+    hole(10*T,8*T,300+Math.sin(Date.now()/180)*22,.9);
+   const e=sl27House(hi);
+   slHouseWindows(hi).forEach((win,idx)=>{
+    if(e.curt[sl27WinKey(idx)])return; /* gardin blockerar månljus */
+    hole(win.x*T,win.y*T,120,.55);
+   });
+  }else{
+   /* ute: basens fönster lyser om generator/eld + otäckt */
+   const door=sl31BaseDoor();
+   if(door&&(SL2.gen||fire)){
+    let leak=0;try{leak=sl27LightLeak(SL2.baseHouse)}catch(e){}
+    if(leak>.05)hole(door.x,door.y-70,190*leak+40,.75*leak+.15);
+   }
+   if(fire&&SL2.fire&&SL2.fire.house===SL2.baseHouse&&door)
+    hole(door.x,door.y-40,150,.6);
+  }
+  g.drawImage(cv,0,0,W,H);
+  /* varmt sken i konen/elden ovanpå mörkret */
+  g.save();g.globalCompositeOperation='lighter';
+  if(torchI>0){
+   const ang=typeof slInJeep!=='undefined'&&slInJeep>=0
+    &&SL2.jeeps[slInJeep]?SL2.jeeps[slInJeep].a:P.face;
+   const sx=P.x-camX,sy=P.y-18-camY;
+   const gr=g.createRadialGradient(sx,sy,4,
+    sx+Math.cos(ang)*210,sy+Math.sin(ang)*210,300);
+   gr.addColorStop(0,'rgba(255,226,160,'+(.20*torchI)+')');
+   gr.addColorStop(1,'rgba(255,226,160,0)');
+   g.fillStyle=gr;g.fillRect(0,0,W,H);
+  }
+  g.restore();
+  /* lågt liv: pulserande röd vinjett */
+  if(P.hp<30&&P.dead<=0){
+   const a=.16+.12*Math.sin(Date.now()/260);
+   const vg=g.createRadialGradient(W/2,H/2,H*.34,W/2,H/2,W*.72);
+   vg.addColorStop(0,'rgba(120,0,0,0)');
+   vg.addColorStop(1,'rgba(120,0,0,'+a+')');
+   g.fillStyle=vg;g.fillRect(0,0,W,H);
+  }
+  /* snö/regn-partiklar i mörkret */
+  if(w==='snö'||w==='regn'){
+   g.save();
+   const t=Date.now()/1000;
+   for(let i=0;i<70;i++){
+    const px=((i*137+t*(w==='snö'?26:60))%(W+40))-20;
+    const py=((i*89+t*(w==='snö'?55:520))%(H+40))-20;
+    if(w==='snö'){g.fillStyle='rgba(235,242,250,.8)';
+     g.beginPath();g.arc(px,py,1.6+(i%3),0,7);g.fill()}
+    else{g.strokeStyle='rgba(170,200,230,.45)';g.lineWidth=1;
+     g.beginPath();g.moveTo(px,py);g.lineTo(px-4,py-13);g.stroke()}
+   }
+   g.restore();
+  }
+ }catch(e){}
+}
+try{const _dw31=drawWeather;drawWeather=function(){
+ const r=_dw31.apply(this,arguments);
+ sl31DrawDarkness();
+ return r}}catch(e){}
+/* snöspår + halt/blod på spelaren */
+const sl31Tracks=[];
+try{const _vu31=v10Under;v10Under=function(tm){
+ const r=_vu31.apply(this,arguments);
+ try{
+  if(sl31Weather()==='snö'&&P&&P.dead<=0){
+   const last=sl31Tracks[sl31Tracks.length-1];
+   if(!last||Math.hypot(P.x-last.x,P.y-last.y)>26)
+    sl31Tracks.push({x:P.x,y:P.y+8,t:Date.now()});
+   for(const m of mobs)if(m&&!m.dead&&m.t<=1
+    &&Math.hypot(m.x-P.x,m.y-P.y)<520&&Math.random()<.06)
+    sl31Tracks.push({x:m.x,y:m.y+8,t:Date.now(),z:1});
+   while(sl31Tracks.length>220)sl31Tracks.shift();
+   for(let i=sl31Tracks.length-1;i>=0;i--){
+    const tr=sl31Tracks[i],age=(Date.now()-tr.t)/1000;
+    if(age>75){sl31Tracks.splice(i,1);continue}
+    g.fillStyle='rgba(210,222,238,'+(.5*(1-age/75))+')';
+    g.beginPath();g.ellipse(tr.x,tr.y,7,3.4,.4,0,7);g.fill();
+   }
+  }
+ }catch(e){}
+ return r}}catch(e){}
+try{const _dh31=drawHero;drawHero=function(x,y,cls,race,lk,f,wk,sw,spin,hurt,dead,tm,ref){
+ const limp=ref===P&&((SL2.wounds||0)>0||(P&&P.hp<36))
+  &&!(typeof slInJeep!=='undefined'&&slInJeep>=0);
+ let r;
+ if(limp&&!dead){
+  g.save();g.translate(x,y);
+  g.rotate(Math.sin(tm*5.6)*.075);        /* haltar */
+  g.translate(0,Math.abs(Math.sin(tm*5.6))*3);
+  g.translate(-x,-y);
+  r=_dh31.apply(this,arguments);g.restore();
+  /* blod på kläderna + droppar */
+  g.save();
+  g.fillStyle='rgba(128,12,20,.75)';
+  g.beginPath();g.ellipse(x+4,y-34,9,13,.3,0,7);g.fill();
+  g.fillStyle='rgba(100,6,14,.8)';
+  g.beginPath();g.ellipse(x-6,y-18,6,9,-.2,0,7);g.fill();
+  if((SL2.wounds||0)>0){
+   const drip=(Date.now()/420)%1;
+   g.beginPath();g.arc(x+7,y-22+drip*20,2.2,0,7);g.fill();
+  }
+  g.restore();
+  return r;
+ }
+ return _dh31.apply(this,arguments)}}catch(e){}
+try{const _ss31=slSurvivalState;slSurvivalState=function(){
+ const warn=_ss31.apply(this,arguments);
+ try{if(((SL2.wounds||0)>0||(P&&P.hp<36))
+   &&!(typeof slInJeep!=='undefined'&&slInJeep>=0))
+  window.SLmoveMul=Math.min(window.SLmoveMul||1,
+   (SL2.wounds||0)>=3?.68:.8)}catch(e){}
+ return warn};window.SLsurvival=slSurvivalState}catch(e){}
+window.SL31={
+ dark:sl31Dark,night:sl31Night,weather:sl31Weather,
+ sight:sl31Sight,zombieSight:sl31ZombieSight,
+ setPhase:p=>{sl27SunOverride=p;sl31PhaseSeen=null;return sl31Dark()},
+ setWeather:w=>{sl31WeatherOverride=w;
+  try{sl26RainOverride=w==='regn'?true:w?false:null}catch(e){}
+  return sl31Weather()},
+ torchToggle:sl31TorchToggle,batterySwap:sl31BatterySwap,
+ impulse:sl31Impulse,lightSources:sl31LightSources,stagger:slStagger,
+ leak:hi=>{try{return sl27LightLeak(hi)}catch(e){return -1}},
+ house:hi=>sl27House(hi),houses:()=>HOUSES,fireLit:()=>sl26FireLit(),
+ storeKeys:()=>sl25StoreKeys.slice(),bagCat:()=>SL28_CAT.material.slice(),
+ maxJump:()=>Math.round(sl31MaxJump*10)/10,
+ resetMaxJump:()=>{sl31MaxJump=0},
+ state:()=>({phase:Math.round(sl31Phase()*1000)/1000,
+  dark:Math.round(sl31Dark()*100)/100,night:sl31Night(),
+  weather:sl31Weather(),sight:sl31Sight(),
+  zombieSight:sl31ZombieSight(),
+  torch:SL2.torch,battery:SL2.battery,
+  torchOn:!!SL2.torchOn,charge:Math.round(SL2.torchCharge),
+  panic:typeof sl28Panic==='function'?sl28Panic():0,
+  limp:(SL2.wounds||0)>0||(P&&P.hp<36),
+  wounds:SL2.wounds||0,
+  centre:mobs.filter(m=>!m.dead&&m.t<=1
+   &&Math.hypot(m.x-SL31_CENTRE.x,m.y-SL31_CENTRE.y)<520).length,
+  mem:mobs.filter(m=>!m.dead&&m.slMem).length,
+  clusterTarget:sl31ClusterTarget
+   ?{x:Math.round(sl31ClusterTarget.x/T),
+     y:Math.round(sl31ClusterTarget.y/T)}:null,
+  maxJump:Math.round(sl31MaxJump*10)/10})};
+try{slItemSync();sl31TorchBtn()}catch(e){}
 
 
 })();
