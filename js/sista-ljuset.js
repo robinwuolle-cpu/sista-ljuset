@@ -1932,12 +1932,12 @@ try{const _dmi=drawMobIcons;drawMobIcons=function(){
  const r=_dmi.apply(this,arguments);
  try{
   const now=Date.now();
-  for(const s of slStains){
+  for(const s of []){ /* v29: markblod under figurer */
    const a=Math.max(0,.5*(1-(now-s.t0)/s.life));
    g.fillStyle='rgba(74,8,12,'+a+')';
    g.beginPath();g.ellipse(s.x,s.y,s.r*1.7,s.r*.7,0,0,7);g.fill();
   }
-  for(const c of slCorpses){
+  for(const c of []){ /* v29: lik/pöl under figurer */
    const age=(now-c.t0)/1000;
    const fall=Math.min(1,age/.65),fe=1-Math.pow(1-fall,3);
    const fade=age>5?Math.max(0,1-(age-5)/1.5):1;
@@ -5454,10 +5454,10 @@ let sl25BarrCd=0,sl25SleeperCd=0,sl25ProtectMsgT=0,sl25RaidWarned=0;
 const sl25Db=()=>{try{return (typeof db!=='undefined'&&db&&typeof uid!=='undefined'&&uid)?db:null}catch(e){return null}};
 const sl25Name=()=>{try{return hero&&hero.name?String(hero.name).slice(0,16):'Överlevare'}catch(e){return 'Överlevare'}};
 const sl25TeamPath=code=>'guilds/sl25_'+code;
-const sl25StoreKeys=['food','water','med','mat'];
+const sl25StoreKeys=['food','water','med','mat','bandage','ammo','arrows','book','cloth','stick','stone','fuel','rawWater','safeWater','rawFood','cooked','berry','mushroom','fish','backpack','sheet']; /* v29 alla saker */
 function sl25LocalBase(){const b={house:SL2.baseHouse|0,locked:SL2.baseLocked?1:0,
  gen:SL2.gen?1:0,barr:Math.max(0,SL2.barr|0),
- store:Object.fromEntries(sl25StoreKeys.map(k=>[k,Math.max(0,SL2.store[k]|0)]))};
+ store:Object.assign(Object.fromEntries(sl25StoreKeys.map(k=>[k,Math.max(0,SL2.store[k]|0)])),{weapons:(SL2.store.weapons||[]).slice(0,40),log:(SL2.store.log||[]).slice(-30)})}; /* v29 vapen+logg */
  /* v27: barrikader per öppning/gardiner/fällor/generatorbensin/blod
     delas för laget i samma basdokument (inga nya regler) */
  try{if(b.house>=0&&typeof sl27House==='function'){
@@ -5468,7 +5468,11 @@ function sl25LocalBase(){const b={house:SL2.baseHouse|0,locked:SL2.baseLocked?1:
   b.barr=(e.barr.door|0)+(e.barr.w0|0)+(e.barr.w1|0)+(e.barr.w2|0);
  }}catch(e){}
  return b}
-function sl25BaseJson(b){return JSON.stringify(b)}
+function sl25BaseJson(b){try{const c=JSON.parse(JSON.stringify(b));
+ /* v29: bensin/blod tickar hela tiden och gjorde basen evigt
+    "smutsig" -> lagkamraters förrådsändringar tillämpades aldrig */
+ if(c&&c.b27){delete c.b27.genFuel;delete c.b27.blood}
+ return JSON.stringify(c)}catch(e){return JSON.stringify(b)}}
 function sl25ApplyBase(b){
  if(!b||typeof b!=='object')return;
  window.SL25pushLog=window.SL25pushLog||[];
@@ -5480,6 +5484,8 @@ function sl25ApplyBase(b){
  SL2.baseHouse=house;SL2.baseLocked=b.locked?1:0;SL2.gen=b.gen?1:0;
  SL2.barr=Math.max(0,b.barr|0);
  if(b.store)for(const k of sl25StoreKeys)SL2.store[k]=Math.max(0,b.store[k]|0);
+ if(b.store&&Array.isArray(b.store.weapons))SL2.store.weapons=b.store.weapons; /* v29 */
+ if(b.store&&Array.isArray(b.store.log))SL2.store.log=b.store.log;
  try{if(b.b27&&house>=0&&typeof sl27House==='function'){
   const e=sl27House(house);
   if(b.b27.barr)e.barr=Object.assign({door:0,w0:0,w1:0,w2:0},b.b27.barr);
@@ -7972,12 +7978,10 @@ try{const _dmi27=drawMobIcons;drawMobIcons=function(){
   if(typeof g==='undefined'||!Z)return r;
   const tm=performance.now()/1000,hi=inHouse();
   /* blod som stannar */
-  for(const s of SL2.blood27)
-   if(s.z===Z.z&&Math.abs(s.x-P.x)<900&&Math.abs(s.y-P.y)<640)
-    sl27DrawBloodStain(s);
+  /* v29: blodfläckar ritas i marklagret under figurer */
   if(hi>=0){
    const e=sl27House(hi);
-   for(const s of e.blood)sl27DrawBloodStain(s);
+   /* v29: husblod i marklagret */
    /* tomma hyllor där loot är tagen (återkommer med looten) */
    for(const l of LOOT){
     if(l.z!==Z.z||lootReady(l))continue;
@@ -8570,8 +8574,7 @@ try{const _dm28=drawMob;drawMob=function(m,tm){
   r=_dm28.apply(this,arguments);g.restore();
   g.save();
   const left=Math.max(0,(m.slDown.until-Date.now())/1000);
-  g.fillStyle='rgba(90,6,12,.55)';g.beginPath();
-  g.ellipse(m.x,m.y+8,30,11,0,0,7);g.fill();
+  /* v29: knockad-pölen ritas i marklagret under figuren */
   g.fillStyle='#ffe38a';g.font='900 13px system-ui';g.textAlign='center';
   g.fillText('💤 knockad · reser sig om '+left.toFixed(1)+' s',m.x,m.y-34);
   g.fillStyle='rgba(0,0,0,.55)';g.fillRect(m.x-26,m.y-28,52,5);
@@ -8633,7 +8636,7 @@ try{const _dm28=drawMob;drawMob=function(m,tm){
 try{const _dmi28=drawMobIcons;drawMobIcons=function(){
  const r=_dmi28.apply(this,arguments);
  try{
-  for(const p of sl28Parts){
+  for(const p of sl28Parts.filter(p=>!p.landed)){ /* v29 landade under fötter */
    g.save();g.translate(p.x,p.y);g.rotate(p.ang);g.lineCap='round';
    /* blod under delen */
    g.fillStyle='rgba(74,8,12,.6)';g.beginPath();
@@ -8881,8 +8884,8 @@ try{const _pp28=padPoll;padPoll=function(){
     for(const p of L)if(p&&p.connected){gp=p;break}}
    if(gp&&gp.buttons){
     const b=i=>!!(gp.buttons[i]&&gp.buttons[i].pressed);
-    if(b(4)&&!sl28PadPrev[4])sl28BagTabMove(-1);
-    if(b(5)&&!sl28PadPrev[5])sl28BagTabMove(1);
+    if(b(3)&&!sl28PadPrev[3])sl28BagTabMove(-1); /* L1 intern slot 3 */
+    if(b(4)&&!sl28PadPrev[4])sl28BagTabMove(1);  /* R1 intern slot 4 */
     sl28PadPrev=Array.prototype.map.call(gp.buttons,x=>!!(x&&x.pressed));
    }
   }else sl28PadPrev=[];
@@ -8903,5 +8906,578 @@ addEventListener('keydown',e=>{
  }catch(err){}
 },true);
 
+
+
+/* ===== v29 FÖRRÅD för alla (Robin 2026-12-26 23:40: "andra
+   spelare ska se förrådet, vad kan jag göra med förrådet").
+   Egen version före steg 4 natten (v28 redan live).
+   - Förrådet är en fysisk låda/hylla i basen som ALLA spelare
+     ser (även icke-lag), med innehållsindikator + lås/plundring.
+   - Lagkamrater lägger in/tar ut ALLT: mat/vatten/medicin/
+     bandage/material/vapen/ammo/pilar/bok/kläder/lakan/dunk.
+   - Andra ser lådan men kan bara öppna/stjäla 20:00-22:30
+     (och barrikaderna måste brytas först); skyddat annars med
+     tydlig text vid lådan och i interact.
+   - Logg vem tog/lade/stal vad, senaste händelser i UI:t,
+     delas med laget (stöld syns i loggen).
+   - UI med samma flikar som väskan: Vapen/Mat/Medicin/Material/
+     Logg, L1/R1 + Q/E + touch, D-pad/A/B, ingen överlapp.
+   Delas via befintliga lag-/basdokument, inga nya regler. */
+const SL29_KEYS=Object.keys(SLITEM_COUNTER);
+function sl29NormStore(st){
+ st=st&&typeof st==='object'?st:{};
+ for(const k of SL29_KEYS)st[k]=Math.max(0,Math.min(9999,st[k]|0));
+ if(!Array.isArray(st.weapons))st.weapons=[];
+ st.weapons=st.weapons.filter(w=>w&&SLWEAPONS[w.k])
+  .map(w=>({id:String(w.id||('w'+Math.random().toString(36).slice(2,9))),
+   k:w.k,dur:Math.max(1,Math.min(100,+w.dur||100)),
+   by:String(w.by||'').slice(0,16)})).slice(0,40);
+ if(!Array.isArray(st.log))st.log=[];
+ st.log=st.log.filter(e=>e&&e.n&&e.act).slice(-30)
+  .map(e=>({t:+e.t||0,n:String(e.n).slice(0,16),
+   act:String(e.act).slice(0,8),k:String(e.k||'').slice(0,24),
+   amt:Math.max(0,e.amt|0)}));
+ return st}
+SL2.store=sl29NormStore(SL2.store);
+function sl29Total(st){
+ st=sl29NormStore(st||SL2.store);
+ return SL29_KEYS.reduce((s,k)=>s+(st[k]|0),0)+st.weapons.length}
+function sl29Log(st,act,k,amt){
+ st=sl29NormStore(st);
+ st.log.push({t:Date.now(),n:sl25Name(),act,k,amt:amt|0});
+ while(st.log.length>30)st.log.shift();
+ return st}
+function sl29ItemName(k){
+ if(SLITEMS[k])return SLITEMS[k].n;
+ if(SLWEAPONS[k])return SLWEAPONS[k].n;
+ return k}
+function sl29Sync(){
+ SL2.store=sl29NormStore(SL2.store);
+ saveSL();try{slItemSync()}catch(e){}drawHUD();
+ try{sl25PushBaseSoon()}catch(e){}
+}
+/* --- lägg in / ta ut (egen/lagets bas) --- */
+function sl29PutItem(k){
+ const c=SLITEM_COUNTER[k];if(!c)return false;
+ const amt=SL2[c]|0;if(amt<=0)return false;
+ SL2[c]=0;SL2.store[k]=(SL2.store[k]|0)+amt;
+ sl29Log(SL2.store,'lade',k,amt);
+ msg('📦 '+amt+' × '+sl29ItemName(k)+' lagt i förrådet (laget ser det).');
+ try{snd('coin')}catch(e){}sl29Sync();return true}
+function sl29TakeItem(k){
+ const amt=SL2.store[k]|0;if(amt<=0)return false;
+ const c=SLITEM_COUNTER[k];if(!c)return false;
+ SL2.store[k]=0;SL2[c]=(SL2[c]|0)+amt;
+ if(k==='cloth')SL2.clothOn=1;
+ sl29Log(SL2.store,'tog',k,amt);
+ msg('📦 '+amt+' × '+sl29ItemName(k)+' till väskan.');
+ try{snd('coin')}catch(e){}sl29Sync();return true}
+function sl29PutWeapon(id){
+ let it=(hero.bag||[]).find(x=>x.id===id&&x.slW);
+ const equipped=hero.eq&&hero.eq.vapen&&hero.eq.vapen.id===id;
+ if(!it&&equipped)it=hero.eq.vapen;
+ if(!it)return false;
+ if(equipped){hero.eq.vapen=null;SL2.eqW=null;
+  SL2.weapon={k:'hander',dur:100}}
+ hero.bag=(hero.bag||[]).filter(x=>x.id!==id);
+ SL2.weapons=(SL2.weapons||[]).filter(w=>w.id!==id);
+ SL2.store.weapons.push({id:it.id,k:it.slW,
+  dur:Math.round(it.dur==null?100:it.dur),by:sl25Name()});
+ sl29Log(SL2.store,'lade',it.slW,1);
+ msg('📦 '+it.n+' lagt i förrådet — lagkamrater kan ta det.');
+ try{snd('coin')}catch(e){}dirty=1;try{save()}catch(e){}
+ sl29Sync();try{slAtkBtnSync()}catch(e){}return true}
+function sl29TakeWeapon(id){
+ const i=SL2.store.weapons.findIndex(w=>w.id===id);
+ if(i<0)return false;
+ if(hero.bag.length>=(typeof BAG!=='undefined'?BAG:24)){
+  msg('Väskan är full — vapnet ligger kvar i förrådet.');return false}
+ const w=SL2.store.weapons.splice(i,1)[0];
+ const it=slWepItem(w.k,w.dur);it.id=w.id;
+ hero.bag.push(it);SL2.weapons.push({id:it.id,k:it.slW,dur:it.dur});
+ sl29Log(SL2.store,'tog',w.k,1);
+ msg('📦 '+it.n+' till väskan — equipa den där.');
+ try{snd('coin')}catch(e){}dirty=1;try{save()}catch(e){}
+ sl29Sync();return true}
+/* --- plundra andras förråd (bara plundringstid) --- */
+function sl29RaidStoreOf(entry){
+ if(entry&&entry.code){
+  const b=sl25RaidDoc&&sl25RaidDoc.base;
+  if(b){b.store=sl29NormStore(b.store);return b.store}
+  return sl29NormStore({});
+ }
+ if(entry){entry.store=sl29NormStore(entry.store);return entry.store}
+ return sl29NormStore({})}
+function sl29RaidWriteStore(entry,hi,st){
+ st=sl29NormStore(st);
+ if(entry&&entry.code){
+  if(sl25RaidDoc&&sl25RaidDoc.base)sl25RaidDoc.base.store=st;
+  sl25RaidWrite(entry,hi,
+   {base:{store:JSON.parse(JSON.stringify(st)),
+    rev:Date.now(),by:uid}},null);
+ }else if(entry){
+  entry.store=st;
+  sl25RaidWrite(entry,hi,null,
+   {store:JSON.parse(JSON.stringify(st)),t:Date.now()});
+ }
+}
+function sl29StealItem(entry,hi,k){
+ if(!raidOpen()){msg('🛡️ Plundringstiden är slut — förrådet är skyddat igen.');return false}
+ const st=sl29RaidStoreOf(entry),amt=st[k]|0;
+ if(amt<=0)return false;
+ st[k]=0;const c=SLITEM_COUNTER[k];
+ if(c)SL2[c]=(SL2[c]|0)+amt;
+ sl29Log(st,'stal',k,amt);
+ sl29RaidWriteStore(entry,hi,st);
+ msg('🏴‍☠️ Du stal '+amt+' × '+sl29ItemName(k)+' ur förrådet!');
+ try{snd('coin')}catch(e){}saveSL();
+ try{slItemSync()}catch(e){}drawHUD();return true}
+function sl29StealWeapon(entry,hi,id){
+ if(!raidOpen()){msg('🛡️ Plundringstiden är slut — förrådet är skyddat igen.');return false}
+ const st=sl29RaidStoreOf(entry);
+ const i=st.weapons.findIndex(w=>w.id===id);
+ if(i<0)return false;
+ if(hero.bag.length>=(typeof BAG!=='undefined'?BAG:24)){
+  msg('Väskan är full — vapnet ligger kvar.');return false}
+ const w=st.weapons.splice(i,1)[0];
+ const it=slWepItem(w.k,w.dur);it.id=w.id;
+ hero.bag.push(it);SL2.weapons.push({id:it.id,k:it.slW,dur:it.dur});
+ sl29Log(st,'stal',w.k,1);
+ sl29RaidWriteStore(entry,hi,st);
+ msg('🏴‍☠️ Du stal '+it.n+' ur förrådet!');
+ try{snd('coin')}catch(e){}dirty=1;try{save()}catch(e){}
+ saveSL();drawHUD();return true}
+/* --- förråds-UI med flikar (samma som väskan) --- */
+const SL29_TABS=[['vapen','⚔️ Vapen'],['mat','🍗 Mat/vatten'],
+ ['medicin','🩹 Medicin'],['material','🧱 Material'],
+ ['logg','📜 Logg']];
+let sl29Tab='vapen',sl29El=null,sl29Ctx=null,sl29Sel=0,sl29PadPrev=[];
+function sl29Close(){if(sl29El){sl29El.remove();sl29El=null;sl29Ctx=null}}
+window.SL29close=sl29Close;
+function sl29Open(mode,hi){
+ /* mode: own (lagets) | raid (plundra) */
+ sl29Close();
+ const entry=mode==='raid'?sl25HouseBase(hi):null;
+ sl29Ctx={mode,hi,entry};
+ const ov=document.createElement('div');ov.id='sl29StoreOv';
+ ov.style.cssText='position:fixed;inset:0;z-index:62;background:rgba(4,6,4,.5);'
+  +'display:flex;align-items:center;justify-content:center;pointer-events:auto';
+ const box=document.createElement('div');box.id='sl29StoreBox';
+ box.style.cssText='width:min(560px,94vw);height:min(560px,92vh);'
+  +'display:flex;flex-direction:column;box-sizing:border-box;'
+  +'border:1px solid rgba(255,210,120,.55);border-radius:16px;'
+  +'background:rgba(16,14,10,.97);color:#ffe9c4;padding:12px;'
+  +'box-shadow:0 18px 50px rgba(0,0,0,.6)';
+ const head=document.createElement('div');
+ head.style.cssText='display:flex;align-items:center;gap:10px;flex:none';
+ const h=document.createElement('h3');h.id='sl29Title';
+ h.style.cssText='flex:1;margin:0;font-size:19px';
+ h.textContent=mode==='raid'
+  ?'🏴‍☠️ Plundra förrådet — '+(entry?entry.name:'')+'s bas'
+  :'📦 Basens förråd (delat med laget)';
+ const x=document.createElement('button');x.type='button';x.textContent='✕';
+ x.setAttribute('aria-label','Stäng förrådet');
+ x.style.cssText='width:48px;height:48px;border:0;border-radius:12px;'
+  +'background:rgba(255,255,255,.12);color:#ffe9c4;font-size:20px;cursor:pointer';
+ x.onclick=e=>{e.stopPropagation();sl29Close()};
+ head.append(h,x);box.append(head);
+ const sub=document.createElement('div');sub.id='sl29Sub';
+ sub.style.cssText='color:#cbbfa5;font-size:13px;margin:4px 0 8px;flex:none';
+ box.append(sub);
+ const tabs=document.createElement('div');tabs.id='sl29Tabs';
+ tabs.style.cssText='display:flex;gap:5px;flex-wrap:wrap;flex:none;padding-bottom:7px';
+ for(const [k,label] of SL29_TABS){
+  const b=document.createElement('button');b.type='button';
+  b.textContent=label;b.dataset.tab=k;
+  b.style.cssText='flex:1 1 auto;min-height:42px;padding:4px 8px;'
+   +'border-radius:10px;border:1px solid rgba(255,210,120,.4);'
+   +'font:800 13px system-ui;cursor:pointer;white-space:nowrap';
+  b.onclick=e=>{e.stopPropagation();sl29Tab=k;sl29Sel=0;sl29Render()};
+  tabs.append(b);
+ }
+ box.append(tabs);
+ const list=document.createElement('div');list.id='sl29List';
+ list.style.cssText='flex:1 1 auto;min-height:0;overflow-y:auto;'
+  +'overflow-x:hidden;-webkit-overflow-scrolling:touch;box-sizing:border-box';
+ box.append(list);
+ const foot=document.createElement('div');
+ foot.style.cssText='flex:none;padding-top:6px;font:600 11.5px system-ui;'
+  +'opacity:.75;text-align:center';
+ foot.textContent='Flikar: tryck · L1/R1 kontroll · Q/E tangentbord — D-pad + A/X väljer, B/Cirkel stänger';
+ box.append(foot);
+ ov.append(box);
+ ov.addEventListener('pointerdown',e=>{if(e.target===ov)sl29Close()});
+ document.body.append(ov);sl29El=ov;sl29Sel=0;sl29Render();
+}
+function sl29Row(list,iconEl,title,sub,btnLabel,fn,alt){
+ const row=document.createElement('div');
+ row.style.cssText='display:flex;align-items:center;gap:10px;'
+  +'padding:7px 8px;margin:0 0 6px;border:1px solid rgba(255,210,120,.22);'
+  +'border-radius:12px;background:rgba(20,16,10,.5);box-sizing:border-box';
+ if(iconEl)row.append(iconEl);
+ const tx=document.createElement('div');
+ tx.style.cssText='flex:1 1 auto;min-width:0';
+ const b=document.createElement('b');b.textContent=title;
+ b.style.cssText='display:block;font-size:15px;line-height:1.25;overflow-wrap:anywhere';
+ tx.append(b);
+ if(sub){const sm=document.createElement('small');sm.textContent=sub;
+  sm.style.cssText='display:block;font-size:12.5px;line-height:1.35;opacity:.88;overflow-wrap:anywhere';
+  tx.append(sm)}
+ row.append(tx);
+ if(btnLabel){
+  const btn=document.createElement('button');btn.type='button';
+  btn.textContent=btnLabel;btn.className='sl29Act';
+  btn.style.cssText='flex:none;min-height:46px;padding:0 16px;border:0;'
+   +'border-radius:10px;font:800 14px system-ui;cursor:pointer;'
+   +(alt?'background:rgba(255,255,255,.14);color:#ffe9c4'
+        :'background:linear-gradient(#e8b34a,#b97f22);color:#241505');
+  btn.onclick=e=>{e.stopPropagation();if(fn&&fn())sl29Render()};
+  row.append(btn);
+ }
+ list.append(row);return row}
+function sl29Render(){
+ if(!sl29El||!sl29Ctx)return;
+ const {mode,hi,entry}=sl29Ctx;
+ const st=mode==='raid'?sl29RaidStoreOf(entry):sl29NormStore(SL2.store);
+ if(mode==='own')SL2.store=st;
+ const sub=sl29El.querySelector('#sl29Sub');
+ sub.textContent=mode==='raid'
+  ?'Plundringstid 20:00–22:30 — tryck för att stjäla. Ägarna ser stölden i loggen.'
+  :'Lagkamrater lägger in och tar ut allt här. Andra ser lådan men kan '
+   +'bara plundra 20:00–22:30. Totalt '+sl29Total(st)+' saker i förrådet.';
+ for(const b of sl29El.querySelectorAll('#sl29Tabs button')){
+  const on=b.dataset.tab===sl29Tab;
+  b.style.background=on?'linear-gradient(#e8b34a,#b97f22)'
+   :'rgba(255,240,210,.07)';
+  b.style.color=on?'#241505':'#ffe9c4';
+ }
+ const list=sl29El.querySelector('#sl29List');
+ list.replaceChildren();
+ const empty=t=>{const d=document.createElement('div');
+  d.textContent=t;
+  d.style.cssText='padding:18px 10px;text-align:center;opacity:.85;font:600 14px system-ui';
+  list.append(d)};
+ const cats={mat:SL28_CAT.mat,medicin:SL28_CAT.medicin,
+  material:SL28_CAT.material};
+ if(sl29Tab==='logg'){
+  const log=[...st.log].reverse();
+  if(!log.length)empty('Ingen logg ännu — lägg in eller ta ut något så syns det här för laget.');
+  for(const e of log){
+   const when=e.t?new Date(e.t).toLocaleTimeString('sv-SE',
+    {hour:'2-digit',minute:'2-digit'}):'';
+   sl29Row(list,null,
+    (e.act==='stal'?'🏴‍☠️ ':e.act==='lade'?'📥 ':'📤 ')
+     +e.n+' '+e.act+' '+e.amt+' × '+sl29ItemName(e.k),
+    when?('kl. '+when):'',null,null);
+  }
+ }else if(sl29Tab==='vapen'){
+  let any=false;
+  for(const w of st.weapons){any=true;
+   sl29Row(list,itemIconEl(slWepItem(w.k,w.dur),42),
+    SLWEAPONS[w.k].n+' (i förrådet)',
+    'Skick '+Math.round(w.dur)+'%'+(w.by?' · lades av '+w.by:''),
+    mode==='raid'?'Stjäl':'Ta ut',
+    mode==='raid'?()=>sl29StealWeapon(entry,hi,w.id)
+                 :()=>sl29TakeWeapon(w.id));
+  }
+  if(mode==='own'){
+   const mine=[...(hero.bag||[]).filter(i=>i.slW),
+    ...(hero.eq&&hero.eq.vapen&&hero.eq.vapen.slW?[hero.eq.vapen]:[])];
+   for(const it of mine){any=true;
+    const eq=hero.eq.vapen&&hero.eq.vapen.id===it.id;
+    sl29Row(list,itemIconEl(it,42),
+     it.n+(eq?' · equipad':'')+' (i väskan)',
+     'Skick '+Math.round(it.dur==null?100:it.dur)+'%',
+     'Lägg in',()=>sl29PutWeapon(it.id),true);
+   }
+  }
+  for(const k of SL28_CAT.vapenItems){
+   if((st[k]|0)>0){any=true;
+    sl29Row(list,slItemIconEl(k,st[k],42),
+     SLITEMS[k].n+' ×'+st[k]+' (i förrådet)',SLITEMS[k].d,
+     mode==='raid'?'Stjäl':'Ta ut',
+     mode==='raid'?()=>sl29StealItem(entry,hi,k):()=>sl29TakeItem(k));}
+   if(mode==='own'&&(SL2[SLITEM_COUNTER[k]]|0)>0){any=true;
+    sl29Row(list,slItemIconEl(k,SL2[SLITEM_COUNTER[k]],42),
+     SLITEMS[k].n+' ×'+SL2[SLITEM_COUNTER[k]]+' (i väskan)',SLITEMS[k].d,
+     'Lägg in',()=>sl29PutItem(k),true);}
+  }
+  if(!any)empty('Inga vapen/ammo/pilar här ännu.');
+ }else{
+  let any=false;
+  for(const k of cats[sl29Tab]||[]){
+   if((st[k]|0)>0){any=true;
+    sl29Row(list,slItemIconEl(k,st[k],42),
+     SLITEMS[k].n+' ×'+st[k]+' (i förrådet)',SLITEMS[k].d,
+     mode==='raid'?'Stjäl':'Ta ut',
+     mode==='raid'?()=>sl29StealItem(entry,hi,k):()=>sl29TakeItem(k));}
+   if(mode==='own'&&(SL2[SLITEM_COUNTER[k]]|0)>0){any=true;
+    sl29Row(list,slItemIconEl(k,SL2[SLITEM_COUNTER[k]],42),
+     SLITEMS[k].n+' ×'+SL2[SLITEM_COUNTER[k]]+' (i väskan)',SLITEMS[k].d,
+     'Lägg in',()=>sl29PutItem(k),true);}
+  }
+  if(!any)empty(mode==='raid'?'Tomt här — inget att stjäla i den här fliken.'
+   :'Tomt här — loota och lägg in så laget delar.');
+ }
+ sl29ApplySel();
+}
+function sl29Buttons(){
+ if(!sl29El)return[];
+ return [...sl29El.querySelectorAll('#sl29List .sl29Act')]
+  .filter(b=>b.offsetParent)}
+function sl29ApplySel(){
+ const btns=sl29Buttons();
+ sl29Sel=Math.max(0,Math.min(sl29Sel,Math.max(0,btns.length-1)));
+ btns.forEach((b,i)=>{
+  b.style.outline=i===sl29Sel?'3px solid #ffd66a':'';
+  b.style.outlineOffset=i===sl29Sel?'1px':'';
+  if(i===sl29Sel)b.scrollIntoView({block:'nearest'});
+ });
+ return btns}
+function sl29TabMove(d){
+ const i=SL29_TABS.findIndex(t=>t[0]===sl29Tab);
+ sl29Tab=SL29_TABS[(i+d+SL29_TABS.length)%SL29_TABS.length][0];
+ sl29Sel=0;try{snd('coin')}catch(e){}sl29Render();return sl29Tab}
+addEventListener('keydown',e=>{
+ try{
+  if(!sl29El)return;
+  const t=e.target;
+  if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;
+  const k=e.key.toLowerCase();
+  if(k==='q'){e.preventDefault();e.stopPropagation();sl29TabMove(-1)}
+  else if(k==='e'){e.preventDefault();e.stopPropagation();sl29TabMove(1)}
+  else if(k>='1'&&k<='5'){e.preventDefault();e.stopPropagation();
+   sl29Tab=SL29_TABS[+k-1][0];sl29Sel=0;sl29Render()}
+  else if(k==='arrowdown'||k==='s'){e.preventDefault();e.stopPropagation();
+   const n=sl29Buttons().length;if(n)sl29Sel=(sl29Sel+1)%n;sl29ApplySel()}
+  else if(k==='arrowup'||k==='w'){e.preventDefault();e.stopPropagation();
+   const n=sl29Buttons().length;if(n)sl29Sel=(sl29Sel-1+n)%n;sl29ApplySel()}
+  else if(k==='enter'||k===' '){e.preventDefault();e.stopPropagation();
+   if(!e.repeat){const b=sl29Buttons()[sl29Sel];if(b)b.click()}}
+  else if(k==='escape'||k==='b'){e.preventDefault();e.stopPropagation();
+   sl29Close()}
+ }catch(err){}
+},true);
+try{const _pp29=padPoll;padPoll=function(){
+ try{
+  if(sl29El){
+   let gp=null;
+   try{gp=typeof padPick==='function'?padPick():null}catch(e){}
+   if(!gp){const L=navigator.getGamepads?navigator.getGamepads():[];
+    for(const p of L)if(p&&p.connected){gp=p;break}}
+   if(gp&&gp.buttons){
+    const b=i=>!!(gp.buttons[i]&&gp.buttons[i].pressed);
+    const edge=i=>b(i)&&!sl29PadPrev[i];
+    if(edge(3))sl29TabMove(-1);       /* L1 intern slot 3 */
+    if(edge(4))sl29TabMove(1);        /* R1 intern slot 4 */
+    const n=sl29Buttons().length;
+    if((edge(15)||edge(9))&&n){sl29Sel=(sl29Sel+1)%n;sl29ApplySel()} /* d-pad ner/höger intern */
+    if((edge(12)||edge(8))&&n){sl29Sel=(sl29Sel-1+n)%n;sl29ApplySel()}/* d-pad upp/vänster */
+    if(edge(0)||edge(10)){const btn=sl29Buttons()[sl29Sel];if(btn)btn.click()} /* A/X intern */
+    if(edge(1))sl29Close();           /* B/Cirkel */
+    sl29PadPrev=Array.prototype.map.call(gp.buttons,x=>!!(x&&x.pressed));
+   }
+   return; /* kontrollen styr förrådet, inte gubben */
+  }else sl29PadPrev=[];
+ }catch(e){}
+ return _pp29.apply(this,arguments)}}catch(e){}
+/* --- interact vid förrådslådan --- */
+try{const _fa29=findAct;findAct=function(){
+ try{
+  if(hero&&P.dead<=0&&Z){
+   const hi=inHouse();
+   if(hi>=0&&Math.hypot(6*T-P.x,9*T-P.y)<118){
+    const entry=sl25HouseBase(hi);
+    if(entry&&sl25IsOwnBase(hi)){
+     if(SL2.baseLocked)
+      return{k:'sl',l:'🔒 Förrådet — basen är låst',
+       f:()=>msg('🔒 Basen är låst (hela laget dog). Rensa huset och '
+        +'starta generatorn för att öppna förrådet igen.')};
+     return{k:'sl',l:'📦 Öppna förrådet (delat med laget · '
+      +sl29Total(SL2.store)+' saker)',
+      f:()=>sl29Open('own',hi)};
+    }
+    if(entry&&!sl25IsOwnBase(hi)){
+     if(!raidOpen())
+      return{k:'sl',l:'🛡️ '+entry.name+'s förråd — skyddat till 20:00',
+       f:()=>msg('🛡️ Förrådet är skyddat utanför plundringstid. '
+        +'Du ser lådan, men den kan bara öppnas/plundras '
+        +'20:00–22:30 (och barrikaderna måste brytas först).')};
+     if(sl25RaidBarr(entry)>0)
+      return _fa29.apply(this,arguments); /* bryt barrikad-flödet */
+     return{k:'sl',l:'🏴‍☠️ Plundra förrådet · plundringstid',
+      f:()=>sl29Open('raid',hi)};
+    }
+   }
+  }
+ }catch(e){}
+ return _fa29.apply(this,arguments)}}catch(e){}
+/* --- fysisk förrådslåda/hylla i basen, synlig för ALLA --- */
+try{const _dmi29=drawMobIcons;drawMobIcons=function(){
+ const r=_dmi29.apply(this,arguments);
+ try{
+  const hi=typeof inHouse==='function'?inHouse():-1;
+  if(hi<0||typeof g==='undefined')return r;
+  const entry=sl25HouseBase(hi);
+  if(!entry&&SL2.baseHouse!==hi)return r; /* bara baser har förråd */
+  const own=sl25IsOwnBase(hi);
+  const st=own?sl29NormStore(SL2.store):sl29RaidStoreOf(entry);
+  const total=sl29Total(st);
+  const x=6*T,y=9*T,tm=performance.now()/1000;
+  g.save();g.translate(x,y);
+  /* skugga + hyllstomme */
+  g.fillStyle='rgba(0,0,0,.42)';
+  g.beginPath();g.ellipse(0,16,52,13,0,0,7);g.fill();
+  g.fillStyle='#4a3421';g.fillRect(-46,-64,92,78);
+  g.fillStyle='#5d4229';g.fillRect(-46,-64,92,8);
+  g.strokeStyle='rgba(20,11,6,.85)';g.lineWidth=2.4;
+  g.strokeRect(-46,-64,92,78);
+  /* tre hyllplan med saker efter innehåll */
+  const kinds=SL29_KEYS.filter(k=>(st[k]|0)>0).slice(0,9);
+  for(let shelf=0;shelf<3;shelf++){
+   const sy=-34+shelf*26;
+   g.fillStyle='#6e4f30';g.fillRect(-42,sy,84,6);
+   g.fillStyle='rgba(255,255,255,.12)';g.fillRect(-42,sy,84,2);
+   for(let i=0;i<3;i++){
+    const k=kinds[shelf*3+i];
+    if(k){g.save();g.translate(-27+i*27,sy-11);g.scale(.62,.62);
+     try{slDrawThing(g,k)}catch(e){}g.restore()}
+   }
+  }
+  /* vapen lutade mot hyllan */
+  if(st.weapons.length){
+   g.strokeStyle='#8a6a42';g.lineWidth=6;g.lineCap='round';
+   g.beginPath();g.moveTo(38,14);g.lineTo(52,-38);g.stroke();
+   g.fillStyle='#c9a86a';g.beginPath();
+   g.ellipse(53,-42,7,10,.5,0,7);g.fill();
+  }
+  /* låda framför hyllan */
+  g.fillStyle='#7a5a34';g.fillRect(-30,2,60,20);
+  g.strokeStyle='rgba(20,11,6,.8)';g.lineWidth=2;
+  g.strokeRect(-30,2,60,20);
+  g.beginPath();g.moveTo(-30,2);g.lineTo(30,22);
+  g.moveTo(30,2);g.lineTo(-30,22);g.stroke();
+  /* lås / plundringsläge */
+  const locked=!own&&!raidOpen();
+  g.font='15px system-ui';g.textAlign='center';
+  g.fillText(locked?'🔒':(!own&&raidOpen()?'🏴‍☠️':'📦'),0,-70);
+  /* skylt med innehållsindikator */
+  const label='📦 Förråd · '+total+' saker'
+   +(own?'':locked?' · skyddat till 20:00':' · PLUNDRA!');
+  g.font='800 12.5px system-ui';
+  const wdt=g.measureText(label).width+16;
+  g.fillStyle='rgba(12,10,7,.82)';
+  g.beginPath();
+  if(g.roundRect)g.roundRect(-wdt/2,-96,wdt,20,9);
+  else g.rect(-wdt/2,-96,wdt,20);
+  g.fill();
+  g.strokeStyle=locked?'rgba(140,200,255,.7)'
+   :(!own?'rgba(255,120,90,.85)':'rgba(255,214,106,.8)');
+  g.lineWidth=1.6;g.stroke();
+  g.fillStyle='#ffe9c4';g.fillText(label,0,-82);
+  /* mjuk glöd så den syns i mörker */
+  g.globalAlpha=.16+.06*Math.sin(tm*2.4);
+  g.fillStyle='#ffd97a';g.beginPath();
+  g.ellipse(0,-24,58,44,0,0,7);g.fill();
+  g.restore();
+ }catch(e){}
+ return r}}catch(e){}
+window.SL29={open:sl29Open,close:sl29Close,tab:()=>sl29Tab,
+ tabMove:sl29TabMove,total:()=>sl29Total(SL2.store),
+ putItem:sl29PutItem,takeItem:sl29TakeItem,
+ putWeapon:sl29PutWeapon,takeWeapon:sl29TakeWeapon,
+ state:()=>({store:JSON.parse(JSON.stringify(sl29NormStore(SL2.store))),
+  total:sl29Total(SL2.store),open:!!sl29El,tab:sl29Tab,
+  mode:sl29Ctx?sl29Ctx.mode:null})};
+
+
+
+/* --- v29 BLOD UNDER FIGURER (Robin: blod på mark/vägg ska inte
+   ligga över spelaren i overlay). Markblod/pölar/spår/lik/
+   landade delar ritas i världslagret (v10Under, före figurerna),
+   väggblod på väggen bakom figurer. Bara flygande blodpartiklar
+   och flygande delar ritas kort över. --- */
+function sl29DrawPart(p){
+ g.save();g.translate(p.x,p.y);g.rotate(p.ang);g.lineCap='round';
+ g.fillStyle='rgba(74,8,12,.6)';g.beginPath();
+ g.ellipse(0,5,p.k==='arm'?20:13,p.k==='arm'?7:6,0,0,7);g.fill();
+ if(p.k==='jaw'){
+  g.strokeStyle='#e6dcc2';g.lineWidth=5;
+  g.beginPath();g.arc(0,0,11,.25,Math.PI-.25);g.stroke();
+  g.fillStyle='#f2ecd8';
+  for(let i=0;i<6;i++){const a=.45+i*.42;
+   g.fillRect(Math.cos(a)*10-1.6,Math.sin(a)*10-4,3.2,5)}
+  g.fillStyle='rgba(140,16,24,.85)';g.beginPath();
+  g.ellipse(0,3,8,4,0,0,7);g.fill();
+ }else{
+  g.strokeStyle='#46543a';g.lineWidth=10;
+  g.beginPath();g.moveTo(-17,0);g.lineTo(8,2);g.stroke();
+  g.fillStyle='#5a0a12';g.beginPath();g.arc(-18,0,6,0,7);g.fill();
+  g.strokeStyle='#7a8a62';g.lineWidth=5;
+  for(let i=-1;i<=1;i++){g.beginPath();g.moveTo(9,2);
+   g.lineTo(19,2+i*5);g.stroke()}
+  g.fillStyle='#7a8a62';g.beginPath();g.arc(10,2,5.5,0,7);g.fill();
+ }
+ g.restore();
+}
+function sl29GroundBlood(){
+ try{
+  if(typeof g==='undefined'||!Z||!P)return;
+  const now=Date.now();
+  /* v27 blodfläckar mark+vägg (bakom figurer) */
+  for(const s of SL2.blood27)
+   if(s.z===Z.z&&Math.abs(s.x-P.x)<900&&Math.abs(s.y-P.y)<640)
+    sl27DrawBloodStain(s);
+  const hi=inHouse();
+  if(hi>=0){const e=sl27House(hi);
+   for(const s of e.blood)sl27DrawBloodStain(s)}
+  /* stänk på marken */
+  for(const s of slStains){
+   const a=Math.max(0,.5*(1-(now-s.t0)/s.life));
+   if(a<=0)continue;
+   g.fillStyle='rgba(74,8,12,'+a+')';
+   g.beginPath();g.ellipse(s.x,s.y,s.r*1.7,s.r*.7,0,0,7);g.fill();
+  }
+  /* knockade zombies blodpöl under kroppen */
+  for(const m of mobs)if(m&&m.t<=1&&!m.dead&&sl28Down(m)){
+   g.fillStyle='rgba(90,6,12,.55)';g.beginPath();
+   g.ellipse(m.x,m.y+8,30,11,0,0,7);g.fill();
+  }
+  /* fallna zombies: pöl + kropp under fötter */
+  for(const c of slCorpses){
+   const age=(now-c.t0)/1000;
+   const fall=Math.min(1,age/.65),fe=1-Math.pow(1-fall,3);
+   const fade=age>5?Math.max(0,1-(age-5)/1.5):1;
+   if(fade<=0)continue;
+   g.save();g.globalAlpha=fade;
+   const pr=10+Math.min(26,age*7);
+   g.fillStyle='rgba(64,6,10,.55)';
+   g.beginPath();g.ellipse(c.x+Math.cos(c.ang)*16,c.y+6,pr,pr*.42,c.ang,0,7);g.fill();
+   g.translate(c.x,c.y);g.rotate(c.ang+Math.PI/2);
+   g.scale(1,1-.72*fe);g.translate(0,-6*fe);
+   const tw=age<1.4?Math.sin(age*22)*2.2*(1-age/1.4):0;
+   g.fillStyle='#3d4a2b';
+   g.beginPath();g.ellipse(tw,-24,12,20,0,0,7);g.fill();
+   g.fillStyle='#4a5a36';
+   g.beginPath();g.arc(tw,-50,8.5,0,7);g.fill();
+   g.strokeStyle='#3d4a2b';g.lineCap='round';g.lineWidth=6;
+   for(const sd of[-1,1]){
+    const fl=age<.8?Math.sin(age*26+sd*2)*14*(1-age/.8):sd*4;
+    g.beginPath();g.moveTo(sd*9,-34);g.lineTo(sd*24,-22+fl);g.stroke();
+    g.beginPath();g.moveTo(sd*6,-8);g.lineTo(sd*11,8+fl*.4);g.stroke();
+   }
+   g.fillStyle='rgba(90,10,14,.8)';
+   g.beginPath();g.ellipse(tw,-30,6,9,0,0,7);g.fill();
+   g.restore();
+  }
+  /* avhuggna delar på marken under fötter */
+  for(const p of sl28Parts)if(p.landed)sl29DrawPart(p);
+ }catch(e){}
+}
+try{const _vu29=v10Under;v10Under=function(tm){
+ const r=_vu29.apply(this,arguments);
+ sl29GroundBlood();
+ return r}}catch(e){}
+window.SL29groundBlood=sl29GroundBlood;
 
 })();
