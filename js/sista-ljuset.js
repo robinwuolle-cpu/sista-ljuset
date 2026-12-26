@@ -275,6 +275,7 @@ try{const _fa=findAct;findAct=function(){
 try{const _da=doAct;doAct=function(){if(typeof ACT!=='undefined'&&ACT&&ACT.k==='sl'){ACT.f();return}return _da.apply(this,arguments)}}catch(e){}
 try{const _hp=hurtP;hurtP=function(d,pvp,src,dot){
  const before=P?P.hp:0;
+ if(!dot&&window.SLblocking&&window.SLblocking()&&(SL2.stam??100)>0)d*=.35;
  if(!pvp&&!dot&&SL2.cloth>0&&typeof mobs!=='undefined'&&mobs.some(m=>!m.dead&&m.t<=1&&Math.hypot(m.x-P.x,m.y-P.y)<95))d=d*(1-.12*SL2.cloth);
  const r=_hp.call(this,d,pvp,src,dot);
  try{if(!dot&&!slBiting&&typeof mobs!=='undefined'&&mobs.some(m=>!m.dead&&m.t===1&&Math.hypot(m.x-P.x,m.y-P.y)<95)&&P.hp<before){
@@ -348,7 +349,8 @@ function drawHUD(){
    +'<button class="slBar" data-sl="med" aria-label="Infektion, ta medicin"><span class="ic">☣</span><span class="slTr"><span class="slFl"></span></span></button>'
    +'</div>'
    +'<button id="slClock" aria-label="Plundringstid och bas"></button>'
-   +'<div id="slGrab" hidden>⚠️ Zombien greppar dig — knuffa eller spring loss!</div>'
+   +'<button class="slBar" data-sl="stam" aria-label="Ork, block"><span class="ic">⚡</span><span class="slTr"><span class="slFl"></span></span></button>'
+   +'<div id="slGrab" hidden>⚠️ Zombien greppar dig — Tryck BLOCK! (eller spring loss)</div>'
    +'<div id="slWep"></div>';
   const bars=document.querySelector('.bars');
   const xp=bars?bars.querySelector('.xp'):null;
@@ -372,13 +374,15 @@ function drawHUD(){
   const pct=Math.max(0,Math.min(100,v)),fl=b.querySelector('.slFl');
   if(fl){fl.style.width=pct+'%';fl.style.background=col}
   b.classList.toggle('warn',!!warn);
-  b.title={food:'Hunger ',water:'Törst ',med:'Infektion '}[k]+Math.round(v)+'%';};
+  b.title={food:'Hunger ',water:'Törst ',med:'Infektion ',stam:'Ork '}[k]+Math.round(v)+'%';};
  bar('food',SL2.hunger,SL2.hunger<15?'#ff5a4d':SL2.hunger<30?'#ffd23d':'#e8a33d',SL2.hunger<15);
  bar('water',SL2.thirst,SL2.thirst<15?'#ff5a4d':SL2.thirst<30?'#ffd23d':'#4db6e8',SL2.thirst<15);
+ bar('stam',SL2.stam??100,(SL2.stam??100)<25?'#ff5a4d':'#7ad06a',(SL2.stam??100)<25);
  bar('med',SL2.inf,SL2.inf>=75?'#ff5a4d':SL2.inf>=40?'#ffd23d':'#8fd14a',SL2.inf>=75);
  if(slBars.med)slBars.med.style.display=SL2.inf>0?'':'none';
  const wepEl=hudEl.querySelector('#slWep');if(wepEl){const w=SLWEAPONS[SL2.weapon.k]||SLWEAPONS.hander;
-  wepEl.textContent=w.icon+' '+w.n+(SL2.weapon.k==='hander'?'':' '+Math.round(SL2.weapon.dur)+'%')
+  wepEl.style.display=SL2.weapon.k==='hander'?'none':'';
+  wepEl.textContent=w.icon+' '+w.n+' '+Math.round(SL2.weapon.dur)+'%'
    +(w.ammo==='arrows'?' · pilar '+SL2.arrows:w.ammo==='ammo'?' · ammo '+SL2.ammo:'')}
  if(slClock){slClock.textContent=raidOpen()?'⚠️🕗 20:00–22:30':'🕗 20:00–22:30';
   slClock.style.borderColor=raidOpen()?'#ff5a4d':'rgba(255,210,120,.4)';
@@ -445,7 +449,7 @@ try{lindWell=function(){}}catch(e){}
 /* v6 vapen/försvar (Robin): händer/knuff, närstrid, tysta bågar, högljudda skjutvapen.
    Inga zombie ranged, inga spells/klasser. Vapen slits, ljud lockar zombies. */
 const SLWEAPONS={
- hander:{n:'Händer',icon:'✊',dmg:.45,cd:.38,rng:52,knock:110,noise:0,wear:0,d:'knuffar zombies bakåt, svag skada'},
+ hander:{n:'Attack',icon:'✊',dmg:.45,cd:.38,rng:52,knock:110,noise:0,wear:0,d:'knuffar zombies bakåt, svag skada'},
  kniv:{n:'Kniv',icon:'🔪',dmg:.85,cd:.3,rng:54,knock:30,noise:0,wear:1.2,d:'snabb, tyst, kort räckvidd'},
  kofot:{n:'Kofot',icon:'🪝',dmg:.95,cd:.45,rng:60,knock:70,noise:60,wear:.7,d:'öppnar låsta skåp/förråd för extra material'},
  tra:{n:'Baseballträ',icon:'🏏',dmg:1.15,cd:.55,rng:66,knock:190,noise:40,wear:1,d:'knuffar hårt, skapar avstånd'},
@@ -465,7 +469,7 @@ function slNoise(rad){
 function slWear(w){
  if(!w.wear)return;
  SL2.weapon.dur-=w.wear*(SL2.book>0?.7:1);
- if(SL2.weapon.dur<=0){msg(w.n+' gick sönder! Du slåss med händerna — hitta ett nytt vapen.');
+ if(SL2.weapon.dur<=0){msg(w.n+' gick sönder! Attackknappen knuffar/slår tills du hittar ett nytt vapen.');
   SL2.weapon={k:'hander',dur:100}}
  saveSL();
 }
@@ -573,6 +577,63 @@ setInterval(()=>{
   });
  }catch(e){}
 },700);
+
+/* v10 BLOCK (Robin): tryck BLOCK i greppfönstret bryter greppet utan infektion.
+   Block minskar klösskada men kostar ork/stamina — går inte att hålla för evigt. */
+SL2.stam=SL2.stam??100;
+let slBlocking=false,slBlockHeld=false;
+window.SLblocking=()=>slBlocking&&(SL2.stam??100)>0;
+window.SLstam=()=>SL2.stam;
+function slBreakGrab(){
+ const now=Date.now();
+ if(slGrabT<=.25||now<slGrabCd)return false;
+ if((SL2.stam??100)<10){msg('Orken är slut — BLOCK orkar inte bryta greppet! Spring!');return false}
+ SL2.stam=Math.max(0,SL2.stam-25);slGrabT=0;slGrabCd=now+3500;
+ const grabEl=hudEl?hudEl.querySelector('#slGrab'):null;if(grabEl)grabEl.hidden=true;
+ if(typeof mobs!=='undefined')for(const m of mobs){
+  if(m.dead||m.t>1||Math.hypot(m.x-P.x,m.y-P.y)>=130)continue;
+  const a=Math.atan2(m.y-P.y,m.x-P.x);
+  for(let i=0;i<7;i++)move(m,Math.cos(a)*20,Math.sin(a)*20,1)}
+ msg('BLOCK! Du knuffade zombien tillbaka och bröt greppet — ingen infektion. Ork '+Math.round(SL2.stam)+'%');
+ try{snd('ready')}catch(e){}saveSL();drawHUD();return true;
+}
+window.SLblockPress=function(){slBlockHeld=true;slBlocking=true;slBreakGrab()};
+window.SLblockRelease=function(){slBlockHeld=false;slBlocking=false};
+try{const _par=parry;parry=function(){window.SLblockPress();
+ setTimeout(()=>{if(!slBlockHeld)slBlocking=false},350)}}catch(e){}
+(function slBlockInit(){
+ const b=document.querySelector('#bPar');if(!b){setTimeout(slBlockInit,500);return}
+ b.setAttribute('aria-label','BLOCK');b.title='BLOCK (R / handkontroll LB)';
+ b.style.display=''; /* befintliga block-knappen, vanlig plats, flyttas inte */
+ const on=e=>{e.preventDefault();e.stopPropagation();window.SLblockPress()};
+ const off=e=>{e.preventDefault();window.SLblockRelease()};
+ b.addEventListener('pointerdown',on,true);b.addEventListener('touchstart',on,{capture:true,passive:false});
+ b.addEventListener('pointerup',off,true);b.addEventListener('pointercancel',off,true);
+ b.addEventListener('touchend',off,{capture:true,passive:false});
+ addEventListener('keydown',e=>{if(e.repeat)return;
+  if(e.key.toLowerCase()==='r'||e.key==='Shift')window.SLblockPress()});
+ addEventListener('keyup',e=>{if(e.key.toLowerCase()==='r'||e.key==='Shift')window.SLblockRelease()});
+})();
+setInterval(()=>{
+ try{
+  if(!hero||!P||P.dead>0)return;
+  /* handkontroll LB (knapp 10) hållen = block */
+  try{const gp=navigator.getGamepads&&[...navigator.getGamepads()].find(g=>g&&g.connected);
+   if(gp&&gp.buttons[10]){if(gp.buttons[10].pressed&&!slBlockHeld)window.SLblockPress();
+    else if(!gp.buttons[10].pressed&&slBlockHeld&&!document.querySelector('#bPar:active'))window.SLblockRelease()}}catch(e){}
+  const near=(typeof mobs!=='undefined')?mobs.filter(m=>!m.dead&&m.t<=1&&Math.hypot(m.x-P.x,m.y-P.y)<130).length:0;
+  if(slBlocking){
+   if(slGrabT>.25)slBreakGrab();
+   SL2.stam=Math.max(0,(SL2.stam??100)-(near>=2?4.2:2.8)); /* ~28-42 ork/s hållen */
+   if(SL2.stam<=0){slBlocking=false;msg('Orken är slut — BLOCK faller!')}
+  }else SL2.stam=Math.min(100,(SL2.stam??100)+1.8);
+  const b=document.querySelector('#bPar');
+  if(b){b.style.boxShadow=slBlocking?'0 0 0 3px #7ad06a,0 0 22px #7ad06a':'';
+   b.style.opacity=(SL2.stam??100)<10?.55:1}
+  if(hudEl)drawHUD();
+ }catch(e){}
+},100);
+
 /* v7 bettregel 1 (Robin): klösning skadar utan infektion; bett bara vid grepp */
 setInterval(()=>{
  try{
@@ -593,8 +654,8 @@ setInterval(()=>{
   }else slGrabT=Math.max(0,slGrabT-.2); /* rör du dig/knuffar dig loss bryts greppet */
   if(grabEl)grabEl.hidden=slGrabT<=.25;
   if(slGrabT>.25&&now-slGrabWarn>3500){slGrabWarn=now;
-   msg('Zombien greppar dig — knuffa eller spring loss innan den biter!')}
-  if(slGrabT>=1.3){
+   msg('Zombien greppar dig — Tryck BLOCK innan den biter!')}
+  if(slGrabT>=3.0){
    slGrabT=0;slGrabCd=now+4500;if(grabEl)grabEl.hidden=true;
    SL2.inf=Math.min(100,SL2.inf+18);
    slBiting=1;try{hurtP(6,false)}catch(e){}slBiting=0;

@@ -1,5 +1,13 @@
 # Arbetslogg · Sista Ljuset
 
+## v10 — 2026-12-26 · Muse (Baxter) · BLOCK mot zombie-grepp
+- Robin: om en zombie greppar ska man kunna trycka block-knappen. Befintliga block-knappen från Mörkervalv-motorn används på sin vanliga plats i HUD/kontroller — ingen ny knapp, ingen flytt (R/Shift på PC, LB knapp 10 på handkontroll), varningstexten säger "Tryck BLOCK!".
+- Tryck i greppfönstret: bryter greppet, knuffar zombies tillbaka, ingen infektion, kostar 25 ork. För sent/utan block = bett som förut. Ork under 10 kan inte bryta greppet.
+- Hållen block minskar klösskada till 35 % men tömmer ork ~28/s (42/s omringad av 2+), ork regenererar när man inte blockerar. Ork-stapel ⚡ uppe till vänster.
+- Testat: grepp+block i tid = ingen infektion, grepp utan block = bett, block mot klösning minskar skada, hållen block tömmer ork.
+- Händer borttaget (Robins beslut): ingen Händer-knapp/vapenval/text i HUD eller menyer. Attackknappen är enda attacken obeväpnad (knuff/slag under huven), vapen-pill visas bara för riktiga vapen. Greppfönstret förlängt så BLOCK hinns med även omringad.
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 10), index.html (?v=10), version.json, LOGG.md
+
 ## v9 — 2026-12-26 · Muse (Baxter) · Kropp/bag kvar exakt 20 minuter
 - Robin preciserade: loot/kropp/bag försvinner efter exakt 20 minuter från dödstillfället om den inte plockats upp/plundrats. Tiden räknas från döden (corpse.t) och resetas inte av omladdning/utloggning.
 - Pilen visar avstånd i meter + nedräkning mm:ss, blir röd/pulserande med "sista minuten!" under 60 s kvar. Vid 0 försvinner kropp/bag och pil, med meddelande. Etiketten vid kroppen visar också nedräkningen.
