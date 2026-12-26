@@ -1,3 +1,11 @@
+## v22 — 2026-12-26 (Muse/Baxter) · AKUTFIX NaN-hp + osynlig skada
+- Robin skärmbild v21 17:16: Eira nivå 9 natt, HP NaN/120, -14/-0/-25 HP utan synlig zombie, svärd equipat.
+- Rotorsak: inbrottszombien (och kluster-breach-fake) skapades som handgjort objekt utan dmg/sp → mobAI hurtP(undefined) → dd=NaN → P.hp=NaN, pop "-0 HP". Sedan slog riktiga zombies (-14 natt lv4, -25 kluster) på NaN-hp.
+- Fix: fake-mobs har dmg/sp/acd/xp. Guard ytterst i hurtP/heal: icke-ändlig/≤0 skada blockeras, tak 80, P.hp alltid ändlig 0–120, NaN-hp migreras till fullt vid laddning. SL2 hunger/törst/infektion/ork/räknare + jeep bensin/skick/position saneras var 250 ms. Fantasy-DoT (poison/burn/silence/freeze/fear/dazed) tas bort — infektion är SL2.inf.
+- Ingen osynlig skada: icke-PvP-skada kräver synlig zombie ≤135 px med fri sikt eller bett; annars blockeras och loggas i SLlastBlocked. Varje skada märks med källa i meddelande (Zombie klösning/Zombiekluster/bett/annan spelare). Mob-sanering i Älvudden: bara t≤1-zombies, ändliga fält, dmg-tak, zombie fast i vägg knuffas ut eller avagggrar.
+- Machete basform Svärd→Dolk + namn migreras; gear-städning körs igen.
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 22), index.html (?v=22), version.json, LOGG.md.
+
 ## v21 — 2026-12-26 (Muse/Baxter) · Pilar återanvändbara + aim med streckad linje, diskretare kontroll-hint
 - Robin 16:09: pilar ska kunna återanvändas från kropp/mark; aim med streckad linje via mus, R2 på kontroll, touch-lösning osäker. Tillägg 16:11: kontroll-tooltip lite i vägen, gör den transparent.
 - Pilar/armborstskäktor: träff fastnar synligt i zombie/spelare i skottriktningens vinkel och följer kroppen; miss fastnar i vägg/mark; 25% chans att gå sönder mot vägg (sten/metall). Plocka tillbaka med interact (pil upp/touch/F) från död kropp, vägg och mark — levande zombie går inte att plocka från. Skjutande förbrukar, återplockning ger tillbaka, antal på attackknappen som förut. Gamla 50%-återanvändningen direkt vid skott borttagen.

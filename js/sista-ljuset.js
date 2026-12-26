@@ -726,7 +726,7 @@ setInterval(()=>{
   if(slGrabT>=3.0){
    slGrabT=0;slGrabCd=now+4500;if(grabEl)grabEl.hidden=true;
    SL2.inf=Math.min(100,SL2.inf+18);
-   slBiting=1;try{hurtP(6,false)}catch(e){}slBiting=0;
+   slBiting=1;window.SLbiting=1;try{hurtP(6,false)}catch(e){}slBiting=0;
    msg('Zombie-bett! Infektion '+Math.round(SL2.inf)+'% — grön silhuett, ta medicin.');
    try{snd('hurt')}catch(e){}
    for(const m of near){const a=Math.atan2(m.y-P.y,m.x-P.x);
@@ -1491,7 +1491,7 @@ setInterval(()=>{
    med tydlig knapp i väskan, syns i handen i 18 vinklar + för andra via
    lk.slWep, attackknappen visar vapnets ikon + skick-%, ingen separat pill. */
 const SLW_BASE={kniv:'Dolk',kofot:'Klubba',tra:'Klubba',hammare:'Klubba',
- yxa:'Yxa',machete:'Svärd',bage:'Båge',armborst:'Båge',pistol:'Stav',
+ yxa:'Yxa',machete:'Dolk',bage:'Båge',armborst:'Båge',pistol:'Stav',
  hagel:'Stav',gevar:'Stav'};
 if(!Array.isArray(SL2.weapons))SL2.weapons=[];
 function slWepItem(k,dur){
@@ -2607,7 +2607,7 @@ setInterval(()=>{
     try{
      const src=(typeof slOutMobs!=='undefined'&&slOutMobs&&
       slOutMobs.find(m=>m&&!m.dead))||null;
-     const m=src?Object.assign({},src):{t:1,lv:2,hp:60,mhp:60,r:14,ph:0,db:{}};
+     const m=src?Object.assign({},src):{t:1,lv:2,hp:60,mhp:60,r:14,ph:0,db:{},dmg:9,sp:52,acd:.4,xp:11,aggro:1};
      m.dead=0;m.aggro=1;
      if(slBreach.winHp<=0){const w=slHouseWindows(slBreach.house)[0];
       if(w&&w.wall==='vast'){m.x=3.7*T;m.y=w.y*T}
@@ -3305,7 +3305,7 @@ setInterval(()=>{
    slOutMobs.sort((a,b2)=>(a.slCluster?1:0)-(b2.slCluster?1:0));
    if(!slOutMobs.some(m=>m&&!m.dead&&!m.slCluster)){
     const cl=slOutMobs.find(m=>m&&m.slCluster);
-    slOutMobs.unshift({t:1,lv:3,hp:55,mhp:55,r:15,ph:1,db:{},aggro:1,
+    slOutMobs.unshift({t:1,lv:3,hp:55,mhp:55,r:15,ph:1,db:{},aggro:1,dmg:11,sp:52,xp:11,
      dead:0,x:cl?cl.x:P.x,y:cl?cl.y:P.y,hx:P.x,hy:P.y,acd:.4,
      slVar:SLZ_CLUSTER[slzHash('breach'+slBreach.house)%8][0]});
    }
@@ -3362,7 +3362,7 @@ setInterval(()=>{
    clusters.some(m=>Math.hypot(m.x-P.x,m.y-P.y)<130)){
    slzBiteGuard=now+4000;
    SL2.inf=Math.min(100,SL2.inf+10);
-   slBiting=1;try{hurtP(7,false)}catch(e){}slBiting=0;
+   slBiting=1;window.SLbiting=1;try{hurtP(7,false)}catch(e){}slBiting=0;
    msg('Klusterbett! Flera munnar — infektion '+Math.round(SL2.inf)
     +'% och extra skada. Ta medicin!');
    saveSL();drawHUD();
@@ -5032,5 +5032,89 @@ window.SLaim21=()=>({aim:{...window.SLAim},stuck:slStuckArrows.length,
  arrows:SL2.arrows,weapon:SL2.weapon.k,
  trace:window.SLAim.on?(()=>{const t=slTrace21(window.SLAim.ang);
   return t?{hit:t.hit,d:Math.round(t.d)}:null})():null});
+
+
+/* ===== v22 AKUTFIX (Robin skärmbild 17:16): HP NaN/120, -14/-0/-25 HP
+   utan synlig zombie, svärd equipat.
+   Rotorsak: inbrottszombien skapades som handgjort objekt UTAN dmg/sp.
+   mobAI anropade hurtP(undefined) -> dd=NaN -> P.hp=NaN och pop "-0 HP".
+   Sedan fortsatte riktiga zombies (-14 natt lv4, -25 kluster) slå på
+   NaN-hp. Fix: fake-mobs har dmg/sp (ovan) + guard ytterst här. ===== */
+const slFin=(v,f)=>{v=+v;return Number.isFinite(v)?v:f};
+let slDmgMsgT=0;window.SLlastBlocked=null;window.SLlastDmg=null;
+function slSanitize22(){
+ try{
+  for(const k of['hunger','thirst','inf','stam','skill','food','water','med','mat','book','ammo','arrows','cloth','fuelCan','barr'])
+   if(SL2[k]!=null)SL2[k]=Math.max(0,Math.min(k==='hunger'||k==='thirst'||k==='inf'||k==='stam'?100:9999,slFin(SL2[k],k==='hunger'||k==='thirst'||k==='stam'?60:0)));
+  if(Array.isArray(SL2.jeeps))for(const j of SL2.jeeps){j.fuel=Math.max(0,Math.min(100,slFin(j.fuel,35)));j.hp=Math.max(0,Math.min(100,slFin(j.hp,100)));j.x=slFin(j.x,START.x*T);j.y=slFin(j.y,START.y*T);j.a=slFin(j.a,0)}
+  if(typeof S!=='undefined'&&S){S.mhp=120;S.mmp=0;S.dmg=10;S.def=0;S.res=0}
+  if(typeof P!=='undefined'&&P){
+   if(!Number.isFinite(P.hp))P.hp=120; /* Robins NaN-hp migreras till fullt */
+   P.hp=Math.max(0,Math.min(120,P.hp));
+   if(!Number.isFinite(P.mp))P.mp=0;
+   if(P.db)for(const k of['poison','burn','silence','freeze','fear','dazed'])delete P.db[k]; /* fantasy-DoT bort: infektion är SL2.inf */
+  }
+  /* machete är inte ett svärd: migrera basform + namn */
+  try{if(typeof hero!=='undefined'&&hero){
+   const fix=it=>{if(it&&it.slW==='machete'){it.b='Dolk';it.n='Machete'}};
+   if(hero.eq)Object.values(hero.eq).forEach(fix);
+   if(Array.isArray(hero.bag))hero.bag.forEach(fix);
+  }}catch(e){}
+  /* mob-sanering i Älvudden: bara zombies, alla fält ändliga */
+  try{if(typeof mobs!=='undefined'&&Array.isArray(mobs)&&typeof Z!=='undefined'&&Z
+      &&(Z.z==='lindbyn'||String(Z.z).startsWith('lindhus:'))){
+   for(let i=mobs.length-1;i>=0;i--){const m=mobs[i];
+    if(!m||m.t>1||m.arb||m.boss||m.wb||m.rare){mobs.splice(i,1);continue}
+    m.lv=Math.max(1,Math.min(5,slFin(m.lv,2)));
+    m.dmg=Math.max(1,Math.min(30,slFin(m.dmg,7*(1+.25*(m.lv-1))*(m.slCluster?2:1))));
+    m.sp=Math.max(10,Math.min(90,slFin(m.sp,m.slCluster?34:52)));
+    m.mhp=Math.max(10,slFin(m.mhp,60));m.hp=Math.max(0,Math.min(m.mhp,slFin(m.hp,m.mhp)));
+    m.x=slFin(m.x,P.x+300);m.y=slFin(m.y,P.y);m.hx=slFin(m.hx,m.x);m.hy=slFin(m.hy,m.y);
+    m.acd=slFin(m.acd,.5);m.r=slFin(m.r,m.slCluster?22:15);if(!m.db)m.db={};
+    /* zombie fast i vägg/husgeometri = osynlig angripare: knuffa ut eller avaggra */
+    try{if(!m.dead&&typeof blocked==='function'&&blocked(m.x,m.y,m.r)){
+     let ok=false;
+     for(let r=1;r<14&&!ok;r++)for(let a=0;a<8;a++){
+      const x=m.x+Math.cos(a*.785)*r*T*.5,y=m.y+Math.sin(a*.785)*r*T*.5;
+      if(!blocked(x,y,m.r)){m.x=x;m.y=y;ok=true;break}}
+     if(!ok)m.aggro=0;
+    }}catch(e){}
+   }
+  }}catch(e){}
+ }catch(e){}
+}
+window.SLsanitize22=slSanitize22;
+try{const _hp22=hurtP;hurtP=function(d,pvp,src,dot){
+ slSanitize22();
+ if(!Number.isFinite(+d)||+d<=0){window.SLlastBlocked={d:String(d),t:Date.now()};return 0}
+ d=Math.min(80,+d);
+ const before=P.hp;
+ /* ingen osynlig skada: icke-PvP kräver synlig zombie nära med fri sikt,
+    bett, eller överlevnad (hunger/törst/infektion tickar separat) */
+ let source=pvp?'En annan spelare':dot?'Gift/infektion':null;
+ if(!pvp&&!dot){
+  if(window.SLbiting)source='Zombie-bett';
+  else{
+   let best=null,bd=1e9;
+   try{for(const m of mobs){if(m.dead||m.t>1)continue;
+    const dd=Math.hypot(m.x-P.x,m.y-P.y);
+    if(dd<bd&&dd<135&&(typeof losClear!=='function'||losClear(m.x,m.y,P.x,P.y))){bd=dd;best=m}}}catch(e){}
+   if(best)source=best.slCluster?'Zombiekluster klösning':'Zombie klösning';
+   else{window.SLlastBlocked={d,t:Date.now(),why:'ingen synlig källa'};return 0}
+  }
+ }
+ const r=_hp22.call(this,d,pvp,src,dot);
+ if(!Number.isFinite(P.hp))P.hp=Math.max(0,before-Math.min(before,d));
+ P.hp=Math.max(0,Math.min(120,P.hp));
+ const lost=Math.max(0,before-P.hp);
+ if(lost>0){window.SLlastDmg={source,amt:Math.round(lost),t:Date.now()};
+  if(Date.now()-slDmgMsgT>6000){slDmgMsgT=Date.now();
+   try{msg(source+' — du tog '+Math.round(lost)+' skada.')}catch(e){}}}
+ return r}}catch(e){}
+try{const _he22=heal;heal=function(f){if(!Number.isFinite(+f)||+f<=0)return;slSanitize22();
+ const r=_he22.apply(this,arguments);
+ if(!Number.isFinite(P.hp))P.hp=120;P.hp=Math.max(0,Math.min(120,P.hp));return r}}catch(e){}
+slSanitize22();try{slCleanGear()}catch(e){}
+setInterval(slSanitize22,250);
 
 })();
