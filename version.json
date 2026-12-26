@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 22,
- "version": 22,
- "label": "v22 — Akutfix: HP kan aldrig bli NaN, ingen osynlig skada",
- "note": "Akutfix efter Robins skärmbild med HP NaN/120 och skada utan synlig zombie. Rotorsaken var inbrottszombien som skapades utan skadevärde, så spelet räknade med ett ogiltigt tal och livet blev NaN, och sedan fortsatte riktiga zombies slå på det trasiga livet. Nu har inbrottszombien riktig skada och fart, allt liv, hunger, törst, infektion, bensin och bilskada kontrolleras så de aldrig kan bli ogiltiga tal, och ett trasigt NaN-liv lagas till fullt vid laddning. Skada utan synlig källa blockeras: varje träff ska komma från en zombie du kan se, ett bett, en annan spelare eller hunger, törst och infektion, och spelet säger vad som skadade dig. Gamla fantasy-gift och andra Mörkervalv-effekter tas bort, zombies som fastnat i väggar knuffas ut så de syns, och macheten är inte längre ett svärd."
+ "v": 23,
+ "version": 23,
+ "label": "v23 — Inga zombie-taggar, health bar först efter träff, klustergrepp dödar",
+ "note": "Zombies har aldrig namn, nivå eller Natt-taggar över sig längre. En liten health bar visas bara en stund efter att du slagit eller skjutit på en zombie, så du ser hur skadad den är utan att skärmen fylls av staplar. Blir du omringad eller greppad av zombieklustret har du ett kort fönster att trycka BLOCK direkt. Lyckas du bryter du greppet och klustret knuffas bakåt. Missar du blocket drar klustret ner dig och du dör snabbt. NaN-fixarna från v22 gäller fortfarande: livet kan aldrig bli ett ogiltigt tal och ingen skada kommer från osynliga källor."
 }

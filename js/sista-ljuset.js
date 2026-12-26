@@ -5117,4 +5117,52 @@ try{const _he22=heal;heal=function(f){if(!Number.isFinite(+f)||+f<=0)return;slSa
 slSanitize22();try{slCleanGear()}catch(e){}
 setInterval(slSanitize22,250);
 
+
+/* ===== v23: inga namn/Natt-taggar, health bar först efter träff,
+   klustergrepp = blocka direkt eller dö ===== */
+try{const _hm23=hitMob;hitMob=function(m,d,o){
+ const hp0=m&&m.hp;const r=_hm23.apply(this,arguments);
+ try{if(m&&m.t<=1&&hp0>m.hp)m.slBarT=Date.now()+4000}catch(e){}
+ return r}}catch(e){}
+let slClusterGrabEnd=0,slClusterGrabCd=0;
+window.SLclusterGrab=()=>({end:slClusterGrabEnd,cd:slClusterGrabCd});
+setInterval(()=>{
+ try{
+  if(!hero||!P||P.dead>0||!document.body.classList.contains('playing')
+   ||typeof mobs==='undefined'||slInJeep>=0)return;
+  const now=Date.now();
+  const cl=mobs.find(m=>m.slCluster&&!m.dead&&Math.hypot(m.x-P.x,m.y-P.y)<105);
+  const many=mobs.filter(m=>!m.dead&&m.t<=1&&Math.hypot(m.x-P.x,m.y-P.y)<90).length;
+  const grabEl=hudEl?hudEl.querySelector('#slGrab'):null;
+  if(!slClusterGrabEnd&&(cl||many>=5)&&now>=slClusterGrabCd){
+   slClusterGrabEnd=now+1400;
+   msg('⚠️ '+(cl?'Zombieklustret':'Zombiesarna')+' greppar dig — BLOCKA NU eller du dör!');
+   try{snd('hurt')}catch(e){}
+  }
+  if(slClusterGrabEnd){
+   if(grabEl){grabEl.hidden=false;
+    grabEl.textContent='⚠️ GREPPAD — Tryck BLOCK NU! '
+     +Math.max(0,(slClusterGrabEnd-now)/1000).toFixed(1)+' s'}
+   if(window.SLblocking&&window.SLblocking()){
+    /* block i fönstret: bryt greppet, knuffa klustret bakåt, ork-kostnad */
+    slClusterGrabEnd=0;slClusterGrabCd=now+6000;slGrabT=0;
+    SL2.stam=Math.max(0,(SL2.stam??100)-45);
+    if(cl){const a=Math.atan2(cl.y-P.y,cl.x-P.x);
+     for(let i=0;i<6;i++)move(cl,Math.cos(a)*18,Math.sin(a)*18,1);
+     cl.acd=Math.max(cl.acd||0,1.6)}
+    if(grabEl)grabEl.hidden=true;
+    msg('BLOCK! Du bröt greppet i sista stund — spring!');
+    saveSL();drawHUD();return;
+   }
+   if(now>=slClusterGrabEnd){
+    slClusterGrabEnd=0;slClusterGrabCd=now+6000;
+    if(grabEl)grabEl.hidden=true;
+    msg('💀 '+(cl?'Zombieklustret':'Zombiesarna')
+     +' drog ner dig. Missat block mot ett grepp är döden.');
+    P.hp=0;die(false); /* snabb död, ingen NaN-odödlighet */
+   }
+  }
+ }catch(e){}
+},90);
+
 })();

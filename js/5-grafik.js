@@ -2087,14 +2087,11 @@ function draw(now){const tm=now/1000;FIGHI=(typeof GQ!=='function'||GQ()>=2)?1:0
      plattlösa ut. Arenabotar har egen platta i drawMob-wrappern och
      osynliga monster ska inte avslöjas av en platta. Plattor som
      krockar flyttas uppåt i steg. */
-  if(!m.dead&&!m.arb&&!m.ai&&!m.stealth){const w=m.wb?160:Math.min(230,Math.max(46,m.r*2.6));
-   g.fillStyle='#000c';g.fillRect(m.x-w/2-1,top-1,w+2,8);
-   g.fillStyle=m.el?'#f2d04a':'#c8102e';g.fillRect(m.x-w/2,top,w*Math.max(0,Math.min(1,m.hp/m.mhp)),6);
-   let _ty=top-6;for(let _i=0;_i<4;_i++){if(!_tags.some(q=>Math.abs(q.x-m.x)<95&&Math.abs(q.y-_ty)<16))break;_ty-=16}
-   _tags.push({x:m.x,y:_ty});
-   if(m.rare)tag(m.x,_ty,m.rare+' '+m.lv,m.wb?'#ff5a3a':'#ff8a1e');
-   else if(m.el)tag(m.x,_ty,'Mäster-'+MT[m.t].n.toLowerCase()+' '+m.lv,'#f2d04a');
-   else tag(m.x,_ty,MT[m.t].n+' '+m.lv,'#f3ead8',null,'700 12px "Alegreya Sans",sans-serif')}
+  /* Sista Ljuset v23: zombies har ALDRIG namn/nivå-tagg. Liten health bar
+     bara en stund efter att spelaren slagit/skjutit på dem (slBarT). */
+  if(!m.dead&&!m.arb&&!m.ai&&!m.stealth&&m.slBarT&&Date.now()<m.slBarT){const w=46;
+   g.fillStyle='#000c';g.fillRect(m.x-w/2-1,top-1,w+2,6);
+   g.fillStyle='#c8102e';g.fillRect(m.x-w/2,top,w*Math.max(0,Math.min(1,m.hp/m.mhp)),4)}
   {const ks=Object.keys(m.db).filter(k=>BFI[k]);if(ks.length){const sz=12,w=ks.length*(sz+2)-2,yy=top-24;ks.forEach((k,i)=>{const d=m.db[k];if(!d._m||d.t>d._m)d._m=d.t;bfDraw(g,m.x-w/2+sz/2+i*(sz+2),yy,sz,{k,t:d.t,max:d._m})})}}g.restore();}
  /* v208 · loot-labels: samlas här (urval/dekollision/underHud/LBL/_ly/_lw som förut) men
     RITAS i overlay-passet efter namnplattor och stridstexter — se lootLbl-loopen nedan.

@@ -1,3 +1,9 @@
+## v23 — 2026-12-26 (Muse/Baxter) · Inga zombie-taggar, bar efter träff, klustergrepp dödar
+- Robin skärmbild: klustret greppar, NaN HP (fixat v22), namn Zombie 1–4 + Natt-taggar + health bars överallt.
+- Zombies: aldrig namn/nivå/Natt/af2-taggar (5-grafik tag bort, 10-v11 v11Over av). Liten health bar (46 px) bara 4 s efter spelarens träff (hitMob sätter slBarT).
+- Klustergrepp: kluster ≤105 px eller ≥5 zombies ≤90 px startar 1,4 s blockfönster med varning/nedräkning. BLOCK i fönstret bryter greppet, knuffar klustret bakåt, kostar 45 ork, 6 s cooldown. Missat block = P.hp=0 + die() direkt.
+- Filer: js/sista-ljuset.js, js/5-grafik.js, js/10-v11.js (BUILD 23), index.html (?v=23), version.json, LOGG.md.
+
 ## v22 — 2026-12-26 (Muse/Baxter) · AKUTFIX NaN-hp + osynlig skada
 - Robin skärmbild v21 17:16: Eira nivå 9 natt, HP NaN/120, -14/-0/-25 HP utan synlig zombie, svärd equipat.
 - Rotorsak: inbrottszombien (och kluster-breach-fake) skapades som handgjort objekt utan dmg/sp → mobAI hurtP(undefined) → dd=NaN → P.hp=NaN, pop "-0 HP". Sedan slog riktiga zombies (-14 natt lv4, -25 kluster) på NaN-hp.
