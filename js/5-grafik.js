@@ -553,7 +553,7 @@ function drawHero(x,y,cls,race,lk,f,wk,sw,spin,hurt,dead,tm,ref){const c=CL[cls]
  const mapStow=mapAge==null?null:poseEase(mapAge/.24);
  const mapReach=mapStow==null?0:poseEase((mapAge-.27)/.32);
  const mapUnroll=mapStow==null?0:poseEase((mapAge-.55)/.31);
- const phone=lk.phone&&!dead&&!lk.gx&&!lk.rl&&!lk.pb&&!lk.sw&&!(sw>0)&&!(spin>0);
+ const phone=lk.phone&&!dead&&!lk.gx&&!lk.rl&&!(lk.pb||lk.slBlk)&&!lk.sw&&!(sw>0)&&!(spin>0);
  /* Mobilpose alltid lite pa sidan (Robin 2026-12-14 00:24): trekvarts-
     profil oavsett riktning peers ser, sa telefon+hander alltid syns.
     Forut tvingade wrappern i 11-start.js ren profil (+-0,42) dar
@@ -581,7 +581,7 @@ function drawHero(x,y,cls,race,lk,f,wk,sw,spin,hurt,dead,tm,ref){const c=CL[cls]
  }
  const spell=ref&&!dead&&!phone&&!swimming&&lk.sm?.[0]===cls?SpellMotion.sample(ref,lk.sm,tm):null;
  if(spell)SpellMotion.canvas(g,spell,Math.PI/2-f,14,SETG.lowfx);
- const mounted=!!(lk.mo&&!dead),sit=(em==='sitt'||(lk.gx==='herb'&&!dead))&&!mounted,sk=!!lk.sk&&!mounted&&!dead,run=mv&&!phone&&!rolling&&!swimming&&!spell&&!special&&!lk.pb&&!cc&&!sk&&!mounted&&!sit&&!(sw>0)&&!(spin>0)&&!em&&!dead,RL=run?.27*Math.min(1,Math.abs(Math.cos(f))*1.4):sk?-.65*Math.min(1,Math.abs(Math.cos(f))*1.4):0;
+ const mounted=!!(lk.mo&&!dead),sit=(em==='sitt'||(lk.gx==='herb'&&!dead))&&!mounted,sk=!!lk.sk&&!mounted&&!dead,run=mv&&!phone&&!rolling&&!swimming&&!spell&&!special&&!(lk.pb||lk.slBlk)&&!cc&&!sk&&!mounted&&!sit&&!(sw>0)&&!(spin>0)&&!em&&!dead,RL=run?.27*Math.min(1,Math.abs(Math.cos(f))*1.4):sk?-.65*Math.min(1,Math.abs(Math.cos(f))*1.4):0;
  let mountFront=null,mountTransform=null;
  if(mounted){
   if(fly)g.translate(0,-30+Math.sin(tm*3)*4);
@@ -630,7 +630,7 @@ function drawHero(x,y,cls,race,lk,f,wk,sw,spin,hurt,dead,tm,ref){const c=CL[cls]
   g.restore();
   g.translate(0,-2*roll);g.rotate((.08+.27*sv)*roll);g.scale(1,1-.12*roll);
  }
- if(lk.pb&&!dead){g.translate(0,2);g.scale(1,.93)}
+ if((lk.pb||lk.slBlk)&&!dead){g.translate(0,2);g.scale(1,.93)}
  if(ref?.leap&&!mounted&&!dead)g.scale(1,.94);
  if(spell){g.translate(spell.motion.lean*spell.weight*8,-spell.weight*2);g.rotate(spell.motion.yaw*spell.weight*.13)}
  const M0=g.getTransform();
@@ -793,7 +793,7 @@ function drawHero(x,y,cls,race,lk,f,wk,sw,spin,hurt,dead,tm,ref){const c=CL[cls]
   const guard=sv*sv;
   backA1+=(.95-backA1)*guard;backA2+=(1.5-backA2)*guard;
  }
- if(lk.pb&&!dead){backA1=1.22;backA2=2.1}
+ if((lk.pb||lk.slBlk)&&!dead){backA1=lk.slBlk?1.3:1.22;backA2=lk.slBlk?2.72:2.1} /* v19 egna armar korsade */
  if(cc==='freeze'){backA1=.12;backA2=.18}
  if(resting){backA1=-.42;backA2=-.26}
  if(mapStow!=null){backA1=-.22-.38*mapReach;backA2=-.21-2.36*mapReach}
@@ -815,7 +815,7 @@ function drawHero(x,y,cls,race,lk,f,wk,sw,spin,hurt,dead,tm,ref){const c=CL[cls]
     hugg, hoger dolk forsta halvan av svinget, vanster andra halvan,
     den andra armen cockad bakat under tiden. Idle/gang: bada dolkarna
     redo framfor kroppen, armarna pumpar mot varandra i gang. */
- if(dual&&!phone&&!swimming&&!spell&&!special&&!cc&&!lk.pb&&!em&&!sk&&!(spin>0)&&!mounted){
+ if(dual&&!phone&&!swimming&&!spell&&!special&&!cc&&!(lk.pb||lk.slBlk)&&!em&&!sk&&!(spin>0)&&!mounted){
   const wind=3.35-1.15*fz,stab=q=>q<.3?.35+(wind-.35)*(q/.3)*(q/.3):q<.65?wind+(.55-wind)*(1-Math.pow(1-(q-.3)/.35,3)):.55+(2.6-.55)*((q-.65)/.35);
   if(att&&melee){
    if(p<.5){a1=stab(p*2);backA1=wind-Math.sin(p*Math.PI)*.2}
@@ -834,7 +834,7 @@ function drawHero(x,y,cls,race,lk,f,wk,sw,spin,hurt,dead,tm,ref){const c=CL[cls]
  if(special&&(action==='kon'||action==='hj'||action==='tau')){
   a1=.35+1.85*special;a2=.8+1.5*special;wa=-.95-special*.63;
  }
- if(lk.pb&&!dead){a1=.48;a2=1.2;wa=-.92}
+ if((lk.pb||lk.slBlk)&&!dead){a1=lk.slBlk?1.12:.48;a2=lk.slBlk?2.58:1.2;wa=lk.slBlk?-1.45:-.92}
  if(cc==='freeze'){a1=.08;a2=.22}
  if(resting){a1=-.53;a2=-.38}
  if(lk.vaultBrush){a1=.1-.5*lk.vaultBrush;a2=.4+2.35*lk.vaultBrush}
@@ -843,10 +843,10 @@ function drawHero(x,y,cls,race,lk,f,wk,sw,spin,hurt,dead,tm,ref){const c=CL[cls]
   a1=.35-.68*pocket+1.04*mapReach;
   a2=.55-.43*pocket+2.42*mapReach;
  }
- const carry=!resting&&!dead&&!att&&!(spin>0)&&!phone&&!swimming&&!rolling&&!sk&&!em&&!GX&&!spell&&!special&&!cc&&!lk.pb;
+ const carry=!resting&&!dead&&!att&&!(spin>0)&&!phone&&!swimming&&!rolling&&!sk&&!em&&!GX&&!spell&&!special&&!cc&&!(lk.pb||lk.slBlk);
  const carryAngle=depth*1.1-(run?.92:.36)*sv;
  const playerRef=ref&&(ref===P||(typeof peers!=='undefined'&&peers.get(ref.id)===ref));
- const busy=att||spin>0||hurt>0||spell||special||lk.pb||cc||(playerRef&&ref===P&&typeof inFight==='function'&&inFight()===2);
+ const busy=att||spin>0||hurt>0||spell||special||(lk.pb||lk.slBlk)||cc||(playerRef&&ref===P&&typeof inFight==='function'&&inFight()===2);
  const eligible=playerRef&&carry&&!mounted&&!sit&&!juggle&&!bagPose&&mapStow==null&&!lk.vault&&!lk.nw&&!lk.reflection;
  let stow=0;if(playerRef&&!lk.reflection){if(ref._backAt==null||tm<ref._backAt||busy)ref._backAt=tm;const dt=Math.max(0,Math.min(.1,tm-(ref._backTick??tm)));ref._backTick=tm;const goal=eligible&&tm-ref._backAt>=5?1:0;ref._backBlend=busy||!eligible?0:Math.max(0,Math.min(1,(ref._backBlend||0)+Math.sign(goal-(ref._backBlend||0))*Math.min(Math.abs(goal-(ref._backBlend||0)),dt/.8)));stow=ref._backBlend;}
  if(mounted&&!lk.nw)stow=1;
@@ -931,7 +931,7 @@ function drawHero(x,y,cls,race,lk,f,wk,sw,spin,hurt,dead,tm,ref){const c=CL[cls]
   g.save();
   g.translate(x+(ex-x)*.28+L*reach,y+(ey-y)*.28-3);
   g.scale(L,1);
-  g.rotate(.09*depth-.12*forwardX+(lk.pb?.12*forwardX:0));
+  g.rotate(.09*depth-.12*forwardX+((lk.pb||lk.slBlk)?.12*forwardX:0));
   if(lk.sh===2)g.scale(hs===1&&depth<0?.54:.72,.72); /* langt har bakifran: tornskoldens taggar innanfor harfallet */
   g.transform(face,-normalX*.10,0,.96,0,0);
   if(Math.abs(rim)>.2){
@@ -963,7 +963,7 @@ function drawHero(x,y,cls,race,lk,f,wk,sw,spin,hurt,dead,tm,ref){const c=CL[cls]
      liten fasgungning i attack), staven med orben uppåt längs sidan
      och mildare fasvinkel. Ridning/skills/spells/special/pb/spin
      orörda, precis som för svärdet. */
-  const overlayW=!sk&&!spell&&!special&&!lk.pb&&!(spin>0);
+  const overlayW=!sk&&!spell&&!special&&!(lk.pb||lk.slBlk)&&!(spin>0);
   let rot;
   if(mounted)rot=Math.atan2(1,(-.38+rideLag*.5)*sv)+rideTurn*.25;
   else if(ranged)rot=(att?fa:carry?carryAngle*.4:.95*(1-fz)+.15*fz)+Math.PI/2;
@@ -1005,7 +1005,7 @@ function drawHero(x,y,cls,race,lk,f,wk,sw,spin,hurt,dead,tm,ref){const c=CL[cls]
   g.rotate(rot);
   const bowDraw=ranged&&att?(p<.18?1:Math.max(0,1-(p-.18)*6)):0;
   // Idle north: the body fully occludes the held sword; reveal smoothly on turning.
-  if(!mv&&!att&&!spell&&!special&&!sk&&!lk.pb&&!mounted&&!em&&!(spin>0)&&depth<0)g.globalAlpha*=poseEase((depth+0.995)/0.12);
+  if(!mv&&!att&&!spell&&!special&&!sk&&!(lk.pb||lk.slBlk)&&!mounted&&!em&&!(spin>0)&&depth<0)g.globalAlpha*=poseEase((depth+0.995)/0.12);
   h2weapon(left?'Dolk':wb,left?wr2:wr,left?{...lk,wf:lk.d2f,wv:lk.d2v}:lk,tm,c,gearFlash,bowDraw);
   g.restore();
  }
@@ -1107,7 +1107,7 @@ function drawHero(x,y,cls,race,lk,f,wk,sw,spin,hurt,dead,tm,ref){const c=CL[cls]
     passet, radie utanför silhuetten) läses fortfarande runt kroppen.
     Alla vapen likadant (Robin 14:44): omritningen gäller nu bara
     skills/spells/special/pb/spin, som för svärdet. */
- if(depth<-.15&&stow<.5&&!mounted&&bh&&!rightNear&&!(!sk&&!spell&&!special&&!lk.pb&&!(spin>0)))drawRightHandGear(bh,farX);
+ if(depth<-.15&&stow<.5&&!mounted&&bh&&!rightNear&&!(!sk&&!spell&&!special&&!(lk.pb||lk.slBlk)&&!(spin>0)))drawRightHandGear(bh,farX);
  /* Framför-torson-axlarna (overlay per frame) ritas här, efter torson men
     före ryggutrustningen bakifrån, så ryggskölden fortfarande täcker
     armarnas innerkant där de överlappar den. */

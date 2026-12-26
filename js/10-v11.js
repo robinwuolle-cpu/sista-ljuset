@@ -203,7 +203,7 @@ resize();
 
 
 /* =================== uppdateringsruta: meta/ver i databasen säger vilken version som är senast =================== */
-const BUILD=18;let updShown=false,verOn=false,updLater=0,updPend=null,updRetryT=0;
+const BUILD=19;let updShown=false,verOn=false,updLater=0,updPend=null,updRetryT=0;
 function verWatch(){if(!db||verOn)return;verOn=true;try{db.doc('meta/ver').onSnapshot(s=>{const d=s&&s.exists?s.data()||{}:{};const v=num(d.v)|0;if(v>BUILD)showUpd(v,clean(d.note||'').slice(0,200))},()=>{})}catch(e){verOn=false}}
 /* visa inte rutan mitt i bossfight/arenamatch/film eller när spelaren är död — vänta och försök igen om 30 s */
 function updBusy(){try{if(typeof P!=='undefined'&&P&&P.dead>0)return 1;if(typeof CIN!=='undefined'&&CIN)return 1;if(typeof inFight==='function'&&inFight()===2)return 1;if(typeof AR!=='undefined'&&AR&&AR.m&&AR.m.state==='fight')return 1}catch(e){}return 0}
@@ -3106,6 +3106,7 @@ function drawHero2Old(x,y,cls,race,lk,f,wk,sw,spin,hurt,dead,tm,ref){
    e+=(motion.arms[a+1]-e)*weight;
    ab+=(motion.arms[a+2]-ab)*weight;
   }
+  if(lk.slBlk&&!att){u=1.35;e=wpn?1.95:1.62;ab=-.5} /* Sista Ljuset v19: egna armar korsade framför ansiktet */
   const sh=PR(sd*10.2,0,50),c1=Math.cos(ab),el=PR(sd*(10.2+Math.sin(ab)*13),Math.sin(u)*13*c1,50-Math.cos(u)*13*c1),u2=u+e,ha=PR(sd*(10.2+Math.sin(ab)*13+Math.sin(ab*.7)*12),Math.sin(u)*13*c1+Math.sin(u2)*12*Math.cos(ab*.7),50-Math.cos(u)*13*c1-Math.cos(u2)*12*Math.cos(ab*.7));
   return{sd,sh,el,ha,D:sh[2]+Math.sin(u)*6*cP+.6,u}};
  const arms=[armP(-1),armP(1)];
@@ -3459,6 +3460,7 @@ function drawHero2(x,y,cls,race,lk,f,wk,sw,spin,hurt,dead,tm,ref){
    e+=(motion.arms[a+1]-e)*weight;
    ab+=(motion.arms[a+2]-ab)*weight;
   }
+  if(lk.slBlk&&!att){u=1.35;e=wpn?1.95:1.62;ab=-.5} /* Sista Ljuset v19: egna armar korsade framför ansiktet */
   const sh=PR(sd*10.2,0,50),c1=Math.cos(ab),el=PR(sd*(10.2+Math.sin(ab)*13),Math.sin(u)*13*c1,50-Math.cos(u)*13*c1),u2=u+e,ha=PR(sd*(10.2+Math.sin(ab)*13+Math.sin(ab*.7)*12),Math.sin(u)*13*c1+Math.sin(u2)*12*Math.cos(ab*.7),50-Math.cos(u)*13*c1-Math.cos(u2)*12*Math.cos(ab*.7));
   return{sd,sh,el,ha,D:sh[2]+Math.sin(u)*6*cP+.6,u}};
  const arms=[armP(-1),armP(1)];
