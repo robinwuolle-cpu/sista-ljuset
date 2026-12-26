@@ -1,5 +1,9 @@
 # Arbetslogg · Sista Ljuset
 
+## v12 — 2026-12-26 · Muse (Baxter) · Jeep vid startplatsen
+- Robin: "Du kan placera den vid startplatsen." Militärgrön jeep (65–75 % bensin) står bredvid startplatsen i skogsbrynet sydväst, synlig direkt vid spawn, på körbar mark. Läggs även till i befintliga sparningar om ingen jeep finns nära start. Övriga fem jeepar kvar på sina platser.
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 12), index.html (?v=12), version.json, LOGG.md
+
 ## v11 — 2026-12-26 · Muse (Baxter) · Jeep-markörer på minimapen
 - Robin frågade vart jeeparna är. 🚙-markörer i jeepens färg på minimapen, klämda till kanten om jeepen är utanför minimap-vyn så riktningen syns.
 - Platser: svart söder om Polisstationen (närmast start), militärgrön sydost om Verkstaden vid bensinmacken, röd söder om Industrihallen, sand sydost om Hamnhuset/Lagret, blå sydost om Bondgården i nordväst. Alla verifierade på marken, inte i hus/älv.

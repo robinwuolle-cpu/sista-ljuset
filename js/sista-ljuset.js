@@ -671,9 +671,12 @@ setInterval(()=>{
 SL2.fuelCan=SL2.fuelCan||0;
 const SLJEEP_COLS=[['militärgrön','#5a6e3a'],['röd','#a83a32'],['blå','#3a5a8a'],['sand','#c2a878'],['svart','#2e2e34']];
 if(!Array.isArray(SL2.jeeps)||!SL2.jeeps.length){
- SL2.jeeps=[[154,102,0],[172,102,1],[40,44,2],[172,122,3],[92,124,4]].map(([x,y,c],i)=>
+ SL2.jeeps=[[154,102,0],[172,102,1],[40,44,2],[172,122,3],[92,124,4],[39,174,0]].map(([x,y,c],i)=>
   ({x:x*T,y:y*T,a:i%2?Math.PI/2:0,col:c,fuel:35+((i*17)%45),hp:100}));
 }
+/* v12: jeep bredvid startplatsen (Robin) — läggs även till i befintliga sparningar */
+if(!SL2.jeeps.some(j=>Math.hypot(j.x-START.x*T,j.y-START.y*T)<12*T))
+ SL2.jeeps.push({x:39*T,y:174*T,a:0,col:0,fuel:65,hp:100});
 let slInJeep=-1,slJeepV=0;
 window.SLjeeps=()=>SL2.jeeps;window.SLinJeep=()=>slInJeep;
 LOOT.push({id:'fuel_verkstad',z:'lindhus:18',x:6,y:9,k:'fuel',n:'Ta bensindunk · Verkstaden'});
