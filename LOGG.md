@@ -1,3 +1,14 @@
+## v20 — 2026-12-26 (Muse/Baxter) · Triangel/Y in/ur bilen, ingen förare, systemmeddelanden städade
+- Robin 16:02: Triangel eller Y för att gå in eller ur bilen. Skärmbild v19: synlig person i bilen tas bort, DU FICK EN HÄST och [System] Meteornedslag i Sandhavet bort, infektion 32% efter död.
+- Triangel (PS)/Y (Xbox, intern knapp 13) går in i jeep nära (<95 px) och ur jeep i bilen. Hint-pill med rätt knappnamn (Triangel/Y + Sätt dig i/Gå ur) när kontroll ansluten; Gå ur-knappen visar också knappen. Pil upp-interact + touch kvar.
+- Ingen krock: loot öppen = Triangel/Y tar allt som förut, väska öppen = oförändrat, bil bara när båda stängda. Kärnans läkedryck på samma knapp undertrycks nära/i bil.
+- Gå ur i fart spärrad: |fart|>60 ger "Bromsa först" (Triangel/Y, pil upp och touch Gå ur), hint visar Bromsa först i fart.
+- Ingen synlig förare: förarhuvud/kropp borttaget ur drawJeep, egen figur dold i bil som förut, lk.slCar döljer figuren för andra spelare (namnplatta kvar). Alla vinklar (sprite + dynamisk ritning).
+- Mörkervalv-systemmeddelanden filtrerade i msg + chatt (häst/riddjur/meteor/zonnamn/världshändelse/monster-belöning m.m.), redan visade chattrader/banners städas, wevSync avstängd.
+- Infektion: v19-migreringen krävde aktiv egen kropp (<20 min) och nollade inte Robins 32%. v20mig nollar om egen kropp finns i sparningen alls; död håller infektion 0 kontinuerligt. die/respawn nollar som i v19.
+- Testat headless mobil 844×390 + simulerad DualSense, inga sidfel: hint nära/i bil, Triangel in/ur, gas till 430, ur i fart blockerad med Bromsa först-hint, broms till 0, ur efter broms, loot Triangel = Ta allt (rader 1→0, ingen bil-ingång), häst/meteor-meddelanden filtrerade, banner dold.
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 20), index.html (?v=20), version.json, LOGG.md. Inget ändrat i morkervalv-repot.
+
 ## v19 — 2026-12-26 (Muse/Baxter) · Död≠infekterad, attack Fyrkant/X, egna blockarmar, bilkörning/skada/ljud
 - Robin order 15:50 med skärmbild (Eira efter död: infektion 27% + pil till kroppen, extra blockarmar ovanpå riktiga armar).
 - Död = inte infekterad: rotorsak die() kapade infektion till 25. Nu inf=0 vid död och respawn, grön silhuett/varning borta, lk.slInf bara levande. Migrering: befintlig egen kropp/bag aktiv + infektion → 0 en gång (v19mig).

@@ -877,11 +877,7 @@ function drawJeep(j){
   g.fillStyle='#6a6e75';g.beginPath();g.arc(wx,wy,2.6,0,6.29);g.fill()}
  let da=j.a-angIdx*Math.PI/9;while(da>Math.PI)da-=6.283;while(da<-Math.PI)da+=6.283;
  g.rotate(da);g.drawImage(spr,-100,-106);g.rotate(-da);
- if(slInJeep>=0&&SL2.jeeps[slInJeep]===j){
-  const dx=fx*-2,dy=fy*-2*.82-34;
-  g.fillStyle='#7a4a2e';g.beginPath();g.arc(dx,dy,8,0,6.29);g.fill();
-  g.fillStyle='#e8b98a';g.beginPath();g.arc(dx,dy+2,6,0,6.29);g.fill();
-  g.fillStyle='#3a5a8a';g.beginPath();g.ellipse(dx,dy+11,9,6,0,0,6.29);g.fill()}
+ /* v20: ingen synlig förare/person i jeepen (Robin) */
  /* fladdrande dörr (halvöppen, slår i fartvind) */
  const spd=(slInJeep>=0&&SL2.jeeps[slInJeep]===j)?Math.abs(slJeepV):0;
  if(d.door>32&&d.door<=88){
@@ -4587,5 +4583,173 @@ window.SLcar19=()=>({
  carBtns:(()=>{const w=document.getElementById('slCarBtns');
   return w?w.style.display:null})(),
 });
+
+
+/* ===== v20: Triangel/Y går in/ur bilen (Robin 2026-12-26 16:02) =====
+   Intern knapp 13 = fysisk Triangel (PS) / Y (Xbox) via remappen.
+   Loot öppen: Triangel/Y tar fortfarande allt. Väska öppen: oförändrat.
+   Bil bara när loot/väska stängd. Pil upp + touch kvar som alternativ.
+   Gå ur bara under låg fart, annars "Bromsa först". */
+let slTriPrev20=false,slBrakeHintT20=0;
+function slNearJeep20(){
+ try{
+  if(!hero||P.dead>0||!Z||Z.z!=='lindbyn')return -1;
+  let best=-1,bd=1e9;
+  SL2.jeeps.forEach((j,i)=>{const d=Math.hypot(j.x-P.x,j.y-P.y);
+   if(d<bd){bd=d;best=i}});
+  return bd<95?best:-1;
+ }catch(e){return -1}
+}
+function slCarToggle20(){
+ const lootOpen=typeof slLootEl!=='undefined'&&!!slLootEl;
+ const bagOpen=typeof pnlK!=='undefined'&&pnlK==='inv';
+ if(lootOpen||bagOpen)return false;
+ if(slInCar()){
+  if(Math.abs(slJeepV||0)>60){
+   if(Date.now()-slBrakeHintT20>1500){slBrakeHintT20=Date.now();
+    msg('Bromsa först — du kan inte gå ur i fart.')}
+   return true;
+  }
+  const j=SL2.jeeps[slInJeep];slInJeep=-1;slJeepV=0;
+  P.x=j.x+Math.cos(j.a+Math.PI/2)*52;P.y=j.y+Math.sin(j.a+Math.PI/2)*52;
+  msg('Du gick ur jeepen. Den står kvar här med '+Math.round(j.fuel)
+   +'% bensin · skick '+Math.round(j.hp)+'%.');
+  saveSL();drawHUD();return true;
+ }
+ const best=slNearJeep20();if(best<0)return false;
+ const j=SL2.jeeps[best];slInJeep=best;slJeepV=0;P.x=j.x;P.y=j.y;
+ const n=slPadNames();
+ msg(j.fuel>0?'Jeep igång — vänster spak styr, '+n.confirm+' gasar, '
+   +n.brake+' bromsar/backar, '+n.takeAll+' går ur. Den låter mycket, zombies hör den!'
+  :'Tanken är tom! Hämta en bensindunk i verkstad/industri/hamn/bondgård eller vid macken.');
+ saveSL();drawHUD();return true;
+}
+window.SLcarToggle20=slCarToggle20;
+/* fartspärr även för pil upp-interact och touch Gå ur */
+try{const _da20=doAct;doAct=function(){
+ if(slInCar()&&typeof ACT!=='undefined'&&ACT&&/Gå ur jeepen/.test(ACT.l)
+  &&Math.abs(slJeepV||0)>60){
+  if(Date.now()-slBrakeHintT20>1500){slBrakeHintT20=Date.now();
+   msg('Bromsa först — du kan inte gå ur i fart.')}
+  return;
+ }
+ return _da20.apply(this,arguments)}}catch(e){}
+document.addEventListener('click',e=>{
+ try{
+  if(e.target&&e.target.id==='slExitBtn'&&slInCar()
+   &&Math.abs(slJeepV||0)>60){
+   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+   if(Date.now()-slBrakeHintT20>1500){slBrakeHintT20=Date.now();
+    msg('Bromsa först — du kan inte gå ur i fart.')}
+  }
+ }catch(err){}
+},true);
+/* hint-pill: Triangel/Y + Sätt dig i/Gå ur, bara med kontroll ansluten */
+function slCarHint20(){
+ let el=document.getElementById('slCarHint20');
+ if(!el){
+  el=document.createElement('div');el.id='slCarHint20';
+  el.style.cssText='position:fixed;left:50%;transform:translateX(-50%);'
+   +'bottom:118px;z-index:41;display:none;pointer-events:none;'
+   +'padding:8px 16px;border-radius:999px;border:2px solid rgba(255,210,120,.75);'
+   +'background:rgba(20,16,10,.88);color:#ffe9c4;font:800 14px system-ui;'
+   +'box-shadow:0 6px 16px rgba(0,0,0,.55);white-space:nowrap';
+  document.body.appendChild(el);
+ }
+ return el;
+}
+setInterval(()=>{
+ try{
+  const el=slCarHint20();
+  const lootOpen=typeof slLootEl!=='undefined'&&!!slLootEl;
+  const bagOpen=typeof pnlK!=='undefined'&&pnlK==='inv';
+  const show=slPadConnected()&&!lootOpen&&!bagOpen
+   &&document.body.classList.contains('playing')
+   &&(slInCar()||slNearJeep20()>=0);
+  if(!show){el.style.display='none';return}
+  const n=slPadNames();
+  el.textContent=slInCar()
+   ?(Math.abs(slJeepV||0)>60?'🎮 Bromsa först för att gå ur'
+     :'🎮 '+n.takeAll+': Gå ur jeepen')
+   :'🎮 '+n.takeAll+': Sätt dig i jeepen';
+  el.style.display='block';
+  const exit=document.getElementById('slExitBtn');
+  if(exit&&slPadConnected())exit.textContent='Gå ur · '+n.takeAll;
+ }catch(e){}
+},200);
+/* Triangel/Y-edge ytterst: loot/väska delegeras orört (Ta allt kvar),
+   nära/i bil hanteras bilen och kärnans läkedryck på samma knapp
+   undertrycks, annars normal kärna. */
+try{const _pp20=padPoll;padPoll=function(){
+ const lootOpen=typeof slLootEl!=='undefined'&&!!slLootEl;
+ const bagOpen=!lootOpen&&typeof pnlK!=='undefined'&&pnlK==='inv';
+ let gp=null;
+ try{gp=typeof padPick==='function'?padPick():null}catch(e){}
+ const pressed=!!(gp&&gp.buttons&&gp.buttons[13]&&gp.buttons[13].pressed);
+ const edge=pressed&&!slTriPrev20;slTriPrev20=pressed;
+ if(!lootOpen&&!bagOpen&&(slInCar()||slNearJeep20()>=0)){
+  if(edge)slCarToggle20();
+  /* undertryck kärnans edge(13)=läkedryck medan bil är aktuell */
+  try{if(typeof padPrev!=='undefined'&&pressed)padPrev[13]=true}catch(e){}
+ }
+ return _pp20.apply(this,arguments);
+}}catch(e){}
+window.SLcar20=()=>({
+ inJeep:typeof slInJeep!=='undefined'?slInJeep:-1,
+ v:Math.round(slJeepV||0),near:slNearJeep20(),
+ hint:(()=>{const e=document.getElementById('slCarHint20');
+  return e?{display:e.style.display,text:e.textContent}:null})(),
+});
+
+
+/* ===== v20 tillägg (Robin skärmbild v19): ingen förare i bilen,
+   Mörkervalv-systemmeddelanden bort, infektionsmigrering förstärkt ===== */
+/* andra spelare ser inte heller förare: lk.slCar döljer figuren,
+   namnplattan ritas separat och får vara kvar ovanför bilen */
+try{const _lk20=lkFull;lkFull=function(){
+ const o=_lk20.apply(this,arguments);
+ try{if(o){if(typeof slInJeep!=='undefined'&&slInJeep>=0)o.slCar=1;
+  else delete o.slCar}}catch(e){}
+ return o}}catch(e){}
+try{const _fl20=fixLook;fixLook=function(l){
+ const o=_fl20.apply(this,arguments);
+ try{if(o&&l&&l.slCar)o.slCar=1}catch(e){}
+ return o}}catch(e){}
+try{const _dh20=drawHero;drawHero=function(x,y,cls,race,lk){
+ if(lk&&lk.slCar)return;
+ return _dh20.apply(this,arguments)}}catch(e){}
+/* häst/meteor/zoner/monster-belöning och andra Mörkervalv-rester:
+   filtrera msg + chatt och städa redan visade rader/banners */
+const SL_BAD20=/häst|riddjur|meteor|sandhavet|glödängarna|rimdalen|brandgapet|dimmyren|djupviken|eldfjället|isborgen|nilriket|kronstad|lindbyn|molntopparna|demoninvasion|mal'?zareth|ärkedemon|jättedraken|valvmonster|valvets|världshändelse|arena|raid|dungeon|topplista|monster tillsammans för belöning/i;
+try{const _msg20=msg;msg=function(s){
+ if(SL_BAD20.test(String(s||'')))return;
+ return _msg20.apply(this,arguments)}}catch(e){}
+try{const _ac20=addChat;addChat=function(ch,n,t){
+ if(SL_BAD20.test(String(t||''))||SL_BAD20.test(String(n||'')))return;
+ return _ac20.apply(this,arguments)}}catch(e){}
+try{wevSync=function(){}}catch(e){}
+setInterval(()=>{
+ try{
+  document.querySelectorAll('#clog>div,.evt,#banner').forEach(e=>{
+   if(SL_BAD20.test(e.textContent||'')){
+    if(e.id==='banner'||e.classList.contains('evt'))e.style.display='none';
+    else e.remove();
+   }});
+ }catch(e){}
+},700);
+/* infektion: v19-migreringen krävde aktiv egen kropp (<20 min) —
+   Robins state (32% efter död) nollades inte. Nu: egen kropp i
+   sparningen alls + infektion -> 0 en gång, och död håller alltid 0. */
+if(!SL2.v20mig){
+ SL2.v20mig=1;
+ try{
+  const ownCorpse=(SL2.corpses||[]).some(c=>c&&c.own);
+  if(ownCorpse&&SL2.inf>0)SL2.inf=0;
+ }catch(e){}
+ saveSL();
+}
+setInterval(()=>{
+ try{if(typeof P!=='undefined'&&P&&P.dead>0&&SL2.inf>0){SL2.inf=0;saveSL()}}catch(e){}
+},500);
 
 })();
