@@ -160,7 +160,7 @@ try{const _tr=travel;travel=function(to,o){
    const kind=(HOUSES[i]||[])[5];
    const nz=kind==='sjukhus'||kind==='mat'?2:(i%2===0?1:0);
    for(let k=0;k<nz;k++)Zi.camps.push({id:'alv:hus'+i+':'+k,x:(5+k*8)*T,y:6*T,t:1,lv:2});
-   Zi.labels.push({x:10*T,y:3.4*T,t:(HOUSES[i]||[])[4]||'Hus'});
+   Zi.labels.push({x:10*T,y:2.62*T,t:(HOUSES[i]||[])[4]||'Hus'});
    if(SL2.baseHouse===i&&!SL2.baseLocked)Zi.camps=[]; /* säkrad bas: inga nya zombies inne */
    ZONES[to]=Zi;
   }
@@ -450,8 +450,8 @@ setInterval(()=>{
   if(hero&&P&&P.dead<=0&&document.body.classList.contains('playing')){
    if(!hudEl)drawHUD();
    if(inHouse()>=0&&inHouse()===SL2.baseHouse&&!SL2.baseLocked&&Z.camps)Z.camps.length=0;
-   SL2.hunger=Math.max(0,SL2.hunger-.045);SL2.thirst=Math.max(0,SL2.thirst-.065);
-   if(SL2.inf>0)SL2.inf=Math.min(100,SL2.inf+.02);
+   SL2.hunger=Math.max(0,SL2.hunger-.04);SL2.thirst=Math.max(0,SL2.thirst-.07); /* törst fortare än hunger */
+   if(SL2.inf>0)SL2.inf=Math.min(100,SL2.inf+.05); /* infektion stiger själv ~3%/min, medicin -55 */
    if((SL2.hunger<=0||SL2.thirst<=0||SL2.inf>=100)&&tick%4===0){
      P.hp-=1.2;if(P.hp<=0){P.hp=0;die(false)}
      if(tick%20===0)msg(SL2.inf>=100?'Infektionen tar dig — medicin nu!':'Du svälter/törstar — ät och drick!');
@@ -514,7 +514,7 @@ try{const _atk=attack;attack=function(tg){
     P.cd=.4;return}
    if(w.ammo==='arrows')SL2.arrows--;else SL2.ammo--;
    aim(w.rng);P.cd=w.cd;P.swing=.25;P.swc++;actBreak();
-   const D=dmgNow()*w.dmg*know;
+   const D=dmgNow()*w.dmg*know*(window.SLweakMul||1);
    const n=w.pellets||1;
    for(let i=0;i<n;i++)shoot(P.face+(n>1?(i-(n-1)/2)*.09:0),w.shot,D,'#ffd97a','#ff8a2e');
    if(w.ammo==='arrows'&&Math.random()<.5){SL2.arrows++;msg('Pilen gick att återanvända.')}
@@ -523,7 +523,7 @@ try{const _atk=attack;attack=function(tg){
   aim(w.rng+40);P.cd=w.cd;P.swing=.25;P.swc++;actBreak();
   try{snd('swing')}catch(e){}
   fxAdd({k:'arc',x:P.x,y:P.y,a:P.face,r:w.rng+10,t:.2,m:.2});
-  const D=dmgNow()*w.dmg*know;let hit=0;
+  const D=dmgNow()*w.dmg*know*(window.SLweakMul||1);let hit=0;
   for(const m of sphMobs(P.x,P.y,w.rng))if(!m.dead&&Math.hypot(m.x-P.x,m.y-P.y)<w.rng+m.r
     &&Math.abs(angDiff(Math.atan2(m.y-P.y,m.x-P.x),P.face))<1.2&&losClear(P.x,P.y,m.x,m.y)){
    hitMob(m,D);hit++;
@@ -617,7 +617,7 @@ const st2=document.createElement('style');
 st2.textContent='.evt{top:calc(max(8px,env(safe-area-inset-top)) + 118px)!important}.chw{max-height:64px!important;opacity:.85}';
 document.head.appendChild(st2);
 /* v7 städning: inga Mörkervalv-rester i HUD/chatt/menyer/systemmeddelanden */
-const SL_BAD=/demoninvasion|mal'?zareth|molntopparna|kronstad|lindbyn|valvmonster|demoner invaderar|ärkedemon|valvets|arena|raid|dungeon|topplista/i;
+const SL_BAD=/jättedraken|nilriket|demoninvasion|mal'?zareth|molntopparna|kronstad|lindbyn|valvmonster|demoner invaderar|ärkedemon|valvets|arena|raid|dungeon|topplista/i;
 try{const _ac=addChat;addChat=function(ch,n,t){
  if(SL_BAD.test(String(t||''))||SL_BAD.test(String(n||'')))return;
  return _ac.apply(this,arguments)}}catch(e){}
@@ -680,14 +680,15 @@ setInterval(()=>{
   if(!hero||!P||P.dead>0)return;
   /* handkontroll LB (knapp 10) hållen = block */
   try{const gp=navigator.getGamepads&&[...navigator.getGamepads()].find(g=>g&&g.connected);
-   if(gp&&gp.buttons[10]){if(gp.buttons[10].pressed&&!slBlockHeld)window.SLblockPress();
-    else if(!gp.buttons[10].pressed&&slBlockHeld&&!document.querySelector('#bPar:active'))window.SLblockRelease()}}catch(e){}
+   if(gp&&gp.buttons[10]){const bp=(gp.buttons[3]&&gp.buttons[3].pressed)||gp.buttons[10].pressed;
+    if(bp&&!slBlockHeld)window.SLblockPress();
+    else if(!bp&&slBlockHeld&&!document.querySelector('#bPar:active'))window.SLblockRelease()}}catch(e){}
   const near=(typeof mobs!=='undefined')?mobs.filter(m=>!m.dead&&m.t<=1&&Math.hypot(m.x-P.x,m.y-P.y)<130).length:0;
   if(slBlocking){
    if(slGrabT>.25)slBreakGrab();
    SL2.stam=Math.max(0,(SL2.stam??100)-(near>=2?4.2:2.8)); /* ~28-42 ork/s hållen */
    if(SL2.stam<=0){slBlocking=false;msg('Orken är slut — BLOCK faller!')}
-  }else SL2.stam=Math.min(100,(SL2.stam??100)+1.8);
+  }else SL2.stam=Math.min(100,(SL2.stam??100)+1.8*(window.SLstamMul||1));
   const b=document.querySelector('#bPar');
   if(b){b.style.boxShadow=slBlocking?'0 0 0 3px #7ad06a,0 0 22px #7ad06a':'';
    b.style.opacity=(SL2.stam??100)<10?.55:1}
@@ -1132,7 +1133,7 @@ try{const _dh15=drawHero;drawHero=function(x,y,cls,race,lk,f,wk,sw,spin,hurt,dea
  const blocking=!dead&&(mine?(window.SLblocking&&window.SLblocking()):(lk&&lk.slBlk));
  if(!blocking&&!knockP)return _dh15.apply(this,arguments);
  const a=[...arguments];
- if(blocking){a[1]=y+3;a[6]=0} /* lätt huk, ingen gångcykel */
+ if(blocking){a[1]=y+6;a[6]=0} /* lätt huk, ingen gångcykel */
  if(knockP){a[0]=x+Math.cos(slKnockDir)*Math.sin(knockP*Math.PI)*13;
   a[1]=y+Math.sin(slKnockDir)*Math.sin(knockP*Math.PI)*8}
  const r=_dh15.apply(this,a);
@@ -1144,7 +1145,7 @@ try{const _lk15=lkFull;lkFull=function(){const o=_lk15.apply(this,arguments);
 try{const _hp15=hurtP;hurtP=function(d,pvp,src,dot){
  const before=P?P.hp:0,r=_hp15.apply(this,arguments);
  try{if(!dot&&window.SLblocking&&window.SLblocking()&&P.hp<before){
-  slBlockHitT=Date.now();try{snd('hit')}catch(e){}}}catch(e){}
+  slBlockHitT=Date.now();try{slBlockThud()}catch(e){}}}catch(e){}
  return r}}catch(e){}
 /* knuff: zombie stapplar bakåt, flaxar, damm, stun = andrum */
 function slKnockZombie(m,ang){
@@ -1639,7 +1640,7 @@ let slStagT=performance.now();
   for(let i=slStains.length-1;i>=0;i--)
    if(Date.now()-slStains[i].t0>slStains[i].life)slStains.splice(i,1);
   for(let i=slCorpses.length-1;i>=0;i--)
-   if(Date.now()-slCorpses[i].t0>6500)slCorpses.splice(i,1);
+   if(Date.now()-slCorpses[i].t0>16500)slCorpses.splice(i,1);
  }catch(e){}
 })();
 function slBloodSpray(m,ang,n,big){
@@ -2268,7 +2269,7 @@ try{const _dmi2=drawMobIcons;drawMobIcons=function(){
    const tm=performance.now()/1000;
    const hiW=inHouse();
    if(hiW>=0&&!(slBreach.active&&slBreach.house===hiW))
-    for(const w of slHouseWindows(hiW))slDrawWindowPlain(w.x*T,w.y*T,w.wall!=='norr');
+    for(const w of slHouseWindows(hiW))slDrawWindowPlain(w.x*T,w.y*T,w.wall);
    for(const l of LOOT){
     if(l.z!==Z.z||!lootReady(l))continue;
     if(Math.abs(l.x*T-P.x)>760||Math.abs(l.y*T-P.y)>560)continue;
@@ -2293,8 +2294,10 @@ function slHouseWindows(hi){
  const wins=[];
  /* sidoväggar först: syns i rummet, inbrottsfönstret sitter här */
  for(const side of['vast','ost']){
-  const wx=side==='vast'?2.55:16.45;
-  const x0=side==='vast'?2.8:15.2,x1=side==='vast'?4.8:16.2;
+  /* v18: sidofönstret helt inne i väggkolumnen (väst x<3, öst x>17),
+     aldrig utstickande över golvet */
+  const wx=side==='vast'?2.42:17.58;
+  const x0=side==='vast'?2.9:15.4,x1=side==='vast'?4.6:17.1;
   let best=null;
   for(let y=5.5;y<=10.5;y+=0.5){
    if(furnAt(x0,x1,y-0.85,y+0.85)||lootAt(x0,x1,y-0.85,y+0.85))continue;
@@ -2311,28 +2314,44 @@ function slHouseWindows(hi){
  }
  if(cand.length){
   const cx=cand.reduce((a,b)=>Math.abs(b-9.5)<Math.abs(a-9.5)?b:a);
-  wins.push({x:cx,y:4.02,wall:'norr'});
+  wins.push({x:cx,y:3.5,wall:'norr'}); /* v18: i norrväggens yta (rad 3), aldrig i golvet framför möbler */
  }
  return wins;
 }
 window.SLHouseWindows=slHouseWindows;
 window.SLWindowCheck=()=>HOUSES.map((h,i)=>({hus:h[4],kind:h[5],
  wins:slHouseWindows(i)}));
-function slDrawWindowPlain(wx,wy,side){
- g.save();g.translate(wx,wy);if(side)g.scale(.74,1.18);
- g.fillStyle='rgba(0,0,0,.35)';g.fillRect(-29,-19,58,44);
- g.fillStyle='#2c3e4a';g.fillRect(-26,-22,52,42);
- const gr=g.createLinearGradient(0,-22,0,20);
- gr.addColorStop(0,'rgba(190,220,240,.75)');
- gr.addColorStop(1,'rgba(90,120,140,.55)');
- g.fillStyle=gr;g.fillRect(-22,-18,44,34);
- g.strokeStyle='rgba(255,255,255,.35)';g.lineWidth=3;
- g.beginPath();g.moveTo(-16,12);g.lineTo(-4,-16);
- g.moveTo(-4,14);g.lineTo(10,-16);g.stroke();
- g.strokeStyle='#4a3421';g.lineWidth=5;g.strokeRect(-26,-22,52,42);
- g.lineWidth=3.4;g.beginPath();g.moveTo(0,-22);g.lineTo(0,20);
- g.moveTo(-26,-1);g.lineTo(26,-1);g.stroke();
- g.fillStyle='#5a4028';g.fillRect(-30,20,60,6);
+function slDrawWindowPlain(wx,wy,wall){
+ /* v18: fönster i själva ytterväggen — karm, smyg (väggtjocklekens
+    insida), glas och fönsterbräda. Norr: bredare/lägre i väggytan
+    ovanför golvlinjen. Sidor: smalare/högre helt inne i väggkolumnen. */
+ const side=wall==='vast'||wall==='ost'||wall===true;
+ const W2=side?20:28,H2=side?27:19;
+ g.save();g.translate(wx,wy);
+ /* smyg: mörk fördjupning i väggen runt karmen */
+ g.fillStyle='rgba(0,0,0,.5)';g.fillRect(-W2-4,-H2-4,(W2+4)*2,(H2+4)*2);
+ g.fillStyle='#241a10';g.fillRect(-W2-2,-H2-2,(W2+2)*2,(H2+2)*2);
+ /* karm */
+ g.fillStyle='#5a4028';g.fillRect(-W2,-H2,W2*2,H2*2);
+ g.fillStyle='#6e4f30';g.fillRect(-W2,-H2,W2*2,4);
+ if(wall==='vast')g.fillRect(W2-4,-H2,4,H2*2); /* ljus smyg mot rummet */
+ if(wall==='ost')g.fillRect(-W2,-H2,4,H2*2);
+ /* glas */
+ const gr=g.createLinearGradient(0,-H2,0,H2);
+ gr.addColorStop(0,'rgba(196,226,244,.92)');
+ gr.addColorStop(1,'rgba(96,128,150,.85)');
+ g.fillStyle=gr;g.fillRect(-W2+4,-H2+4,W2*2-8,H2*2-8);
+ g.strokeStyle='rgba(255,255,255,.4)';g.lineWidth=3;
+ g.beginPath();g.moveTo(-W2+8,H2-8);g.lineTo(-4,-H2+8);
+ g.moveTo(-2,H2-8);g.lineTo(W2-10,-H2+8);g.stroke();
+ /* spröjs */
+ g.strokeStyle='#4a3421';g.lineWidth=3.4;
+ g.beginPath();g.moveTo(0,-H2+3);g.lineTo(0,H2-3);
+ g.moveTo(-W2+3,0);g.lineTo(W2-3,0);g.stroke();
+ g.strokeStyle='#33220f';g.lineWidth=2.4;g.strokeRect(-W2,-H2,W2*2,H2*2);
+ /* fönsterbräda i väggen, sticker inte ut över golvet */
+ g.fillStyle='#7a5a38';g.fillRect(-W2-3,H2,W2*2+6,5);
+ g.fillStyle='rgba(0,0,0,.35)';g.fillRect(-W2-3,H2+5,W2*2+6,3);
  g.restore();
 }
 /* ---- inbrott: zombies bryter sig in i huset ---- */
@@ -2500,9 +2519,12 @@ try{const _dmi3=drawMobIcons;drawMobIcons=function(){
    }
    g.restore();
   };
-  const drawWindow=(x,y,side)=>{
-   g.save();g.translate(x+shake*.6,y);if(side)g.scale(.74,1.18);
-   g.fillStyle='rgba(16,24,30,.92)';g.fillRect(-30,-26,60,52);
+  const drawWindow=(x,y,wall)=>{
+   const side=wall==='vast'||wall==='ost';
+   const W2=side?20:28,H2=side?27:19;
+   g.save();g.translate(x+shake*.6,y);
+   g.fillStyle='rgba(0,0,0,.5)';g.fillRect(-W2-4,-H2-4,(W2+4)*2,(H2+4)*2);
+   g.fillStyle='rgba(16,24,30,.95)';g.fillRect(-W2,-H2,W2*2,H2*2);
    /* zombieansikte + händer i fönstret */
    const bob=Math.sin(tm*2.4)*3;
    g.fillStyle='#5f7a3a';
@@ -2523,21 +2545,22 @@ try{const _dmi3=drawMobIcons;drawMobIcons=function(){
     const a=i*2.4;g.beginPath();g.moveTo(0,0);
     g.lineTo(Math.cos(a)*(14+i*3),Math.sin(a)*(12+i*2.4));g.stroke();
    }
-   g.strokeStyle='#4a3421';g.lineWidth=5;g.strokeRect(-30,-26,60,52);
-   g.beginPath();g.moveTo(0,-26);g.lineTo(0,26);
-   g.moveTo(-30,0);g.lineTo(30,0);g.stroke();
+   g.strokeStyle='#4a3421';g.lineWidth=5;g.strokeRect(-W2,-H2,W2*2,H2*2);
+   g.beginPath();g.moveTo(0,-H2);g.lineTo(0,H2);
+   g.moveTo(-W2,0);g.lineTo(W2,0);g.stroke();
+   g.fillStyle='#7a5a38';g.fillRect(-W2-3,H2,W2*2+6,5);
    g.restore();
   };
   if(inHouse()===slBreach.house){
    drawDoor(10*T,11.7*T,true);
    const wins=slHouseWindows(slBreach.house);
-   wins.forEach((w,i)=>{if(i===0)drawWindow(w.x*T,w.y*T,w.wall!=='norr');
-    else slDrawWindowPlain(w.x*T,w.y*T,w.wall!=='norr')});
+   wins.forEach((w,i)=>{if(i===0)drawWindow(w.x*T,w.y*T,w.wall);
+    else slDrawWindowPlain(w.x*T,w.y*T,w.wall)});
   }else if(Z.z==='lindbyn'){
    const h=HOUSES[slBreach.house];
    if(h){drawDoor((h[0]+h[2]/2+.5)*T,(h[1]+h[3])*T+16,false);
     /* fönster på sydfasaden, bredvid dörren — inte på taket */
-    drawWindow((h[0]+1.4)*T,(h[1]+h[3])*T-8)}
+    drawWindow((h[0]+1.4)*T,(h[1]+h[3])*T-30,'norr')}
   }
  }catch(e){}
  return r}}catch(e){}
@@ -2563,5 +2586,1527 @@ try{const _sws=slWepSync;slWepSync=function(){
   }
  }catch(e){}
  return _sws.apply(this,arguments)}}catch(e){}
+
+
+/* ===== v18 · Läskigare zombies (8 varianter, 18 vinklar) + zombiekluster ×8 =====
+   Robin godkände sprite-arket 2026-12-26 ("Ok pusha alla"). Designen är
+   portad från förhandsvisningen (render.py) till canvas: blek grågrön hud,
+   ådror, insjunkna mjölkiga ögon, öppen mun med tänder och mörkt blod,
+   trasiga smutsiga kläder, lutande huvud, armar framåt, släpande gång.
+   Sprite-cache per variant+vinkel+gångfas (och kluster per antal kvar)
+   så mobilen inte ritar om figurerna varje frame. */
+const SLZ_VAR={
+ sjukskoterska:{namn:'Sjuksköterska',skin:'#a8b09a',skinD:'#7d8a72',cloth:'#7e8f8c',clothD:'#5a6a67',pants:'#6b7a76',hair:'#4a3826',style:'bun',extra:'nurse',build:.92,tilt:.16,wound:'neck'},
+ polis:{namn:'Polis',skin:'#9aa48c',skinD:'#707a62',cloth:'#333d4d',clothD:'#232b38',pants:'#2b3342',hair:'#2a2a2a',style:'cap',extra:'police',build:1.06,tilt:-.12,wound:'arm'},
+ bonde:{namn:'Bonde',skin:'#a3a184',skinD:'#7a775f',cloth:'#6e5a43',clothD:'#4f4030',pants:'#4c5a6b',hair:'#5c4a33',style:'hat',extra:'farmer',build:1.04,tilt:.10,wound:'cheek'},
+ vanlig_kvinna:{namn:'Vanlig (kvinna)',skin:'#abb39b',skinD:'#828c74',cloth:'#6b5560',clothD:'#4d3d45',pants:'#4a4a52',hair:'#3a2c22',style:'long',extra:'dress',build:.90,tilt:-.18,wound:'mouth'},
+ vanlig_man:{namn:'Vanlig (man)',skin:'#9da58e',skinD:'#747e66',cloth:'#5c6156',clothD:'#41463d',pants:'#3f454e',hair:'#33302b',style:'messy',extra:'hoodie',build:1,tilt:.13,wound:'arm'},
+ aldre_man:{namn:'Äldre man',skin:'#a9ab97',skinD:'#7f816d',cloth:'#5e5648',clothD:'#443e33',pants:'#54504a',hair:'#8a8a82',style:'bald',extra:'cardigan',build:.94,tilt:.20,wound:'neck'},
+ arbetare:{namn:'Arbetare',skin:'#98a184',skinD:'#6e775c',cloth:'#8a6f35',clothD:'#665227',pants:'#4e4a42',hair:'#2e2620',style:'messy',extra:'vest',build:1.08,tilt:-.09,wound:'cheek'},
+ tonaring:{namn:'Tonåring',skin:'#aeb59e',skinD:'#858d76',cloth:'#54606e',clothD:'#3d4652',pants:'#3c4148',hair:'#241d18',style:'messy',extra:'hoodie',build:.86,tilt:.15,wound:'mouth'}};
+const SLZ_KEYS=Object.keys(SLZ_VAR);
+/* klustrets åtta: (variant, framåt, sida, gångfas, skala) — samma som arket */
+const SLZ_CLUSTER=[
+ ['polis',15,-17,0,1],['sjukskoterska',17,0,2.1,.97],['arbetare',15,17,4,1.02],
+ ['vanlig_kvinna',1,-25,1.2,.96],['bonde',2,-8,3.3,1],['vanlig_man',1,9,5.1,.99],
+ ['tonaring',0,25,.7,.94],['aldre_man',-13,0,2.8,.98]];
+/* vilka som faller ur först när klustrets liv sjunker (bakre först) */
+const SLZ_FALL=[7,6,3,5,4,2,0,1];
+function slzShade(hex,f){const n=parseInt(hex.slice(1),16);
+ let r=n>>16&255,g=n>>8&255,b=n&255;
+ if(f<0){r*=1+f;g*=1+f;b*=1+f}else{r+=(255-r)*f;g+=(255-g)*f;b+=(255-b)*f}
+ return 'rgb('+(r|0)+','+(g|0)+','+(b|0)+')'}
+function slzCol(hex,a){const n=parseInt(hex.slice(1),16);
+ return 'rgba('+(n>>16&255)+','+(n>>8&255)+','+(n&255)+','+(a==null?1:a/255)+')'}
+/* en zombie i 18 vinklar: idx 0=vänster profil, 4-5 fram, 9 höger profil, 13-14 bak.
+   cy = marklinje, t = gångfas. Port av render.py draw_zombie. */
+function slzFigure(q,cx,cy,S,idx,t,v,phase,scale,olon,olat){
+ const th=Math.PI-idx*Math.PI/9,cf=Math.cos(th),sf=Math.sin(th),K=.45;
+ S*=scale||1;const ph=t+(phase||0);
+ const bob=Math.abs(Math.sin(ph))*1.1-.4+(Math.sin(ph*2.7)>.86?.5:0);
+ const sway=Math.sin(ph)*1.6;
+ const P=(lon,lat,h)=>{lon+=olon||0;lat+=olat||0;
+  return[cx+(lon*cf-lat*sf)*S,cy+((lon*sf+lat*cf)*K-h-bob)*S]};
+ const D=(lon,lat)=>(lon+(olon||0))*sf+(lat+(olat||0))*cf;
+ const skin=v.skin,skinD=v.skinD,cloth=v.cloth,clothD=v.clothD,pants=v.pants,
+  hair=v.hair,ink='rgba(28,26,22,.78)',b=v.build;
+ const line=(a,b2,col,w)=>{q.strokeStyle=col;q.lineWidth=Math.max(1,w);
+  q.lineCap='round';q.beginPath();q.moveTo(a[0],a[1]);q.lineTo(b2[0],b2[1]);q.stroke()};
+ const ell=(p,rx,ry,col,ol,w)=>{q.beginPath();q.ellipse(p[0],p[1],Math.max(.4,rx),Math.max(.4,ry),0,0,6.29);
+  q.fillStyle=col;q.fill();if(ol){q.strokeStyle=ol;q.lineWidth=Math.max(.6,w||1);q.stroke()}};
+ const poly=(pts,col,ol,w)=>{q.beginPath();pts.forEach((p,i)=>i?q.lineTo(p[0],p[1]):q.moveTo(p[0],p[1]));
+  q.closePath();q.fillStyle=col;q.fill();
+  if(ol){q.strokeStyle=ol;q.lineWidth=Math.max(.6,w||1);q.lineJoin='round';q.stroke()}};
+ const arc=(p,rx,ry,a0,a1,col,w)=>{q.beginPath();
+  q.ellipse(p[0],p[1],Math.max(.4,rx),Math.max(.4,ry),0,a0*Math.PI/180,a1*Math.PI/180);
+  q.strokeStyle=col;q.lineWidth=Math.max(.6,w);q.lineCap='round';q.stroke()};
+ const parts=[];const part=(d,fn)=>parts.push([d,fn]);
+ /* ben: längre, realistiska proportioner (total ~64 enheter), ena benet släpar */
+ for(const sd of[-1,1]){
+  const sw=Math.sin(ph+(sd<0?0:Math.PI));
+  const lift=Math.max(0,Math.cos(ph+(sd<0?0:Math.PI)))*2.2;
+  const drag=sd>0?1.5:0;
+  const hip=P(-.5,sd*3.4*b,30),knee=P(sw*4.5-drag,sd*3.8*b,16+lift*.4),
+   foot=P(sw*7-drag*1.6+1.5,sd*4*b,lift),dep=D(0,sd*4);
+  part(dep-.5,()=>{
+   const col=dep>-2?pants:slzShade(pants,-.25);
+   line(hip,knee,col,6.4*b*S);line(knee,foot,col,5.2*b*S);
+   line([knee[0],knee[1]+3*S],[foot[0],foot[1]-2*S],slzShade(pants,-.3),1.1*S);
+   if(sd>0)ell([foot[0]+cf*2.2*S,foot[1]+1.2*S],3.4*S,1.7*S,skinD);
+   else ell([foot[0]+cf*2*S,foot[1]+S],3.8*S,1.9*S,'#3a342c')});
+ }
+ if(v.style==='long')part(D(-4,0)-1,()=>{
+  const hw=(5.5+4.5*Math.abs(sf))*b*S,top=P(-2.5,sway*.3,58);
+  poly([[top[0]-hw*.82,top[1]+2*S],[top[0]+hw*.82,top[1]+2*S],
+   [top[0]+hw*.72,top[1]+20*S],[top[0]+hw*.34,top[1]+17*S],
+   [top[0],top[1]+23*S],[top[0]-hw*.38,top[1]+17*S],
+   [top[0]-hw*.74,top[1]+19*S]],hair,ink,.7*S);
+  for(let i=-2;i<=2;i++)line([top[0]+i*hw*.32,top[1]+3*S],
+   [top[0]+i*hw*.36,top[1]+21*S],slzShade(hair,.18),.8*S)});
+ /* torso: lutande hållning, smuts, trasor, yrkesdetaljer */
+ part(0,()=>{
+  const hw=(4.6+5.6*Math.abs(sf))*b,cxp=P(.8,sway*.25,0)[0];
+  const shY=P(0,0,47)[1],hipY=P(0,0,28)[1],lean=cf*2.2*S;
+  poly([[cxp-hw*.72*S+lean,shY-1.5*S],[cxp-hw*S+lean,shY+3*S],
+   [cxp-hw*.92*S,(shY+hipY)/2],[cxp-hw*.78*S,hipY],[cxp+hw*.78*S,hipY],
+   [cxp+hw*.92*S,(shY+hipY)/2],[cxp+hw*S+lean,shY+3*S],
+   [cxp+hw*.72*S+lean,shY-1.5*S]],cloth,ink,.8*S);
+  poly([[cxp+hw*.35*S+lean,shY],[cxp+hw*S+lean,shY],
+   [cxp+hw*.82*S,hipY],[cxp+hw*.3*S,hipY]],clothD);
+  line([cxp-hw*.45*S+lean,shY+2*S],[cxp-hw*.4*S,hipY-2*S],slzShade(cloth,.16),1.6*S);
+  for(const[fx,fy,r,col]of[[-.4,.35,2.2,'#4a4238'],[.45,.7,1.8,'#3f382f'],
+   [.1,.55,1.5,'#5a2320'],[-.55,.8,1.3,'#4e1f1c']])
+   ell([cxp+fx*hw*S,shY+(hipY-shY)*fy],r*S,r*.75*S,slzCol(col,150));
+  for(let i=0;i<4;i++){const x=cxp-hw*.7*S+i*hw*.45*S;
+   poly([[x,hipY-S],[x+hw*.22*S,hipY-S],[x+hw*.1*S,hipY+2.2*S]],clothD)}
+  if(Math.abs(sf)>.25){const front=sf>0;
+   if(v.extra==='nurse'&&front){
+    line([cxp,shY+3*S],[cxp,hipY-3*S],clothD,S);
+    ell([cxp+hw*.45*S,shY+6*S],1.7*S,1.7*S,slzCol('#8c2f2a',220));
+    line([cxp+hw*.45*S-1.1*S,shY+6*S],[cxp+hw*.45*S+1.1*S,shY+6*S],'#d8d4c8',.9*S);
+    line([cxp+hw*.45*S,shY+4.9*S],[cxp+hw*.45*S,shY+7.1*S],'#d8d4c8',.9*S)}
+   if(v.extra==='police'){
+    line([cxp-hw*.8*S,shY+4*S],[cxp+hw*.8*S,shY+4*S],clothD,1.4*S);
+    if(front){ell([cxp-hw*.45*S,shY+7*S],1.5*S,1.8*S,'#a8894a');
+     line([cxp,shY+4*S],[cxp,hipY-2*S],'#1d232e',1.6*S)}
+    else for(let i=0;i<3;i++){const wd=[.62,.5,.62][i];
+     line([cxp-hw*wd*S,shY+(6+i*3.4)*S],[cxp+hw*wd*S,shY+(6+i*3.4)*S],
+      slzCol('#c9c4b4',190),1.5*S)}}
+   if(v.extra==='farmer'&&front){
+    poly([[cxp-hw*.55*S,shY+8*S],[cxp+hw*.55*S,shY+8*S],
+     [cxp+hw*.7*S,hipY],[cxp-hw*.7*S,hipY]],'#46586a');
+    line([cxp-hw*.5*S,shY+S],[cxp-hw*.5*S,shY+8*S],'#46586a',2.4*S);
+    line([cxp+hw*.5*S,shY+S],[cxp+hw*.5*S,shY+8*S],'#46586a',2.4*S);
+    line([cxp-hw*.8*S,shY+5*S],[cxp+hw*.8*S,shY+5*S],slzCol('#7a4a3a',160),1.2*S)}
+   if(v.extra==='vest'){
+    poly([[cxp-hw*.75*S,shY+S],[cxp+hw*.75*S,shY+S],
+     [cxp+hw*.65*S,hipY-4*S],[cxp-hw*.65*S,hipY-4*S]],'#9a7a30');
+    line([cxp-hw*.7*S,shY+9*S],[cxp+hw*.7*S,shY+9*S],slzCol('#b9bcc0',200),1.8*S);
+    line([cxp-hw*.68*S,shY+14*S],[cxp+hw*.68*S,shY+14*S],slzCol('#b9bcc0',170),1.8*S)}
+   if(v.extra==='hoodie'&&front){
+    arc([cxp+lean,shY+2*S],hw*.55*S,4.5*S,20,160,clothD,2.2*S);
+    line([cxp,shY+5*S],[cxp,hipY-4*S],clothD,1.1*S)}
+   if(v.extra==='cardigan'&&front){
+    line([cxp,shY+2*S],[cxp,hipY-2*S],slzShade(cloth,.22),2*S);
+    for(let i=0;i<3;i++)ell([cxp,shY+(7+i*5)*S],.7*S,.7*S,'#2e2a24')}
+   if(v.extra==='dress')
+    poly([[cxp-hw*.85*S,hipY-6*S],[cxp+hw*.85*S,hipY-6*S],
+     [cxp+hw*1.05*S,hipY+5*S],[cxp-hw*1.05*S,hipY+5*S]],clothD);
+   if(!front){ /* riven rygg med sår */
+    poly([[cxp-hw*.28*S,shY+5*S],[cxp+hw*.18*S,shY+6.5*S],
+     [cxp+hw*.3*S,shY+12*S],[cxp-hw*.05*S,shY+14*S],
+     [cxp-hw*.34*S,shY+10*S]],slzCol('#3d2f2a',205));
+    ell([cxp,shY+9.5*S],hw*.2*S,2.6*S,slzCol('#5a2320',175));
+    line([cxp+hw*.05*S,shY+12*S],[cxp+hw*.12*S,shY+16*S],slzCol('#4e1f1c',180),1.1*S)}}});
+ /* armar framåt, långa fingrar, ådriga underarmar */
+ for(const sd of[-1,1]){
+  const asw=Math.sin(ph*.9+sd*1.7)*2.4;
+  const sh=P(1.5,sd*7.6*b,45.5);let el=P(10.5,sd*8.6*b,39+asw*.5),
+   ha=P(19.5,sd*8.2*b,36+asw);
+  if(sf>.55){el=[el[0]+sd*2.5*S,el[1]+3*S];ha=[ha[0]-sd*2*S,ha[1]+6.5*S]}
+  const dep=D(12,sd*8);
+  part(dep,()=>{
+   line(sh,el,dep>-3?cloth:clothD,5.6*b*S);
+   line(el,ha,dep>-3?skin:skinD,4.2*b*S);
+   line([el[0],el[1]-S],[ha[0],ha[1]-S],slzCol('#5c6650',170),.8*S);
+   if(v.wound==='arm'&&sd>0){
+    const mid=[(el[0]+ha[0])/2,(el[1]+ha[1])/2];
+    ell(mid,1.8*S,1.3*S,slzCol('#5a2320',210));
+    line([mid[0],mid[1]+S],[mid[0]+.6*S,mid[1]+4*S],slzCol('#4e1f1c',190),S)}
+   ell(ha,(sf>.55?3.1:2.3)*S,(sf>.55?2.7:2)*S,skin);
+   for(let fi=0;fi<4;fi++){const spread=(fi-1.5)*1.5;
+    let tip=P(24.5+(fi===1||fi===2?1.2:0),sd*8.2*b+spread,35+asw-spread*.4);
+    if(sf>.55)tip=[ha[0]+spread*1.7*S,ha[1]+(4.6+(fi===1||fi===2?1:0))*S];
+    line(ha,tip,skin,1.25*S);ell(tip,.75*S,.65*S,skinD)}});
+ }
+ /* huvud: lutande, insjunket, mjölkiga ögon, öppen mun */
+ part(D(3,0)+2,()=>{
+  const tilt=v.tilt+Math.sin(ph*.7)*.05,hc=P(3.2,sway*.35,54.5);
+  const hx=hc[0]+tilt*7*S,hy=hc[1]+Math.abs(tilt)*3*S;
+  const rx=(4.4+2.6*Math.abs(sf))*b*S,ry=7.6*b*S;
+  const neck=P(2.2,sway*.3,48);
+  line(neck,[hx,hy+ry*.75],skinD,4.6*b*S);
+  if(v.wound==='neck'&&sf>-.4){
+   ell([neck[0]+2.4*S,neck[1]-S],1.7*S,1.3*S,slzCol('#5a2320',220));
+   line([neck[0]+2.4*S,neck[1]],[neck[0]+3*S,neck[1]+4.5*S],slzCol('#4e1f1c',200),1.2*S)}
+  ell([hx,hy],rx,ry,skin,ink,.8*S);
+  ell([hx+rx*.42,hy+ry*.15],rx*.62,ry*.82,slzCol(skinD,110));
+  ell([hx-rx*.35,hy-ry*.35],rx*.45,ry*.4,slzShade(skin,.14));
+  ell([hx,hy+ry*.62],rx*.62,ry*.42,slzCol(skinD,90));
+  const front=sf>.22,profile=Math.abs(sf)<=.55,back=sf<-.35,style=v.style;
+  if(style==='messy'||style==='bun'||style==='long'){
+   arc([hx,hy-ry*.10],rx*1.02,ry*.98,180,360,hair,5.2*b*S);
+   for(let i=0;i<7;i++){const fx=-.9+.3*i;
+    line([hx+fx*rx,hy-ry*.92+Math.abs(fx)*ry*.35],
+     [hx+fx*rx*1.05,hy-ry*.25+((i*37)%3)*1.1*S],hair,2*S)}
+   if(style==='bun')ell([hx-cf*rx*.85,hy-ry*.85],2.6*S,2.4*S,hair,ink,.6*S);
+   if(back){ell([hx,hy+ry*.05],rx*.98,ry*.95,hair);
+    for(let i=-2;i<=2;i++)line([hx+i*rx*.35,hy-ry*.8],
+     [hx+i*rx*.4,hy+ry*.75],slzShade(hair,.16),.65*S)}}
+  else if(style==='bald'){
+   arc([hx,hy],rx,ry*.98,165,255,hair,2.6*b*S);
+   arc([hx,hy],rx,ry*.98,285,375,hair,2.6*b*S);
+   ell([hx-rx*.3,hy-ry*.55],rx*.4,ry*.28,slzShade(skin,.18))}
+  else if(style==='cap'){
+   ell([hx,hy-ry*.72],rx*1.06,ry*.5,'#2b3342',ink,.7*S);
+   ell([hx+cf*rx*1.05,hy-ry*.45],rx*.62,1.5*S,'#1d232e');
+   if(front)ell([hx,hy-ry*.78],1.3*S,1.3*S,'#a8894a');
+   if(back)ell([hx,hy+ry*.1],rx*.95,ry*.8,slzCol(skinD,60))}
+  else if(style==='hat'){
+   ell([hx,hy-ry*.62],rx*1.65,2.1*S,'#9a8552',ink,.7*S);
+   ell([hx,hy-ry*.88],rx*.95,ry*.48,'#8a7648',ink,.7*S);
+   line([hx-rx*1.5,hy-ry*.55],[hx+rx*1.5,hy-ry*.68],'#6e5a38',S)}
+  if(style==='bun'&&v.extra==='nurse'&&!back){
+   poly([[hx-rx*.75,hy-ry*.95],[hx+rx*.75,hy-ry*.95],
+    [hx+rx*.55,hy-ry*1.3],[hx-rx*.55,hy-ry*1.3]],'#c9ccc2',ink,.6*S);
+   line([hx-1.2*S,hy-ry*1.12],[hx+1.2*S,hy-ry*1.12],'#8c2f2a',S);
+   line([hx,hy-ry*1.12-1.2*S],[hx,hy-ry*1.12+1.2*S],'#8c2f2a',S)}
+  if(back){ell([hx+rx*.9,hy+ry*.05],1.3*S,1.9*S,skinD);return}
+  const eyeY=hy-ry*.12;
+  const eye=(ex,ey,r)=>{r=r||1.35;
+   ell([ex,ey],r*1.25*S,r*1.05*S,'#3d4038');
+   ell([ex,ey+.2*S],r*.66*S,r*.58*S,'#b9bda6');
+   ell([ex,ey],r*.34*S,r*.34*S,'#22241f');
+   arc([ex,ey-.4*S],r*1.3*S,r*1.1*S,200,340,'#4c5244',.9*S)};
+  if(front){
+   const sep=rx*.42;
+   eye(hx-sep,eyeY+tilt*4*S);eye(hx+sep,eyeY-tilt*4*S);
+   line([hx,eyeY+1.6*S],[hx-.8*S,eyeY+4.2*S],skinD,1.1*S);
+   for(const[x0,y0,x1,y1]of[[-.75,-.5,-.45,.05],[.7,-.62,.42,-.1],
+    [-.6,.35,-.3,.62],[.62,.3,.35,.55]])
+    line([hx+x0*rx,hy+y0*ry],[hx+x1*rx,hy+y1*ry],slzCol('#5c6650',165),.75*S);
+   const my=hy+ry*.58,mw=rx*.46;
+   ell([hx,my],mw,ry*.26,'#38120f');
+   ell([hx,my+ry*.1],mw*.7,ry*.15,'#5a1f1a');
+   for(let i=0;i<4;i++){const tx=hx-mw*.75+i*mw*.5;
+    poly([[tx,my-ry*.2],[tx+mw*.34,my-ry*.2],[tx+mw*.17,my-ry*.02]],'#b8b096')}
+   for(let i=0;i<3;i++){const tx=hx-mw*.55+i*mw*.55;
+    poly([[tx,my+ry*.22],[tx+mw*.32,my+ry*.22],[tx+mw*.16,my+ry*.06]],'#a89f83')}
+   arc([hx,my],mw*1.25,ry*.34,15,165,slzCol('#4e1f1c',215),1.7*S);
+   line([hx-mw*.5,my+ry*.3],[hx-mw*.42,my+ry*.78],slzCol('#4e1f1c',205),1.5*S);
+   line([hx+mw*.35,my+ry*.3],[hx+mw*.45,my+ry*.66],slzCol('#5a2320',190),1.2*S);
+   if(v.wound==='cheek'){
+    line([hx+rx*.55,eyeY+3*S],[hx+rx*.78,eyeY+6.5*S],slzCol('#5a2320',220),1.4*S);
+    line([hx+rx*.72,eyeY+3.4*S],[hx+rx*.9,eyeY+6*S],slzCol('#4e1f1c',190),1.1*S)}}
+  else if(profile){
+   eye(hx+cf*rx*.55,eyeY,1.45);
+   line([hx+cf*rx*.75,eyeY+1.8*S],[hx+cf*rx*1.05,eyeY+4.4*S],skinD,1.6*S);
+   const my=hy+ry*.58;
+   ell([hx+cf*rx*.72,my],rx*.34,ry*.24,'#38120f');
+   for(let i=0;i<2;i++){const tx=hx+cf*rx*(.5+i*.3);
+    poly([[tx,my-ry*.18],[tx+cf*1.4*S,my-ry*.18],[tx+cf*.7*S,my-ry*.02]],'#b8b096')}
+   line([hx+cf*rx*.8,my+ry*.28],[hx+cf*rx*.85,my+ry*.8],slzCol('#4e1f1c',205),1.5*S);
+   line([hx-cf*rx*.4,hy-ry*.6],[hx-cf*rx*.1,hy-ry*.05],slzCol('#5c6650',160),.8*S);
+   ell([hx-cf*rx*.55,hy+ry*.05],1.3*S,1.9*S,skinD)}
+  else{eye(hx+cf*rx*.7,eyeY,1.25);
+   ell([hx+cf*rx*.8,hy+ry*.58],rx*.26,ry*.2,'#38120f')}});
+ parts.sort((a,b2)=>a[0]-b2[0]);
+ for(const[,fn]of parts)fn();
+}
+/* sprite-cache: variant/kluster + vinkel + gångfas-bucket (+ vit träffblixt) */
+const slzCache=new Map();
+function slzSprite(key,w,h,drawFn){
+ let c=slzCache.get(key);
+ if(c){slzCache.delete(key);slzCache.set(key,c);return c}
+ c=document.createElement('canvas');c.width=w;c.height=h;
+ drawFn(c.getContext('2d'));
+ slzCache.set(key,c);
+ while(slzCache.size>260)slzCache.delete(slzCache.keys().next().value);
+ return c}
+const SLZ_S=1.42; /* spelstorlek: zombie ~91 px hög, som spelaren */
+function slzZombieSprite(varKey,idx,phaseB,flash){
+ const base=slzSprite('z|'+varKey+'|'+idx+'|'+phaseB,144,134,q=>{
+  slzFigure(q,72,122,SLZ_S,idx,phaseB/10*Math.PI*2,SLZ_VAR[varKey],0,1,0,0)});
+ if(!flash)return base;
+ return slzSprite('zf|'+varKey+'|'+idx+'|'+phaseB,144,134,q=>{
+  q.drawImage(base,0,0);q.globalCompositeOperation='source-in';
+  q.fillStyle='rgba(255,246,230,.92)';q.fillRect(0,0,144,134)})}
+function slzAliveMembers(count){
+ const gone=new Set(SLZ_FALL.slice(0,8-count));
+ return SLZ_CLUSTER.map((m,i)=>[m,i]).filter(([,i])=>!gone.has(i))}
+function slzClusterSprite(count,idx,phaseB,flash){
+ const base=slzSprite('k|'+count+'|'+idx+'|'+phaseB,244,150,q=>{
+  const th=Math.PI-idx*Math.PI/9,cf=Math.cos(th),sf=Math.sin(th);
+  const t=phaseB/10*Math.PI*2;
+  const squeeze=1-.05*(.5+.5*Math.sin(t*.8));
+  const order=slzAliveMembers(count).slice()
+   .sort((a,b2)=>(a[0][1]*sf+a[0][2]*cf)-(b2[0][1]*sf+b2[0][2]*cf));
+  for(const[[name,lon,lat,ph,sc]]of order)
+   slzFigure(q,122,136,SLZ_S,idx,t,SLZ_VAR[name],ph,sc,lon*squeeze,lat*squeeze)});
+ if(!flash)return base;
+ return slzSprite('kf|'+count+'|'+idx+'|'+phaseB,244,150,q=>{
+  q.drawImage(base,0,0);q.globalCompositeOperation='source-in';
+  q.fillStyle='rgba(255,246,230,.92)';q.fillRect(0,0,244,150)})}
+const slzCount=m=>m&&m.slCluster?
+ Math.max(1,Math.min(8,Math.ceil(Math.max(0,m.hp)/Math.max(1,m.mhp)*8))):1;
+/* variant passar platsen: sjukhus=sjuksköterska, polisstation=polis,
+   bondgård=bonde, verkstad/industri=arbetare, skola=tonåring … */
+const SLZ_KIND={sjukhus:'sjukskoterska',med:'sjukskoterska',polis:'polis',
+ 'gård':'bonde',verkstad:'arbetare',industri:'arbetare',lager:'arbetare',
+ hamn:'arbetare',skola:'tonaring'};
+const slzHash=s=>{let h=0;const str=String(s||'');
+ for(let i=0;i<str.length;i++)h=(h*31+str.charCodeAt(i))|0;return Math.abs(h)};
+function slzVariantFor(m){
+ if(m.slVar&&SLZ_VAR[m.slVar])return m.slVar;
+ const cid=String(m.cid||'');
+ const hus=cid.match(/^alv:hus(\d+):/);
+ if(hus){const kind=(HOUSES[+hus[1]]||[])[5];
+  if(SLZ_KIND[kind])return m.slVar=SLZ_KIND[kind];
+  const mix=['vanlig_kvinna','vanlig_man','aldre_man','tonaring'];
+  return m.slVar=mix[slzHash(cid)%mix.length]}
+ let best=null,bd=1e9;
+ for(const h of HOUSES){
+  const d=Math.hypot((h[0]+h[2]/2)*T-m.x,(h[1]+h[3]/2)*T-m.y);
+  if(d<bd){bd=d;best=h}}
+ if(best&&bd<12*T&&SLZ_KIND[best[5]])return m.slVar=SLZ_KIND[best[5]];
+ if(best&&bd<12*T&&(best[5]==='mat'||best[5]==='bok')){
+  const mix=['vanlig_kvinna','vanlig_man','aldre_man','tonaring','arbetare'];
+  return m.slVar=mix[slzHash(cid||(m.x+'_'+m.y))%mix.length]}
+ return m.slVar=SLZ_KEYS[slzHash(cid||(Math.round(m.x)+'_'+Math.round(m.y)))%8]}
+/* kluster-camps: centrum + runt sjukhuset. Samma cid hos alla spelare =
+   samma kluster syns/skadas/dör delat via befintliga camp/mob-synk. */
+try{const _gen18=GEN11.lindbyn;GEN11.lindbyn=function(Z,R,carve,P2){
+ _gen18.apply(this,arguments);
+ const add=(id,tx,ty)=>{
+  if(Z.camps.some(c=>c.id===id))return;
+  if(Z.M[Math.round(ty)*Z.N+Math.round(tx)]!==0)return;
+  Z.camps.push({id,x:(tx+.5)*T,y:(ty+.5)*T,t:1,lv:5,slCluster:1})};
+ add('alv:kluster:centrum',101,110);
+ add('alv:kluster:sjukhus',152,74);
+}}catch(e){}
+try{const _mk18=mkMobFrom;mkMobFrom=function(t,lv,x,y,o){
+ const m=_mk18.apply(this,arguments);
+ try{if(m&&t<=1){
+  if(o&&String(o.cid||'').startsWith('alv:kluster')){
+   m.slCluster=1;m.el=0;m.r=22;m.sp=34; /* långsam mur */
+   m.mhp=m.hp=Math.round(MT[1].hp*(1+.35*(lv-1))*7.5); /* ~8 zombies liv */
+   m.dmg=MT[1].dmg*(1+.25*(lv-1))*2; /* hårdare klösning */
+   m.xp=Math.round(MT[1].xp*(1+.3*(lv-1))*8);
+   m.slHome={x,y};m.slShown=8;
+  }else slzVariantFor(m);
+ }}catch(e){}
+ return m}}catch(e){}
+/* namnplatta: Zombiekluster ×N i stället för Zombie nivå */
+try{const _tag18=tag;tag=function(x,y,name,col,hp,font){
+ try{if(/^Zombie \d+$/.test(name)&&typeof mobs!=='undefined'){
+  const m=mobs.find(o=>o.slCluster&&!o.dead&&Math.abs(o.x-x)<3&&y<o.y-90);
+  if(m)name='Zombiekluster ×'+slzCount(m)+' · '+m.lv;
+ }}catch(e){}
+ return _tag18.call(this,x,y,name,col,hp,font)}}catch(e){}
+/* ritning ytterst: nya zombies/kluster, träffryck + knufftilt + stjärnor kvar */
+try{const _dm18=drawMob;drawMob=function(m,tm){
+ if(!m||m.t>1||m.arb)return _dm18.apply(this,arguments);
+ try{
+  const now=Date.now();
+  const f=m.aggro?Math.atan2(P.y-m.y,P.x-m.x):(m.wa||0);
+  const step=Math.round(f/(Math.PI/9));
+  const idx=((9-step)%18+18)%18;
+  const moved=m.slPx==null||Math.hypot(m.x-m.slPx,m.y-m.slPy)>.15;
+  m.slPx=m.x;m.slPy=m.y;
+  const phase=(moved||m.aggro)?tm*(m.slCluster?2.5:3.4)+(m.ph||0)
+   :tm*.8+(m.ph||0);
+  const phaseB=((Math.floor(phase/(Math.PI*2)*10)%10)+10)%10;
+  const flash=(m.hit>0)||(m.slHitT&&now-m.slHitT<130);
+  /* zombies faller ur klustret en efter en när liv sjunker */
+  if(m.slCluster){
+   const cnt=slzCount(m);
+   if(m.slShown==null)m.slShown=cnt;
+   if(cnt<m.slShown){
+    const fallen=SLZ_FALL.slice(8-m.slShown,8-cnt);
+    for(const fi of fallen){
+     const[name,lon,lat]=SLZ_CLUSTER[fi];
+     const a=f,ox=Math.cos(a)*lon-Math.sin(a)*lat,
+      oy=(Math.sin(a)*lon+Math.cos(a)*lat)*.7;
+     slCorpses.push({x:m.x+ox,y:m.y+oy,ang:a,f:a,t0:now,
+      seed:Math.random(),slVar:name});
+     slBloodSpray(m,a,14,true);
+    }
+    while(slCorpses.length>28)slCorpses.shift();
+    pop(m.x,m.y-96,'En zombie föll ur klustret!','#ffb08a');
+    try{slZomVoice({x:m.x,y:m.y,slSeed:Math.random()},
+     Math.hypot(m.x-P.x,m.y-P.y),0,true)}catch(e){}
+    m.slShown=cnt;
+   }else if(cnt>m.slShown)m.slShown=cnt;
+  }
+  g.save();
+  /* skugga */
+  g.fillStyle='rgba(0,0,0,.32)';g.beginPath();
+  g.ellipse(m.x,m.y+3,m.slCluster?56:20,m.slCluster?13:6,0,0,7);g.fill();
+  /* knuff bakåt + tilt, träffryck, utfall vid klösning */
+  let dx=0,dy=0,rot=0;
+  const k=m.slKnock,kAge=k?now-k.t0:1e9;
+  if(kAge<760){const p=kAge/760,back=Math.sin(Math.min(1,p)*Math.PI)*(m.slCluster?10:26);
+   dx+=Math.cos(k.ang)*back;dy+=Math.sin(k.ang)*back*.7;
+   rot+=Math.sin(Math.min(1,p*1.15)*Math.PI)*(m.slCluster?.18:.5)
+    *(Math.cos(k.ang)>=0?1:-1)}
+  const hAge=m.slHitT?now-m.slHitT:1e9;
+  if(hAge<420){const kk=Math.sin(hAge/420*Math.PI);
+   rot+=Math.cos(m.slHitAng||0)*.2*kk;
+   dx+=Math.cos(m.slHitAng||0)*6*kk;dy+=-3*kk}
+  if(m.lunge>0){dx+=Math.cos(f)*7;dy+=Math.sin(f)*4}
+  g.translate(m.x+dx,m.y+dy);g.rotate(rot);
+  if(m.slCluster){
+   const spr=slzClusterSprite(slzCount(m),idx,phaseB,flash);
+   g.drawImage(spr,-122,-136);
+  }else{
+   const spr=slzZombieSprite(slzVariantFor(m),idx,phaseB,flash);
+   g.drawImage(spr,-72,-122);
+  }
+  /* flaxande armar vid knuff/träff */
+  if(kAge<760||hAge<420){
+   const age=Math.min(kAge,hAge);
+   g.strokeStyle=SLZ_VAR[m.slCluster?'vanlig_man':slzVariantFor(m)].skin;
+   g.lineCap='round';g.lineWidth=6;
+   for(const sd of[-1,1]){
+    const fl=Math.sin(age/42+sd*2)*17;
+    g.beginPath();g.moveTo(sd*10,-42);
+    g.lineTo(sd*30,-58+fl);g.stroke()}}
+  g.restore();
+  if(kAge<760){
+   g.save();g.fillStyle='#ffe38a';g.font='900 15px system-ui';
+   g.textAlign='center';
+   g.fillText('✦ ✦',m.x+dx,m.y-92-Math.sin(kAge/760*Math.PI)*8);
+   g.restore()}
+  /* damm efter knuff (samma som v15) */
+  try{for(let i=slDust.length-1;i>=0;i--){const d=slDust[i];
+   const p=(now-d.t0)/d.life;if(p>=1){slDust.splice(i,1);continue}
+   g.save();g.globalAlpha=.34*(1-p);g.fillStyle='#c9b18a';g.beginPath();
+   g.arc(d.x+d.vx*p*.6,d.y+d.vy*p*.6,d.r*(1+p*1.6),0,6.29);g.fill();g.restore()}}catch(e){}
+  return;
+ }catch(e){return _dm18.apply(this,arguments)}
+}}catch(e){}
+/* fallna zombies i nya designen (ersätter gamla gröna kroppen) */
+function slzDrawCorpse(c,now){
+ const age=(now-c.t0)/1000;
+ const fall=Math.min(1,age/.65),fe=1-Math.pow(1-fall,3);
+ const fade=age>5?Math.max(0,1-(age-5)/1.5):1;
+ const idx=((9-Math.round((c.f||0)/(Math.PI/9)))%18+18)%18;
+ const drawOne=(x,y,varKey,ang,seed)=>{
+  g.save();g.globalAlpha=fade;
+  const pr=10+Math.min(26,age*7);
+  g.fillStyle='rgba(64,6,10,.55)';g.beginPath();
+  g.ellipse(x+Math.cos(ang)*14,y+6,pr,pr*.42,ang,0,7);g.fill();
+  g.translate(x,y);g.rotate(ang+Math.PI/2);g.scale(1,1-.72*fe);
+  g.translate(0,-6*fe);
+  const tw=age<1.4?Math.sin(age*22+seed*7)*2.2*(1-age/1.4):0;
+  g.translate(tw,0);
+  g.drawImage(slzZombieSprite(varKey,idx,2,false),-72,-122);
+  g.restore()};
+ if(c.slClusterCorpse){
+  const members=slzAliveMembers(c.slClusterCorpse);
+  members.forEach(([mem],i)=>{
+   const a=(c.ang||0)+(i-(members.length-1)/2)*.5;
+   drawOne(c.x+Math.cos(a)*(10+i*4),c.y+Math.sin(a)*12+(i%3)*7,
+    mem[0],a,c.seed+i)});
+ }else drawOne(c.x,c.y,c.slVar||'vanlig_man',c.ang||0,c.seed||0);
+}
+try{const _dmi18=drawMobIcons;drawMobIcons=function(){
+ const saved=slCorpses.slice();slCorpses.length=0;
+ let r;try{r=_dmi18.apply(this,arguments)}finally{
+  for(const c of saved)slCorpses.push(c)}
+ try{
+  const now=Date.now();
+  for(const c of slCorpses)slzDrawCorpse(c,now);
+  /* inbrott: klustrets alla händer på dörren + nytt ansikte i fönstret */
+  if(typeof slBreach!=='undefined'&&slBreach.active&&typeof Z!=='undefined'&&Z){
+   const tm=performance.now()/1000;
+   const hitAge=Date.now()-(slBreach.hitT-1250);
+   const shake=hitAge<320?Math.sin(hitAge/28)*4*(1-hitAge/320):0;
+   const hands=(x,y,n,spread)=>{
+    for(let i=0;i<n;i++){
+     const hx=x+(i-(n-1)/2)*spread+Math.sin(tm*6+i*1.7)*3;
+     const hy=y+Math.sin(tm*7+i*2.3)*9-(hitAge<200?6:0);
+     const v=SLZ_VAR[SLZ_CLUSTER[i%8][0]];
+     g.save();g.strokeStyle=v.skinD;g.lineCap='round';g.lineWidth=6;
+     g.beginPath();g.moveTo(hx,hy+30);g.lineTo(hx,hy+6);g.stroke();
+     g.fillStyle=v.skin;g.beginPath();g.ellipse(hx,hy,6.5,5.5,0,0,7);g.fill();
+     g.strokeStyle=v.skin;g.lineWidth=2.2;
+     for(let fi=0;fi<4;fi++){g.beginPath();
+      g.moveTo(hx+(fi-1.5)*3,hy-3);
+      g.lineTo(hx+(fi-1.5)*4.2,hy-11-(fi===1||fi===2?2:0));g.stroke()}
+     g.restore()}};
+   if(inHouse()===slBreach.house){
+    if(slBreach.cluster)hands(10*T+shake,11.7*T+6,10,5.2);
+    const w=slHouseWindows(slBreach.house)[0];
+    if(w){
+     const wx=w.x*T+shake*.6,wy=w.y*T;
+     const varKey=slBreach.cluster?'sjukskoterska':
+      (slOutMobs&&slOutMobs.find(m=>m&&!m.dead&&m.slVar)||{}).slVar||'vanlig_man';
+     const sideW=w.wall==='vast'||w.wall==='ost';
+     const WW=sideW?20:28,HH=sideW?27:19;
+     g.save();g.beginPath();g.rect(wx-WW,wy-HH,WW*2,HH*2);g.clip();
+     g.fillStyle='rgba(16,24,30,.95)';g.fillRect(wx-WW,wy-HH,WW*2,HH*2);
+     const bob=Math.sin(tm*2.4)*3;
+     g.drawImage(slzZombieSprite(varKey,4,2,false),wx-72,wy-86+bob);
+     g.restore();
+     if(slBreach.cluster)hands(wx,wy+16,6,6.4);
+     /* fönsterkarm över ansiktet igen */
+     g.save();g.translate(wx,wy);
+     g.strokeStyle='#4a3421';g.lineWidth=5;g.strokeRect(-WW,-HH,WW*2,HH*2);
+     g.beginPath();g.moveTo(0,-HH);g.lineTo(0,HH);
+     g.moveTo(-WW,0);g.lineTo(WW,0);g.stroke();
+     g.fillStyle='#7a5a38';g.fillRect(-WW-3,HH,WW*2+6,5);g.restore();
+    }
+   }
+  }
+ }catch(e){}
+ return r}}catch(e){}
+/* död: lik i rätt variant; klusterlik = de som stod kvar faller ihop */
+try{const _kill18=kill;kill=function(m){
+ const was=m&&m.dead,x=m&&m.x,y=m&&m.y;
+ const cnt=m&&m.slCluster?slzCount(m):0;
+ const varKey=m&&m.t<=1&&!m.slCluster?slzVariantFor(m):null;
+ const before=slCorpses.length;
+ const r=_kill18.apply(this,arguments);
+ try{if(m&&!was&&m.t<=1){
+  slCorpses.splice(before); /* ta bort gamla gröna liket */
+  slCorpses.push({x,y,ang:Math.atan2(y-P.y,x-P.x),
+   f:Math.atan2(P.y-y,P.x-x),t0:Date.now(),seed:Math.random(),
+   slVar:varKey,slClusterCorpse:cnt||0});
+  while(slCorpses.length>28)slCorpses.shift();
+  if(m.slCluster){
+   msg('Zombieklustret föll ihop! Alla åtta ligger stilla — för den här gången.');
+   if(Z&&Z.cs&&m.cid)(Z.cs[m.cid]=Z.cs[m.cid]||{}).dead=Date.now()+600000;
+  }
+ }}catch(e){}
+ return r}}catch(e){}
+/* klustret är tungt: knuff/stagger biter sämre, stun kortare */
+try{const _stag18=slStagger;slStagger=function(m,ang,power){
+ return _stag18.call(this,m,ang,m&&m.slCluster?power*.22:power)}}catch(e){}
+try{const _knock18=slKnockZombie;slKnockZombie=function(m,ang){
+ _knock18.apply(this,arguments);
+ if(m&&m.slCluster&&m.db&&m.db.stun)m.db.stun.t=.45}}catch(e){}
+/* BLOCK bryter klustergrepp men kostar mer ork (45 i stället för 25) */
+try{const _break18=slBreakGrab;slBreakGrab=function(){
+ try{
+  const cl=typeof mobs!=='undefined'&&mobs.find(m=>m.slCluster&&!m.dead&&
+   Math.hypot(m.x-P.x,m.y-P.y)<150);
+  if(cl&&slGrabT>.25){
+   if((SL2.stam??100)<45){
+    msg('Zombieklustret håller för hårt — BLOCK behöver 45 ork! Spring eller slå dig loss!');
+    return false}
+   const ok=_break18.apply(this,arguments);
+   if(ok){SL2.stam=Math.max(0,SL2.stam-20);
+    msg('BLOCK! Du bröt klustrets grepp — men det kostade 45 ork. Ork '
+     +Math.round(SL2.stam)+'%');saveSL();drawHUD()}
+   return ok}
+ }catch(e){}
+ return _break18.apply(this,arguments)}}catch(e){}
+/* inbrott: klustret får inte plats i huset — slår med alla händer,
+   en ensam zombie stapplar in vid genombrott, klustret väntar utanför */
+try{const _bs18=slBreachStart;slBreachStart=function(house,attackers){
+ const r=_bs18.apply(this,arguments);
+ try{
+  const cl=slOutMobs&&slOutMobs.find(m=>m&&!m.dead&&m.slCluster);
+  slBreach.cluster=cl?1:0;
+  if(cl){
+   slBreach.attackers=Math.max(slBreach.attackers,6);
+   msg('⚠️ Zombiekluster ×'+slzCount(cl)
+    +' slår på dörren med alla händer — det får inte plats i huset, '
+    +'men barrikaden går fortare sönder!');
+  }
+ }catch(e){}
+ return r}}catch(e){}
+/* klusterlogik: mur mot spelaren, klösning på armlängd, koppel hem,
+   farligare grepp, extra ork-drain vid hållen block, inbrottsordning */
+let slzLastPos=null,slzLastInf=0,slzBiteGuard=0;
+setInterval(()=>{
+ try{
+  if(typeof hero==='undefined'||!hero||typeof P==='undefined'||!P||
+   typeof mobs==='undefined'||typeof Z==='undefined'||!Z)return;
+  const now=Date.now();
+  const clusters=mobs.filter(m=>m.slCluster&&!m.dead);
+  /* inbrott: klustret sist i kön + en ensam zombie som kan stappla in */
+  if(typeof slBreach!=='undefined'&&slBreach.active&&slBreach.cluster&&
+   Array.isArray(slOutMobs)){
+   slOutMobs.sort((a,b2)=>(a.slCluster?1:0)-(b2.slCluster?1:0));
+   if(!slOutMobs.some(m=>m&&!m.dead&&!m.slCluster)){
+    const cl=slOutMobs.find(m=>m&&m.slCluster);
+    slOutMobs.unshift({t:1,lv:3,hp:55,mhp:55,r:15,ph:1,db:{},aggro:1,
+     dead:0,x:cl?cl.x:P.x,y:cl?cl.y:P.y,hx:P.x,hy:P.y,acd:.4,
+     slVar:SLZ_CLUSTER[slzHash('breach'+slBreach.house)%8][0]});
+   }
+   if(slBreachWarnEl&&inHouse()===slBreach.house){
+    const cl=slOutMobs.find(m=>m&&m.slCluster);
+    slBreachWarnEl.textContent='⚠️ Zombiekluster ×'+(cl?slzCount(cl):8)
+     +' slår med alla händer ↓ · dörr '
+     +Math.max(0,Math.round(slBreach.hp/slBreach.max*100))+'%'
+     +(slBreach.planks?' · plankor '+slBreach.planks:'')
+     +' · fönster '+Math.max(0,Math.round(slBreach.winHp/55*100))+'%';
+   }
+  }
+  if(P.dead>0||!document.body.classList.contains('playing'))return;
+  let speed=999;
+  if(slzLastPos)speed=Math.hypot(P.x-slzLastPos.x,P.y-slzLastPos.y)/
+   Math.max(.05,(now-slzLastPos.t)/1000);
+  slzLastPos={x:P.x,y:P.y,t:now};
+  for(const m of clusters){
+   const d=Math.hypot(m.x-P.x,m.y-P.y);
+   /* koppel: vandrar centrum/runt sjukhuset, jagar inte över hela Älvudden */
+   if(m.slHome){
+    if(!m.aggro&&(m.hx!==m.slHome.x||m.hy!==m.slHome.y)&&
+     Math.hypot(m.x-m.slHome.x,m.y-m.slHome.y)>10*T){
+     m.hx=m.slHome.x;m.hy=m.slHome.y}
+    if(m.aggro&&d>950){m.aggro=0;m.hx=m.slHome.x;m.hy=m.slHome.y}
+   }
+   if(Z.z!=='lindbyn')continue;
+   /* mur: spelaren kan inte gå rakt igenom klustret */
+   if(slInJeep<0&&d<46&&d>.01){
+    const a=Math.atan2(P.y-m.y,P.x-m.x);
+    move(P,Math.cos(a)*(46-d),Math.sin(a)*(46-d));
+   }
+   /* klösning på armlängd (många händer når längre än en zombie) */
+   if(m.aggro&&d<66&&(m.acd||0)<=0&&!(m.db&&(m.db.stun||m.db.freeze))&&
+    !safeAt(P.x,P.y)&&losClear(m.x,m.y,P.x,P.y)){
+    m.acd=1.25;m.lunge=.25;
+    hurtP(m.dmg);
+   }
+   /* farligare grepp: snabbare uppbyggnad nära klustret */
+   if(d<118&&now>=slGrabCd&&(speed<60||P.hp<(S&&S.mhp?S.mhp*.35:45))){
+    slGrabT=Math.min(3.2,slGrabT+.07);
+    const grabEl=hudEl?hudEl.querySelector('#slGrab'):null;
+    if(grabEl&&slGrabT>.25){
+     grabEl.hidden=false;
+     grabEl.textContent='⚠️ Zombieklustret greppar dig — Tryck BLOCK! (kostar 45 ork)';
+    }
+   }
+   /* hållen block mot klustret tömmer ork fortare */
+   if(window.SLblocking&&window.SLblocking()&&d<140)
+    SL2.stam=Math.max(0,(SL2.stam??100)-2.4);
+  }
+  /* klusterbett är värre: extra infektion + skada ovanpå vanliga bettet */
+  if(SL2.inf-slzLastInf>=15&&now>slzBiteGuard&&
+   clusters.some(m=>Math.hypot(m.x-P.x,m.y-P.y)<130)){
+   slzBiteGuard=now+4000;
+   SL2.inf=Math.min(100,SL2.inf+10);
+   slBiting=1;try{hurtP(7,false)}catch(e){}slBiting=0;
+   msg('Klusterbett! Flera munnar — infektion '+Math.round(SL2.inf)
+    +'% och extra skada. Ta medicin!');
+   saveSL();drawHUD();
+  }
+  slzLastInf=SL2.inf;
+ }catch(e){}
+},120);
+/* klusterljud: kör av stön + hjärtslag nära (ovanpå vanliga zombieljudet) */
+const slzAudio={voices:0,heart:0,next:[],heartT:0};
+window.SLclusterAudio=slzAudio;
+setInterval(()=>{
+ try{
+  if(typeof hero==='undefined'||!hero||typeof P==='undefined'||!P||
+   P.dead>0||!document.body.classList.contains('playing')||
+   typeof mobs==='undefined'||typeof AC==='undefined'||!AC||
+   AC.state!=='running'||(typeof SETG!=='undefined'&&!SETG.sfx))return;
+  const cl=mobs.filter(m=>m.slCluster&&!m.dead)
+   .map(m=>({m,d:Math.hypot(m.x-P.x,m.y-P.y)}))
+   .filter(o=>o.d<950).sort((a,b2)=>a.d-b2.d)[0];
+  slzAudio.voices=0;slzAudio.heart=0;
+  if(!cl)return;
+  const now=Date.now(),cnt=slzCount(cl.m);
+  slZom.near=Math.max(slZom.near,cnt);
+  if(slZom.bus)slZom.bus.gain.setTargetAtTime(
+   Math.min(.95,.55+Math.max(0,(500-cl.d))/700),AC.currentTime,.3);
+  /* varje zombie i klustret egen röst i kören (tak via slZom.voices) */
+  for(let i=0;i<cnt;i++){
+   if(slZom.voices>=8)break;
+   if(!slzAudio.next[i])slzAudio.next[i]=now+Math.random()*1800;
+   if(now>=slzAudio.next[i]){
+    const pan=Math.max(-.85,Math.min(.85,(cl.m.x-P.x)/520+(i-3.5)*.09));
+    if(slZomVoice({x:cl.m.x,y:cl.m.y,slSeed:(i*.37)%1},cl.d,pan,true)){
+     slzAudio.voices++;
+     slzAudio.next[i]=now+1100+Math.random()*2200;
+    }
+   }
+  }
+  if(cl.d<430){
+   slzAudio.heart=1;slZom.heart=1;
+   if(now>=slzAudio.heartT){
+    slzAudio.heartT=now+(cl.d<220?560:760);
+    slHeart(Math.min(.55,.3+(430-cl.d)/700),0);
+   }
+  }
+ }catch(e){}
+},300);
+/* fönsterljus från husets faktiska fönster (v18: gamla fasta ljuskäglan
+   satt fel — ljus ska falla in genom fönstren som faktiskt finns) */
+try{const _lil18=lindInLight;lindInLight=function(i,tm){
+ try{
+  if(typeof HOUSES==='undefined'||!HOUSES[i])return _lil18.apply(this,arguments);
+  g.save();
+  for(const w of slHouseWindows(i)){
+   const wx=w.x*T,wy=w.y*T;
+   if(w.wall==='norr'){
+    /* ljusstrimma från norrfönstrets bräda ner på golvet */
+    const gr=g.createLinearGradient(0,wy,0,wy+3.4*T);
+    gr.addColorStop(0,'rgba(255,232,180,.20)');
+    gr.addColorStop(1,'rgba(255,232,180,0)');
+    g.fillStyle=gr;g.beginPath();
+    g.moveTo(wx-24,wy+18);g.lineTo(wx+24,wy+18);
+    g.lineTo(wx+52,wy+3.4*T);g.lineTo(wx-52,wy+3.4*T);
+    g.closePath();g.fill();
+   }else{
+    /* sidofönster: ljusfläck på golvet innanför väggen */
+    const fx=w.wall==='vast'?4.6*T:15.4*T;
+    const gr=g.createRadialGradient(fx,wy,8,fx,wy,110);
+    gr.addColorStop(0,'rgba(255,220,150,.26)');
+    gr.addColorStop(1,'rgba(255,220,150,0)');
+    g.fillStyle=gr;g.beginPath();
+    g.ellipse(fx,wy,110,58,0,0,7);g.fill();
+   }
+  }
+  g.restore();
+ }catch(e){return _lil18.apply(this,arguments)}
+}}catch(e){}
+/* ===== loot-ruta + väska med handkontroll/tangentbord (Robin) =====
+   D-pad/vänster spak flyttar markering, A/✕ plockar upp markerad sak,
+   B/◯ stänger, Y/△ Ta allt. Tangentbord: pilar/WASD, Enter/Mellanslag/E,
+   Esc/B, T = Ta allt. Öppna med interact (pil upp) som förut.
+   Medan loot-rutan är öppen styr kontrollen rutan, inte gubben. */
+let slLootSel=0,slBagSel=0;
+const slPadConnected=()=>{try{
+ return !!(navigator.getGamepads&&[...navigator.getGamepads()]
+  .some(gp=>gp&&gp.connected))}catch(e){return false}};
+function slLootHintText(){
+ return slPadConnected()
+  ?'🎮 D-pad/spak: välj · A/✕: plocka upp · Y/△: Ta allt · B/◯: stäng'
+  :'⌨️ Pilar/WASD: välj · Enter: plocka upp · T: Ta allt · Esc: stäng'}
+function slLootApplySel(){
+ if(!slLootEl)return;
+ const rows=[...slLootEl.querySelectorAll('.slLootRow')];
+ slLootSel=Math.max(0,Math.min(slLootSel,Math.max(0,rows.length-1)));
+ rows.forEach((b,i)=>{
+  const sel=i===slLootSel;
+  b.style.outline=sel?'3px solid #ffd66a':'';
+  b.style.outlineOffset=sel?'1px':'';
+  b.style.background=sel?'rgba(255,214,106,.28)':'rgba(255,240,210,.07)';
+  b.style.boxShadow=sel?'0 0 18px rgba(255,214,106,.55)':'';
+  b.setAttribute('aria-selected',sel?'true':'false');
+  const ta=b.lastElementChild;
+  if(ta)ta.textContent=sel?'▶ Ta':'Ta';
+  if(sel)b.scrollIntoView({block:'nearest'});
+ });
+ const hint=slLootEl.querySelector('#slLootHints');
+ if(hint)hint.textContent=slLootHintText();
+}
+try{const _lr18=slLootRender;slLootRender=function(){
+ const r=_lr18.apply(this,arguments);slLootApplySel();return r}}catch(e){}
+try{const _lo18=slLootOpen;slLootOpen=function(kind,ctx,title){
+ const r=_lo18.apply(this,arguments);
+ try{
+  slLootSel=0;
+  if(typeof keys!=='undefined'&&keys&&keys.clear)keys.clear();
+  if(typeof joy!=='undefined')joy=null;
+  const box=slLootEl&&slLootEl.firstElementChild;
+  if(box&&!box.querySelector('#slLootHints')){
+   const hint=document.createElement('div');hint.id='slLootHints';
+   hint.style.cssText='margin:2px 0 8px;padding:8px 10px;border:1px solid rgba(255,214,106,.4);border-radius:10px;background:rgba(255,214,106,.08);color:#ffe9c4;font:700 13px system-ui;text-align:center';
+   const bodyEl=box.querySelector('#slLootBody');
+   if(bodyEl)box.insertBefore(hint,bodyEl);else box.append(hint);
+  }
+  slLootApplySel();
+  /* knappen som öppnade rutan (pil upp) ska inte flytta markeringen */
+  try{const gp=typeof padPick==='function'?padPick():null;
+   if(gp&&gp.buttons)slPadPrev18=
+    Array.prototype.map.call(gp.buttons,x=>!!(x&&x.pressed))}catch(e){}
+ }catch(e){}
+ return r}}catch(e){}
+function slPadSyncPrev(){
+ try{
+  const gp=typeof padPick==='function'?padPick():null;
+  if(!gp||!gp.buttons)return;
+  const snap=Array.prototype.map.call(gp.buttons,x=>!!(x&&x.pressed));
+  if(typeof padPrev!=='undefined')padPrev=snap.slice();
+  if(typeof padPrev2!=='undefined')padPrev2=snap.slice();
+ }catch(e){}
+}
+try{const _lc18=slLootClose;slLootClose=function(){
+ const r=_lc18.apply(this,arguments);slPadSyncPrev();return r}}catch(e){}
+function slLootMove(d){
+ const rows=slLootEl?slLootEl.querySelectorAll('.slLootRow').length:0;
+ if(!rows)return;
+ slLootSel=(slLootSel+d+rows)%rows;slLootApplySel();
+ try{snd('coin')}catch(e){}
+}
+function slLootConfirm(){
+ if(!slLootEl)return;
+ const rows=[...slLootEl.querySelectorAll('.slLootRow')];
+ const b=rows[slLootSel];
+ if(b)b.click();else slLootClose();
+}
+function slLootTakeAll(){
+ const all=slLootEl&&slLootEl.querySelector('#slLootAll');
+ if(all&&all.style.display!=='none')all.click();
+}
+/* väska: Equip/Av-equipa + använd-knappar styrbara på samma sätt */
+function slBagButtons(){
+ if(typeof pnlK==='undefined'||pnlK!=='inv'||typeof pnlB==='undefined')return[];
+ const all=[...pnlB.querySelectorAll(
+  '#slWepBag button,#slLootBag button,[data-sl-use]')];
+ const extra=[...pnlB.querySelectorAll('button')].filter(b=>
+  /^(Equip|Av-equipa|Ät|Drick|Ta medicin|Läs|Ta på|Ta av)\b/.test(b.textContent.trim()));
+ return[...new Set([...all,...extra])].filter(b=>b.offsetParent);
+}
+function slBagApplySel(){
+ const btns=slBagButtons();
+ slBagSel=Math.max(0,Math.min(slBagSel,Math.max(0,btns.length-1)));
+ btns.forEach((b,i)=>{
+  const sel=i===slBagSel;
+  b.style.outline=sel?'3px solid #ffd66a':'';
+  b.style.outlineOffset=sel?'1px':'';
+  b.style.boxShadow=sel?'0 0 16px rgba(255,214,106,.6)':'';
+  if(sel)b.scrollIntoView({block:'nearest'});
+ });
+ return btns;
+}
+function slBagMove(d){
+ const btns=slBagButtons();if(!btns.length)return;
+ slBagSel=(slBagSel+d+btns.length)%btns.length;slBagApplySel();
+ try{snd('coin')}catch(e){}
+}
+function slBagConfirm(){
+ const btns=slBagApplySel();const b=btns[slBagSel];
+ if(b){b.click();setTimeout(slBagApplySel,60)}
+}
+window.SLLootPad={sel:()=>slLootSel,bagSel:()=>slBagSel,
+ move:slLootMove,confirm:slLootConfirm,takeAll:slLootTakeAll,
+ bagButtons:()=>slBagButtons().map(b=>b.textContent.trim())};
+/* handkontroll: loot-rutan tar över kontrollen medan den är öppen */
+let slPadPrev18=[],slStickNext=0,slStickDir=0;
+try{const _pp18=padPoll;padPoll=function(){
+ const lootOpen=typeof slLootEl!=='undefined'&&!!slLootEl;
+ const bagOpen=!lootOpen&&typeof pnlK!=='undefined'&&pnlK==='inv';
+ if(!lootOpen&&!bagOpen){slPadPrev18=[];return _pp18.apply(this,arguments)}
+ let gp=null;
+ try{gp=typeof padPick==='function'?padPick():null}catch(e){}
+ if(!gp){try{const L=navigator.getGamepads?navigator.getGamepads():[];
+  for(const p of L)if(p&&p.connected){gp=p;break}}catch(e){}}
+ if(!gp)return lootOpen?undefined:_pp18.apply(this,arguments);
+ const BT=gp.buttons&&gp.buttons.length!=null?gp.buttons:[],
+  AX=gp.axes&&gp.axes.length!=null?gp.axes:[];
+ const b=i=>!!(BT[i]&&BT[i].pressed),edge=i=>b(i)&&!slPadPrev18[i];
+ const now=Date.now();
+ /* vänster spak upp/ner med repetition */
+ const ay=AX[1]||0,dir=ay>.55?1:ay<-.55?-1:0;
+ if(dir!==slStickDir){slStickDir=dir;slStickNext=0}
+ if(dir&&now>=slStickNext){
+  if(lootOpen)slLootMove(dir);else slBagMove(dir);
+  slStickNext=now+(slStickNext?170:300);
+ }
+ /* spelets knappremap (PADDEF i 11-start.js): fysisk d-pad ner=15,
+    höger=9, vänster=8, upp=12, X/▢=10, Y/△=13, A/✕=0, B/◯=1 internt */
+ if(edge(15))lootOpen?slLootMove(1):slBagMove(1);   /* d-pad ner */
+ if(edge(12))lootOpen?slLootMove(-1):slBagMove(-1); /* d-pad upp */
+ if(edge(9))lootOpen?slLootMove(1):slBagMove(1);    /* d-pad höger */
+ if(edge(8))lootOpen?slLootMove(-1):slBagMove(-1);  /* d-pad vänster */
+ if(edge(0)||edge(10))lootOpen?slLootConfirm():slBagConfirm(); /* A/✕ (+X/▢) */
+ if(lootOpen&&edge(13))slLootTakeAll();             /* Y/△ */
+ if(lootOpen&&edge(1)){slLootClose();slPadPrev18=
+  Array.prototype.map.call(BT,x=>!!(x&&x.pressed));return}
+ const bagB=bagOpen&&edge(1);
+ slPadPrev18=Array.prototype.map.call(BT,x=>!!(x&&x.pressed));
+ if(bagOpen){
+  /* B/◯ stänger väskan; spaken ska inte gå med gubben bakom panelen */
+  if(typeof joy!=='undefined'&&joy&&joy.id==='pad')joy=null;
+  if(bagB){try{if(typeof closePnl==='function')closePnl()}catch(e){}
+   if(typeof pnlK!=='undefined'&&pnlK==='inv'){
+    pnlK=null;try{pnl.hidden=true}catch(e){}}
+   slPadSyncPrev()}
+  else slPadSyncPrev();
+ }
+}}catch(e){}
+/* tangentbord: samma styrning, spelet får inte tangenterna medan rutan är öppen */
+addEventListener('keydown',e=>{
+ const lootOpen=typeof slLootEl!=='undefined'&&!!slLootEl;
+ const bagOpen=!lootOpen&&typeof pnlK!=='undefined'&&pnlK==='inv';
+ if(!lootOpen&&!bagOpen)return;
+ const t=e.target;
+ if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;
+ const k=e.key;
+ const move=lootOpen?slLootMove:slBagMove;
+ const confirm=lootOpen?slLootConfirm:slBagConfirm;
+ if(k==='ArrowDown'||k==='s'||k==='S'){e.preventDefault();e.stopPropagation();move(1)}
+ else if(k==='ArrowUp'||k==='w'||k==='W'){e.preventDefault();e.stopPropagation();move(-1)}
+ else if(k==='ArrowRight'||k==='d'||k==='D'){e.preventDefault();e.stopPropagation();move(1)}
+ else if(k==='ArrowLeft'||k==='a'||k==='A'){e.preventDefault();e.stopPropagation();move(-1)}
+ else if(k==='Enter'||k===' '||k==='e'||k==='E'){
+  e.preventDefault();e.stopPropagation();if(!e.repeat)confirm()}
+ else if(lootOpen&&(k==='t'||k==='T'||k==='y'||k==='Y')){
+  e.preventDefault();e.stopPropagation();if(!e.repeat)slLootTakeAll()}
+ else if(k==='Escape'||k==='b'||k==='B'){
+  e.preventDefault();e.stopPropagation();
+  if(lootOpen)slLootClose();else if(typeof closePnl==='function')closePnl()}
+},true);
+addEventListener('keyup',e=>{
+ const lootOpen=typeof slLootEl!=='undefined'&&!!slLootEl;
+ if(lootOpen&&['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','w','a','s','d',' ']
+  .includes(e.key.toLowerCase())){e.preventDefault();e.stopPropagation()}
+},true);
+window.SLZOMB18={variants:SLZ_VAR,keys:SLZ_KEYS,cluster:SLZ_CLUSTER,
+ count:slzCount,variantFor:slzVariantFor,
+ zombieSprite:slzZombieSprite,clusterSprite:slzClusterSprite,
+ cacheSize:()=>slzCache.size};
+
+
+/* ===== v18 del 3: ljudmätare + lugn spawn (Robin 2026-12-26) =====
+   Död zombie är död: camp-lås sparas i SL2.deadCamps över in/ut ur hus
+   och omladdning. Nya vandrar in från stadens kanter/skogen, spawnar
+   aldrig synligt framför spelaren och aldrig inne i hus medan man är där.
+   Rensat område lugnt länge (villa/skog längst, centrum kortast).
+   Ljudmätare vid staplarna: under gränsen (60) ingen ljud-uppmärksamhet,
+   över vänder sig zombies i närheten mot ljudet och undersöker — fler
+   och längre bort ju högre. Inne i hus dämpas ljud, skott hörs ändå ut. */
+let slNoiseLvl=5,slNoiseBase=5,slNoisePeakT=0;
+const SL_NOISE_LIM=60;
+function slDeadMap(){SL2.deadCamps=SL2.deadCamps||{};return SL2.deadCamps}
+function slCampCalmMs(c){
+ if(!c)return 9*6e4;
+ if(c.id&&c.id.startsWith('alv:kluster'))return 10*6e4;
+ if(c.id&&c.id.startsWith('alv:hus'))return 20*6e4;
+ const tx=c.x/T,ty=c.y/T;
+ if(Math.hypot(tx-97,ty-105)<20)return 4*6e4;          /* centrum */
+ if(Math.hypot(tx-153,ty-72)<15)return 5*6e4;          /* sjukhuset */
+ if(tx<86&&ty<94)return 14*6e4;                        /* villaområdet */
+ if(tx<40||tx>175||ty<35||ty>165)return 16*6e4;        /* skog/kanter */
+ return 9*6e4;
+}
+{const _k=kill;kill=function(m,quiet){
+  const r=_k.apply(this,arguments);
+  try{if(m&&m.cid&&m.t<=1&&Z&&(Z.z==='lindbyn'||String(Z.z).startsWith('lindhus:'))){
+   const c=(Z.camps||[]).find(x=>x.id===m.cid);
+   const until=Date.now()+slCampCalmMs(c||{id:m.cid,x:m.x,y:m.y});
+   slDeadMap()[m.cid]=until;
+   Z.cs[m.cid]=Z.cs[m.cid]||{};Z.cs[m.cid].dead=until;
+   saveSL();
+  }}catch(e){}
+  return r}}
+/* spawn-regler: ersätter campTick i Älvudden/hus */
+{const _ct=campTick;campTick=function(){
+ if(!Z||(Z.z!=='lindbyn'&&!String(Z.z).startsWith('lindhus:')))return _ct.apply(this,arguments);
+ if(!wild())return;
+ const now=Date.now(),dead=slDeadMap();
+ for(const k in dead)if(dead[k]<now-36e5)delete dead[k];
+ const active=new Set();for(const m of mobs)if(m.cid)active.add(m.cid);
+ const inside=String(Z.z).startsWith('lindhus:');
+ for(const c of Z.camps){
+  if(mobs.length>=32)break;
+  if(active.has(c.id))continue;
+  const st=Z.cs[c.id];
+  const until=Math.max(st&&st.dead||0,dead[c.id]||0);
+  if(now<until)continue;                                  /* död är död */
+  const dP=Math.hypot(c.x-P.x,c.y-P.y);
+  if(inside&&dP<380)continue;                             /* aldrig spawn inne i hus framför ögonen */
+  if(!inside&&(dP<520||dP>1250))continue;                            /* aldrig synligt; bara nära nog att vandra in */
+  const lv=c.lv||lvAt(c.x,c.y);
+  let sx=c.x+((hash(c.id+':sx')%25)-12),sy=c.y+((hash(c.id+':sy')%25)-12);
+  const wasDead=!!dead[c.id];
+  if(wasDead&&!c.id.startsWith('alv:kluster')){
+   /* ersättaren vandrar in från stadens kant/skogen mot sitt område */
+   const edges=[[24,120],[24,60],[105,18],[185,40],[192,120],[150,188],[70,192],[30,180]];
+   let best=null,bd=1e18;
+   for(const e of edges){const ex=e[0]*T,ey=e[1]*T;
+    if(Math.hypot(ex-P.x,ey-P.y)<700)continue;
+    const dd=Math.hypot(ex-c.x,ey-c.y);if(dd<bd){bd=dd;best=[ex,ey]}}
+   if(!best)continue;                                     /* alla kanter för nära — vänta */
+   sx=best[0]+((hash(c.id+':ex')%61)-30);sy=best[1]+((hash(c.id+':ey')%61)-30);
+   delete dead[c.id];saveSL();
+  }
+  const m=mkMobFrom(c.t,lv,sx,sy,{cid:c.id,rare:c.rare,boss:c.boss,wb:c.wb});
+  m.hx=c.x;m.hy=c.y;                                      /* hem = området den vandrar till */
+  m.wa=Math.atan2(c.y-sy,c.x-sx);m.wt=2;
+  if(st&&st.hp!=null&&now-st.hpT<60000){if(st.hp<=0)continue;m.hp=Math.min(m.mhp,st.hp)}
+  mobs.push(m);
+ }
+ for(const m of mobs)if(m.cid&&Math.hypot(m.x-P.x,m.y-P.y)>1500){
+  const s=Z.cs[m.cid]=Z.cs[m.cid]||{};s.hp=m.hp;s.hpT=now;m.gone=1}
+ mobs=mobs.filter(m=>!m.gone);
+}}
+/* hus-zombies finns där när man går in (aldrig spawn framför ögonen inne) */
+{const _tr=travel;travel=function(z,x,y){
+  const r=_tr.apply(this,arguments);
+  try{if(String(z).startsWith('lindhus:')&&Z&&String(Z.z).startsWith('lindhus:')){
+   const now=Date.now(),dead=slDeadMap();
+   for(const c of Z.camps){
+    if(mobs.some(m=>m.cid===c.id))continue;
+    const st=Z.cs[c.id];
+    if(now<Math.max(st&&st.dead||0,dead[c.id]||0))continue;
+    const m=mkMobFrom(c.t,c.lv||2,c.x,c.y,{cid:c.id});
+    m.hx=c.x;m.hy=c.y;mobs.push(m);
+   }
+  }}catch(e){}
+  return r}}
+/* ---- ljud ---- */
+function slNoiseSpike(lvl,gun){
+ slNoiseLvl=Math.max(slNoiseLvl,lvl);slNoisePeakT=Date.now();
+ const inside=Z&&String(Z.z).startsWith('lindhus:');
+ let eff=lvl;
+ if(inside)eff=gun?Math.max(75,lvl*.8):lvl*.45;           /* dämpat inne, skott hörs ut */
+ if(eff<SL_NOISE_LIM)return 0;                             /* under gränsen: ingen uppmärksamhet */
+ const rad=260+(eff-SL_NOISE_LIM)*22;                      /* högre = fler/längre bort */
+ let n=0;
+ if(!inside){
+  for(const m of mobs){if(m.dead||m.t>1)continue;
+   const d=Math.hypot(m.x-P.x,m.y-P.y);if(d>rad)continue;
+   m.hx=P.x;m.hy=P.y;m.wa=Math.atan2(P.y-m.y,P.x-m.x);
+   if(eff>85||d<320)m.aggro=1;                             /* undersöker, full jakt vid högt/nära */
+   n++}
+ }else{
+  /* ljudet når ut: zombies utanför vänder sig mot huset */
+  for(const m of slOutMobs){if(m.dead)continue;m.aggro=1;n++}
+  if(gun&&n<3){
+   /* skott drar till sig zombies från området — de kommer utifrån, aldrig spawn inne */
+   const hi=inHouse(),h=hi>=0?HOUSES[hi]:null;
+   if(h){const dx=(h[0]+h[2]/2)*T,dy=(h[1]+h[3])*T;
+    for(let i=n;i<3;i++){
+     const a=Math.random()*6.28,dd=520+Math.random()*260;
+     const m=mkMobFrom(1,2,dx+Math.cos(a)*dd,dy+Math.abs(Math.sin(a))*dd,{cid:''});
+     m.aggro=1;m.hx=dx;m.hy=dy;slOutMobs.push(m);n++;
+    }}
+  }
+  if(n>0&&slOutAt)slOutAt=Math.min(slOutAt,Date.now()-4500); /* inbrott börjar snart */
+ }
+ return n;
+}
+{const _sn=slNoise;slNoise=function(rad){
+  if(rad>=600){slNoiseSpike(100,true);return}              /* skott: taket direkt */
+  if(rad>0){slNoiseSpike(Math.min(88,40+rad/12),false);return}
+  return _sn.apply(this,arguments)}}
+{const _hm=hitMob;hitMob=function(m,d,crit,src){
+  const r=_hm.apply(this,arguments);
+  try{if(m&&m.t<=1&&!src)slNoiseSpike(66,false)}catch(e){} /* slåss höjer över gränsen */
+  return r}}
+/* mätar-UI vid staplarna uppe vänster */
+function slNoiseUI(){
+ let el=document.getElementById('slNoise');
+ if(!el){
+  const bars=document.getElementById('slBars');if(!bars)return null;
+  el=document.createElement('div');el.id='slNoise';
+  el.title='Ljud — under strecket märker zombies ingenting';
+  el.style.cssText='display:flex;align-items:center;gap:4px;padding:1px 0;pointer-events:none';
+  el.innerHTML='<span style="font-size:13px;line-height:1;width:15px;text-align:center;flex:none">🔊</span>'
+   +'<span style="position:relative;flex:1;min-width:90px;height:5px;border-radius:99px;background:rgba(0,0,0,.55);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)">'
+   +'<span id="slNoiseFl" style="display:block;height:100%;width:5%;border-radius:99px;background:#7ad06a;transition:width .18s"></span>'
+   +'<span style="position:absolute;left:'+SL_NOISE_LIM+'%;top:-2px;width:2px;height:9px;background:#ffd23d;border-radius:2px"></span></span>';
+  bars.appendChild(el);
+ }
+ return el;
+}
+let slLastPX=null,slLastPY=null,slLastPT=0;
+setInterval(()=>{
+ try{
+  if(typeof P==='undefined'||!P||!document.body.classList.contains('playing'))return;
+  const now=Date.now();
+  let speed=0;
+  if(slLastPX!=null&&now>slLastPT)
+   speed=Math.hypot(P.x-slLastPX,P.y-slLastPY)/((now-slLastPT)/1000);
+  slLastPX=P.x;slLastPY=P.y;slLastPT=now;
+  const lootOpen=!!document.querySelector('#slLoot:not([hidden])');
+  if(typeof slInJeep!=='undefined'&&slInJeep>=0&&Math.abs(slJeepV||0)>12)slNoiseBase=92;
+  else if(lootOpen)slNoiseBase=8;                          /* loota tyst */
+  else if(speed<14)slNoiseBase=5;                          /* stilla/smyga */
+  else if(speed<78)slNoiseBase=20;                         /* smyga långsamt */
+  else if(speed<165)slNoiseBase=34;                        /* gå */
+  else slNoiseBase=56;                                     /* springa — nära gränsen */
+  if(slNoiseBase>=SL_NOISE_LIM&&now-slNoisePeakT>900)slNoiseSpike(slNoiseBase,false);
+  const target=Math.max(slNoiseBase,now-slNoisePeakT<700?slNoiseLvl:0);
+  slNoiseLvl+=(target-slNoiseLvl)*.28;
+  if(Math.abs(target-slNoiseLvl)<.4)slNoiseLvl=target;
+  const el=slNoiseUI();if(!el)return;
+  const fl=document.getElementById('slNoiseFl');
+  if(fl){fl.style.width=Math.max(2,Math.min(100,slNoiseLvl))+'%';
+   fl.style.background=slNoiseLvl>=SL_NOISE_LIM?'#ff5a4d':slNoiseLvl>=42?'#ffd23d':'#7ad06a'}
+  el.firstChild.textContent=slNoiseLvl>=SL_NOISE_LIM?'🔊':slNoiseLvl>=30?'🔉':'🔈';
+  window.SLnoise={lvl:Math.round(slNoiseLvl),base:slNoiseBase,lim:SL_NOISE_LIM};
+ }catch(e){}
+},130);
+window.SLnoiseSpike=slNoiseSpike;
+
+
+/* ===== v18 del 4 (Robin 2026-12-26): realistisk block, gear-städning,
+   hunger/törst/infektion, dricka ur älven, realistisk dödsanimation ===== */
+/* --- 1. BLOCK: underarmar + vapen framför ansiktet, hukar, knuffar
+   med kroppen. Ingen sköldpose, inga gnistor, ingen fantasy.
+   Samma knapp på samma plats. 18 vinklar via ansiktsriktningen f. --- */
+function slBlockThud(){
+ try{
+  if(typeof AC==='undefined'||!AC||AC.state!=='running')return;
+  if(typeof SETG!=='undefined'&&SETG&&SETG.sfx===0)return;
+  const t=AC.currentTime;
+  const buf=AC.createBuffer(1,AC.sampleRate*.14,AC.sampleRate);
+  const d=buf.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2.2);
+  const src=AC.createBufferSource();src.buffer=buf;
+  const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=420;
+  const gn=AC.createGain();gn.gain.setValueAtTime(.5,t);
+  gn.gain.exponentialRampToValueAtTime(.001,t+.16);
+  src.connect(lp);lp.connect(gn);gn.connect(AC.destination);src.start();
+  const o=AC.createOscillator();o.type='sine';
+  o.frequency.setValueAtTime(88,t);o.frequency.exponentialRampToValueAtTime(46,t+.13);
+  const og=AC.createGain();og.gain.setValueAtTime(.34,t);
+  og.gain.exponentialRampToValueAtTime(.001,t+.15);
+  o.connect(og);og.connect(AC.destination);o.start();o.stop(t+.16);
+ }catch(e){}
+}
+function slDrawBlockPose(q,x,y,f,tm,knockP){
+ const fx=Math.cos(f),fy=Math.sin(f),sx=-fy,sy=fx;
+ const shove=knockP>0?Math.sin(Math.min(1,knockP)*Math.PI):0;
+ const lunge=shove*20;                       /* knuffar med hela kroppen */
+ const shake=Date.now()-slBlockHitT<240?Math.sin(Date.now()/16)*2.4:0;
+ const cx=x+fx*(15+lunge)+sx*shake, cy=y-46+fy*7;   /* ansiktshöjd, hukad */
+ const wk=(typeof SL2!=='undefined'&&SL2.weapon)?SL2.weapon.k:'hander';
+ q.save();q.lineCap='round';q.lineJoin='round';
+ /* överarmar från axlarna in mot ansiktet */
+ q.strokeStyle='#4a4238';q.lineWidth=9;
+ for(const s of[-1,1]){q.beginPath();
+  q.moveTo(x+sx*13*s,y-40);
+  q.lineTo(cx+sx*17*s-fx*4,cy+16);q.stroke()}
+ /* underarmar korsade framför ansiktet */
+ q.strokeStyle='#d9a878';q.lineWidth=7.5;
+ for(const s of[-1,1]){q.beginPath();
+  q.moveTo(cx+sx*17*s-fx*4,cy+16);
+  q.lineTo(cx-sx*11*s+fx*5,cy-7);q.stroke()}
+ /* händer som griper */
+ q.fillStyle='#e2b184';
+ for(const s of[-1,1]){q.beginPath();
+  q.ellipse(cx-sx*11*s+fx*5,cy-7,4.6,3.8,0,0,7);q.fill()}
+ /* vapnet hålls tvärs framför ansiktet, som en bom */
+ const wx1=cx-sx*24+fx*6,wy1=cy-10,wx2=cx+sx*24+fx*6,wy2=cy-13;
+ if(wk==='tra'||wk==='hammare'||wk==='kofot'||wk==='yxa'||wk==='machete'
+    ||wk==='kniv'){
+  q.strokeStyle=wk==='tra'?'#a87a48':'#6e5636';q.lineWidth=wk==='tra'?8:5.5;
+  q.beginPath();q.moveTo(wx1,wy1);q.lineTo(wx2,wy2);q.stroke();
+  if(wk==='yxa'||wk==='hammare'){q.fillStyle='#7a828c';
+   q.save();q.translate(wx2,wy2);q.rotate(Math.atan2(wy2-wy1,wx2-wx1));
+   q.fillRect(-3,-9,13,18);q.restore()}
+  if(wk==='machete'||wk==='kniv'){q.strokeStyle='#c8d2dc';q.lineWidth=4.5;
+   q.beginPath();q.moveTo(cx+sx*8+fx*6,cy-12);q.lineTo(wx2,wy2);q.stroke()}
+ }else if(wk==='bage'||wk==='armborst'){
+  q.strokeStyle='#7a5a38';q.lineWidth=4.5;
+  q.beginPath();q.moveTo(wx1,wy1+8);
+  q.quadraticCurveTo(cx+fx*13,cy-16,wx2,wy2+8);q.stroke();
+ }else if(wk==='pistol'||wk==='hagel'||wk==='gevar'){
+  q.strokeStyle='#2e3238';q.lineWidth=7;
+  q.beginPath();q.moveTo(wx1+ (wx2-wx1)*.25,wy1);q.lineTo(wx2,wy2);q.stroke();
+  q.lineWidth=5;q.beginPath();
+  q.moveTo(cx-sx*2+fx*6,cy-11);q.lineTo(cx-sx*2+fx*6,cy-1);q.stroke();
+ }
+ q.restore();
+}
+window.SLdrawBlockPose=slDrawBlockPose;
+/* --- 2. Gear-städning: inga Mörkervalv-gear drops, rarity-färger,
+   stats eller fantasy-namn. Bara realistiska saker. --- */
+function slIsRealItem(it){
+ return !!it&&(!!it.slW||!!it.slItem||!!it.slCloth);
+}
+function slCleanGear(){
+ try{
+  if(typeof hero==='undefined'||!hero)return 0;
+  let removed=0;
+  if(Array.isArray(hero.bag)){
+   const before=hero.bag.length;
+   hero.bag=hero.bag.filter(it=>{const ok=slIsRealItem(it);
+    if(!ok)removed++;return ok});
+   if(hero.bag.length!==before){}
+  }
+  if(hero.eq)for(const slot in hero.eq){
+   const it=hero.eq[slot];
+   if(it&&!slIsRealItem(it)){hero.eq[slot]=null;removed++}
+  }
+  if(hero.tm)for(const slot in hero.tm)delete hero.tm[slot];
+  if(removed>0){
+   SL2.mat=(SL2.mat||0)+removed;   /* skrotet blir material — inget tappas helt */
+   try{recalc();LK=look();LKF=lkFull()}catch(e){}
+   dirty=1;try{save()}catch(e){}saveSL();
+   msg('Gammal fantasy-utrustning städades bort och blev '+removed+' material. Bara realistiska saker kvar: kläder, mat, vatten, medicin, verktyg/vapen med skick, material, ammo, bok, bensin.');
+  }
+  return removed;
+ }catch(e){return 0}
+}
+window.SLcleanGear=slCleanGear;
+setTimeout(()=>{slCleanGear()},2500);
+setInterval(()=>{ /* markloot: inga guld/dryck/fantasy-saker på marken */
+ try{
+  if(typeof loot!=='undefined'&&Array.isArray(loot)&&loot.length)
+   for(let i=loot.length-1;i>=0;i--){
+    const l=loot[i];
+    if(l&&(l.k==='guld'||l.k==='dryck'||(l.k==='sak'&&!slIsRealItem(l.it))))
+     loot.splice(i,1);
+   }
+ }catch(e){}
+},900);
+try{const _rw=reward;reward=function(m,shared){
+ const before=(typeof loot!=='undefined'&&Array.isArray(loot))?loot.length:0;
+ const r=_rw.apply(this,arguments);
+ try{
+  /* ta bort allt fantasy som core-looten just lade på marken */
+  if(typeof loot!=='undefined'&&Array.isArray(loot))
+   for(let i=loot.length-1;i>=before;i--){
+    const l=loot[i];
+    if(l&&(l.k==='guld'||l.k==='dryck'||(l.k==='sak'&&!slIsRealItem(l.it))))
+     loot.splice(i,1);
+   }
+  /* realistiskt fynd på zombien ibland: det den bar på sig */
+  if(m&&m.t<=1&&!shared&&Math.random()<(m.slCluster?.9:.32)){
+   const pool=['food','food','water','mat','mat','med','ammo','cloth','book'];
+   const k=pool[Math.random()*pool.length|0];
+   const counter={food:'food',water:'water',med:'med',mat:'mat',
+    ammo:'ammo',cloth:'cloth',book:'book'}[k];
+   SL2[counter]=(SL2[counter]||0)+1;
+   try{slItemSync()}catch(e){}
+   pop(m.x,m.y-52,'+1 '+SLITEMS[k].n,'#c9f2a0');
+   saveSL();drawHUD();
+  }
+ }catch(e){}
+ return r}}catch(e){}
+/* --- 3+5. Hunger/törst/infektion: nackdelar + tydlig varning --- */
+window.SLmoveMul=1;window.SLweakMul=1;window.SLstamMul=1;window.SLhealMul=1;
+function slSurvivalState(){
+ const h=SL2.hunger,t=SL2.thirst,inf=SL2.inf;
+ const low=Math.min(h,t);
+ window.SLstamMul=low<30?.45:1;          /* under 30: långsammare ork */
+ window.SLhealMul=low<30?.35:1;          /* under 30: sämre läkning */
+ window.SLweakMul=low<15?.62:1;          /* under 15: svagare slag */
+ window.SLmoveMul=low<15?.72:1;          /* under 15: långsammare gång */
+ const warn=[];
+ if(h<=0)warn.push('🍗 SVÄLTER — du tappar liv! Ät nu');
+ else if(h<15)warn.push('🍗 Hunger '+Math.round(h)+'% — svagare slag, långsammare gång');
+ else if(h<30)warn.push('🍗 Hunger '+Math.round(h)+'% — orken och läkningen går långsammare');
+ if(t<=0)warn.push('💧 TÖRSTAR — du tappar liv! Drick nu (älven går att dricka ur)');
+ else if(t<15)warn.push('💧 Törst '+Math.round(t)+'% — svagare slag, långsammare gång');
+ else if(t<30)warn.push('💧 Törst '+Math.round(t)+'% — orken och läkningen går långsammare');
+ if(inf>0){
+  const mins=Math.max(0,Math.round((100-inf)/3));
+  if(inf>=85)warn.push('☣ Infektion '+Math.round(inf)+'% — MEDICIN NU! ~'+mins+' min kvar till 100% och död');
+  else if(inf>=55)warn.push('☣ Infektion '+Math.round(inf)+'% — stiger själv, ~'+mins+' min till 100%. Ta medicinburk');
+  else if(inf>=25)warn.push('☣ Infektion '+Math.round(inf)+'% — stiger långsamt, ~'+mins+' min till 100% utan medicin');
+ }
+ return warn;
+}
+window.SLsurvival=slSurvivalState;
+setInterval(()=>{
+ try{
+  if(typeof P==='undefined'||!P||!document.body.classList.contains('playing'))return;
+  const warn=slSurvivalState();
+  let el=document.getElementById('slWarn');
+  if(!warn.length){if(el)el.style.display='none';return}
+  if(!el){
+   el=document.createElement('div');el.id='slWarn';
+   el.style.cssText='position:fixed;left:12px;top:132px;z-index:6;pointer-events:none;'
+    +'max-width:min(78vw,340px);background:rgba(50,10,8,.82);border:1px solid #ff8a5a;'
+    +'color:#ffe2d2;border-radius:10px;padding:5px 9px;font:700 12px/1.35 system-ui';
+   document.body.appendChild(el);
+  }
+  el.style.display='';
+  el.textContent=warn.join(' · ');
+ }catch(e){}
+},600);
+/* --- 4. Dricka ur älven vid strandkanten + fylla flaskan --- */
+function slNearRiver(){
+ try{
+  if(!Z||Z.z!=='lindbyn'||!Z.M)return false;
+  const tx=Math.floor(P.x/T),ty=Math.floor(P.y/T);
+  if(Z.M[ty*Z.N+tx]===3)return true;
+  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+   const x=tx+dx,y=ty+dy;
+   if(x<0||y<0||x>=Z.N||y>=Z.N)continue;
+   if(Z.M[y*Z.N+x]===3&&Math.hypot(dx,dy)<=2.2)return true;
+  }
+ }catch(e){}
+ return false;
+}
+window.SLnearRiver=slNearRiver;
+try{const _fa18=findAct;findAct=function(){
+ try{
+  if(typeof hero!=='undefined'&&hero&&P&&P.dead<=0&&slNearRiver()
+     &&!(typeof slInJeep!=='undefined'&&slInJeep>=0))
+   return{k:'sl',l:'Drick ur älven · fyll flaskan',f:()=>{
+    SL2.thirst=Math.min(100,SL2.thirst+55);
+    SL2.water=(SL2.water||0)+1;
+    let extra='';
+    if(Math.random()<.18){           /* orenat vatten: liten infektionsrisk */
+     const add=4+Math.random()*5;
+     SL2.inf=Math.min(100,SL2.inf+add);
+     extra=' Magen protesterar — orenat vatten, infektion +'+Math.round(add)+'% (nu '+Math.round(SL2.inf)+'%).';
+    }
+    msg('Du dricker ur älven och fyller flaskan. Törst '+Math.round(SL2.thirst)
+     +'% · vatten i väskan '+SL2.water+'.'+extra);
+    try{slItemSync()}catch(e){}
+    saveSL();drawHUD();
+   }};
+ }catch(e){}
+ return _fa18.apply(this,arguments)}}catch(e){}
+/* --- 6. Realistisk dödsanimation, 18 vinklar, faller åt slagets håll.
+   Knän viker sig, armar flaxar/klamrar, landar tungt med damm, sista
+   ryck/kramper, gurgel som tystnar, blodpöl växer, bleknar långsamt.
+   Framåt/bakåt/sida efter vapen, skott, pil, jeep. Klusterlik faller
+   ur med samma animation. Ingen fantasy, ingen teleport. --- */
+try{const _hm18=hitMob;hitMob=function(m,d,crit,src){
+ try{if(m&&m.t<=1){
+  m.slHitAng=Math.atan2(m.y-P.y,m.x-P.x);
+  const wk=(typeof SL2!=='undefined'&&SL2.weapon)?SL2.weapon.k:'hander';
+  m.slHitKind=(typeof slInJeep!=='undefined'&&slInJeep>=0)?'jeep'
+   :wk==='pistol'||wk==='hagel'||wk==='gevar'?'skott'
+   :wk==='bage'||wk==='armborst'?'pil':'slag';
+ }}catch(e){}
+ return _hm18.apply(this,arguments)}}catch(e){}
+try{const _kill18b=kill;kill=function(m){
+ const was=m&&m.dead;
+ const r=_kill18b.apply(this,arguments);
+ try{if(m&&!was&&m.t<=1){
+  const c=slCorpses[slCorpses.length-1];
+  if(c&&Date.now()-c.t0<300){
+   c.ang=m.slHitAng!=null?m.slHitAng:c.ang;
+   c.slKind=m.slHitKind||'slag';
+   c.slFall=m.slCluster?1:1;
+  }
+  /* gurgel som tystnar */
+  try{slZomVoice({x:m.x,y:m.y,slSeed:Math.random()},
+   Math.hypot(m.x-P.x,m.y-P.y),0,true)}catch(e){}
+  setTimeout(()=>{try{slZomVoice({x:m.x,y:m.y,slSeed:Math.random()},
+   Math.hypot(m.x-P.x,m.y-P.y),0,true)}catch(e){}},650);
+ }}catch(e){}
+ return r}}catch(e){}
+function slzDrawCorpse(c,now){
+ const age=(now-c.t0)/1000;
+ if(age>16)return;
+ const fade=age>11?Math.max(0,1-(age-11)/5):1;      /* bleknar långsamt */
+ const idx=((9-Math.round((c.f||0)/(Math.PI/9)))%18+18)%18;
+ const kind=c.slKind||'slag';
+ const power=kind==='jeep'?1.9:kind==='skott'?1.45:kind==='pil'?1.15:1;
+ const drawOne=(x,y,varKey,ang,seed)=>{
+  g.save();g.globalAlpha=fade;
+  /* blodpöl som växer */
+  const pr=Math.min(42,8+age*9);
+  g.fillStyle='rgba(58,4,8,.6)';g.beginPath();
+  g.ellipse(x+Math.cos(ang)*16,y+7,pr,pr*.4,ang,0,7);g.fill();
+  g.fillStyle='rgba(88,8,14,.5)';g.beginPath();
+  g.ellipse(x+Math.cos(ang)*10,y+5,pr*.55,pr*.24,ang,0,7);g.fill();
+  /* faser: knän viker (0–.28s) → faller (0.28–0.85s) → landar tungt
+     med damm → ryck/kramper (1.1–2.8s) → stilla */
+  const knee=Math.min(1,age/.28);
+  const fallP=Math.max(0,Math.min(1,(age-.28)/.57));
+  const fe=1-Math.pow(1-fallP,2.4);
+  const land=age>.85&&age<1.15?Math.sin((age-.85)/.3*Math.PI)*2.2:0;
+  if(age>.8&&age<.95&&!c.slDustDone){
+   c.slDustDone=1;
+   for(let i=0;i<12;i++)slDust.push({x:x+(Math.random()-.5)*46,
+    y:y+8+Math.random()*8,vx:(Math.random()-.5)*60,
+    vy:-10-Math.random()*26,t0:Date.now(),
+    life:600+Math.random()*500,r:6+Math.random()*10});
+  }
+  const slide=fe*30*power;                          /* åt slagets håll */
+  const flail=fallP>0&&fallP<1?Math.sin(age*26+seed*9)*.14*(1-fallP):0;
+  const spasm=(age>1.1&&age<2.8)
+   ?Math.sin(age*17+seed*7)*2.6*(1-(age-1.1)/1.7)
+    *(Math.sin(age*3.1+seed)>0?1:.25):0;
+  g.translate(x+Math.cos(ang)*slide,y+Math.sin(ang)*slide*.62+land);
+  g.rotate((ang+Math.PI/2)*fe+flail);
+  g.scale(1,(1-.3*knee*(1-fe))*(1-.7*fe));
+  g.translate(spasm,-4*knee*(1-fe));
+  /* armar flaxar/klamrar under fallet: gångfaserna rusar */
+  const phase=fallP>0&&fallP<1
+   ?Math.floor(age*14+seed*10)%10:2;
+  g.drawImage(slzZombieSprite(varKey,idx,phase,false),-72,-122);
+  g.restore()};
+ if(c.slClusterCorpse){
+  const members=slzAliveMembers(c.slClusterCorpse);
+  members.forEach(([mem],i)=>{
+   const a=(c.ang||0)+(i-(members.length-1)/2)*.5;
+   const saveT0=c.t0;c.t0=saveT0+i*160;   /* faller ur en efter en */
+   drawOne(c.x+Math.cos(a)*(10+i*4),c.y+Math.sin(a)*12+(i%3)*7,
+    mem[0],a,(c.seed||0)+i);
+   c.t0=saveT0});
+ }else drawOne(c.x,c.y,c.slVar||'vanlig_man',c.ang||0,c.seed||0);
+}
+
+
+/* ===== v18 del 5 (Robin 2026-12-26): riddjur bort, interact + Start
+   på handkontroll. Jeep/cykel kvar. Touch kvar överallt. ===== */
+/* --- riddjur/mount helt bort: knapp, meny, väska, drops, text,
+   sparning migreras --- */
+try{toggleMount=function(){
+ if(typeof P!=='undefined'&&P)P.mounted=false;
+}}catch(e){}
+function slNoMount(){
+ try{
+  if(typeof P!=='undefined'&&P)P.mounted=false;
+  if(typeof hero!=='undefined'&&hero){
+   if(hero.mount||(hero.mounts&&hero.mounts.length)){
+    hero.mount=null;hero.mounts=[];dirty=1;try{save()}catch(e){}
+   }
+  }
+  const b=document.querySelector('#bMount');
+  if(b){b.hidden=true;b.style.display='none'}
+ }catch(e){}
+}
+window.SLnoMount=slNoMount;
+setInterval(()=>{
+ slNoMount();
+ try{ /* menytext/knappar om riddjur/häst städas bort */
+  document.querySelectorAll('.panel button,.panel .cell,#menu button')
+   .forEach(e=>{
+    const t=(e.textContent||'').trim();
+    if(/^(Rid|Kliv av riddjuret|Riddjur)/.test(t))e.remove();
+   });
+ }catch(e){}
+},700);
+try{const _lk18=lkFull;lkFull=function(){
+ const o=_lk18.apply(this,arguments);
+ try{if(o){delete o.mo;delete o.ml}}catch(e){}
+ return o}}catch(e){}
+/* --- interact på kontroll: pil upp för ALLT interact (dörr, loot,
+   jeep in/ut, bensin, dricka älv, kropp/bag, generator, barrikad).
+   Start/Menu öppnar/stänger väskan direkt. Hint visas när kontroll
+   är ansluten. Touch-knappen fungerar som förut. --- */
+let slPadUpPrev=false,slPadStartPrev=false,slActLastT=0,slActLastL='';
+try{const _da18=doAct;doAct=function(){
+ const now=Date.now(),l=(typeof ACT!=='undefined'&&ACT)?ACT.l:'';
+ if(now-slActLastT<520)return;  /* ingen dubbel-interact */
+ slActLastT=now;slActLastL=l;
+ return _da18.apply(this,arguments)}}catch(e){}
+function slPadConn18(){
+ try{const L=navigator.getGamepads?navigator.getGamepads():[];
+  for(const p of L)if(p&&p.connected)return p}catch(e){}
+ return null;
+}
+setInterval(()=>{
+ try{
+  const gp=slPadConn18();
+  /* hint på interact-knappen (attackknappen visar interact-texten) */
+  const al=document.querySelector('#bAtk .al');
+  if(al&&typeof ACT!=='undefined'&&ACT){
+   const want=(gp?'⬆ ':'')+ACT.l;
+   if(al.textContent!==want)al.textContent=want;
+  }
+  /* väska-hint när kontroll ansluten */
+  let hint=document.getElementById('slBagHint');
+  const bagOpen=typeof pnlK!=='undefined'&&pnlK==='inv';
+  if(gp&&bagOpen){
+   if(!hint){hint=document.createElement('div');hint.id='slBagHint';
+    hint.style.cssText='position:fixed;left:50%;bottom:10px;transform:translateX(-50%);'
+     +'z-index:60;pointer-events:none;background:rgba(16,14,10,.88);'
+     +'border:1px solid rgba(255,210,120,.5);color:#ffe9c4;border-radius:999px;'
+     +'padding:4px 12px;font:700 12px system-ui;white-space:nowrap';
+    document.body.appendChild(hint)}
+   hint.style.display='';
+   hint.textContent='🎮 D-pad/spak: välj · A/✕: använd/equipa · B/◯ eller Start: stäng';
+  }else if(hint)hint.style.display='none';
+  if(!gp){slPadUpPrev=false;slPadStartPrev=false;return}
+  const BT=gp.buttons||[];
+  const up=!!(BT[12]&&BT[12].pressed);       /* pil upp (remappad slot 12) */
+  const start=!!(BT[7]&&BT[7].pressed);      /* Start/Menu (fysisk 9 → slot 7) */
+  const lootOpen=typeof slLootEl!=='undefined'&&!!slLootEl;
+  if(start&&!slPadStartPrev&&!lootOpen){
+   if(typeof toggleInv==='function')toggleInv();
+  }
+  if(up&&!slPadUpPrev&&!lootOpen&&!bagOpen
+     &&document.body.classList.contains('playing')
+     &&typeof ACT!=='undefined'&&ACT){
+   doAct();
+  }
+  slPadUpPrev=up;slPadStartPrev=start;
+ }catch(e){}
+},90);
+window.SLstate=()=>({
+ out:(typeof slOutMobs!=='undefined'&&slOutMobs?slOutMobs.length:0),
+ outAggro:(typeof slOutMobs!=='undefined'&&slOutMobs
+  ?slOutMobs.filter(m=>m.aggro).length:0),
+ breach:(typeof slBreach!=='undefined'&&slBreach)
+  ?{active:!!slBreach.active,attackers:slBreach.attackers,
+    cluster:!!slBreach.cluster}:null,
+ mounted:(typeof P!=='undefined'&&P)?!!P.mounted:null,
+ mountBtn:(()=>{const b=document.querySelector('#bMount');
+  return b?{hidden:b.hidden,display:b.style.display}:null})(),
+ act:(typeof ACT!=='undefined'&&ACT)?ACT.l:null,
+ actBtn:(()=>{const b=document.querySelector('#bAtk');
+  return b?{text:b.textContent.trim()}:null})(),
+});
+
+
+/* ===== v18 del 6 (Robin 2026-12-26): talanger och level-styrka bort,
+   kunskaper kvar. Level är bara en siffra. Styrka från vapen, kläder
+   och kunskap. Alla menyer sveps efter Mörkervalv-rester. ===== */
+try{const _st18=window.st;window.st=function(){
+ const o=_st18.apply(this,arguments);
+ /* samma liv/skada oavsett level, talanger, statpoäng eller gear-stats */
+ o.mhp=120;o.mmp=0;o.dmg=10;o.def=0;o.res=0;
+ o.crit=.05;o.dodge=.03;o.block=0;o.hit=0;
+ o.abm=1;o.healm=1;o.cdm=1;o.spd=1;o.haste=1;o.xpm=1;o.regen=0;
+ o.pw={};
+ return o}}catch(e){}
+try{const _gx=gainXp;gainXp=function(x){
+ /* level behålls som siffra, ger ingen styrka och inga statpoäng */
+ const before=hero?hero.lvl:0;
+ const r=_gx.apply(this,arguments);
+ try{if(hero){hero.sp=0;
+  if(hero.lvl>before)msg('Nivå '+hero.lvl+' — bara en siffra. Styrka kommer från vapen, kläder och kunskap.');
+ }}catch(e){}
+ return r}}catch(e){}
+function slNoTalents(){
+ try{
+  if(typeof hero!=='undefined'&&hero){
+   hero.sp=0;
+   if(hero.tal&&(hero.tal.spec||Object.keys(hero.tal.p||{}).length)){
+    hero.tal={spec:'',p:{}};dirty=1;try{save()}catch(e){}
+   }
+  }
+  /* menyer/HUD: bort med talanger, mästarträd, statpoäng, spellbok,
+     klassförmågor och andra Mörkervalv-rester */
+  const kill=/talang|mästar|förmåge|statpoäng|spellbok|klassförmåg|dungeon|raid|arena|klan|gille|smed|juvelerare|auktion|uppdrag|berättelsen|stil och vingar|topplista|säsong|dagliga|emotes|hemsten|världskarta|material och yrken|skade-mätare|riddjur|runor|husdjur|samlingsalbum|hjältesidor|färgning|världsboss|bossjakt|tornet|rift|skattkistor|gruppsökare|loren|värva|prestationer|stridslogg|karaktär|belöning|medan du var borta|yrken|äventyr/i;
+  document.querySelectorAll('.panel button,.panel .cell,#menu button,.hudBtn')
+   .forEach(e=>{
+    const t=(e.textContent||'').trim();
+    if(t&&t.length<60&&(kill.test(t)||/Rid$/.test(t)))e.remove();
+   });
+  /* förmågeknappar/spellbåge i HUD döljs */
+  document.querySelectorAll('#bA0,#bA1,#bA2,#bA3,#bA4,#bUlt,#bPot,#bForm,#spellBar,.abBtn')
+   .forEach(e=>{e.hidden=true;e.style.display='none'});
+ }catch(e){}
+}
+window.SLnoTalents=slNoTalents;
+setInterval(slNoTalents,800);
+setTimeout(()=>{try{recalc()}catch(e){}},1200);
+/* kunskap: lärs genom att göra, böcker snabbar upp, lärs om efter död
+   (SL2.skill nollställs vid död, level behålls). Visa kunskap i väskan. */
+try{const _rp18=renderPnl;renderPnl=function(){
+ const r=_rp18.apply(this,arguments);
+ try{
+  if(typeof pnlK!=='undefined'&&pnlK==='inv'){
+   const b=document.querySelector('#pnlB')||document.querySelector('.panel');
+   if(b&&!b.querySelector('#slKnowledge')){
+    const d=document.createElement('div');d.id='slKnowledge';
+    d.style.cssText='margin:8px 2px;padding:8px 10px;border:1px solid rgba(255,210,120,.4);'
+     +'border-radius:10px;background:rgba(20,16,10,.6);color:#ffe9c4;font:600 13px/1.45 system-ui';
+    d.textContent='Kunskap '+((SL2.skill||1).toFixed(1))
+     +' — lärs genom att göra, böcker snabbar upp. Level '
+     +(hero?hero.lvl:1)+' är bara en siffra och ger ingen styrka. '
+     +'Styrka kommer från vapen, kläder och kunskap. Vid död lärs kunskapen om.';
+    b.prepend(d);
+   }
+  }
+ }catch(e){}
+ return r}}catch(e){}
+window.SLstats=()=>({mhp:S?S.mhp:null,dmg:S?S.dmg:null,def:S?S.def:null,
+ lvl:typeof hero!=='undefined'&&hero?hero.lvl:null,
+ sp:typeof hero!=='undefined'&&hero?hero.sp:null,
+ skill:SL2.skill});
 
 })();
