@@ -1,3 +1,7 @@
+## v16 — 2026-12-26 (Muse)
+- **Poison-silhuett fixad (Robins skärmbild: full röd infektionsstapel men ingen grön silhuett):** rotorsaken var att offset-kopiorna ritades normalfärgade med låg alpha och täcktes av slutritningen. Nu renderas figuren till offscreen, tintas helt grön och läggs som tydlig kontur runt hela figuren i alla 18 vinklar, starkare ju högre infektion, lätt pulserande, gröna droppar vid hög infektion, försvinner vid 0. Syns även bakifrån och för andra spelare via lk.slInf.
+- Verifierat i v15/v16: ingen Baseballträ-pill i HUD (vapnet sitter på attackknappen), verkstadsgolvet är fyllt med synlig loot.
+
 # Arbetslogg · Sista Ljuset
 
 ## v15 — 2026-12-26 · Muse (Baxter) · Block-animation, knuff, zombieljud + jeep 18 vinklar

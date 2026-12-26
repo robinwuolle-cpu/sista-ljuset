@@ -552,20 +552,49 @@ try{const _op=openPnl;openPnl=function(k){
 try{PANELS.spb=function(T2){T2.textContent='Kunskaper';pnlB.append(el('p',{textContent:'Inga spells. Du lär dig genom att göra — böcker snabbar upp.'}))}}catch(e){}
 try{const _lk=lkFull;lkFull=function(){const o=_lk.apply(this,arguments);
  try{if(o&&SL2.inf>0)o.slInf=Math.round(SL2.inf)}catch(e){}return o}}catch(e){}
+let slPoisonCv=null,slPoisonBusy=0;
 try{const _dh=drawHero;drawHero=function(x,y,cls,race,lk,f,wk,sw,spin,hurt,dead,tm,ref){
  if(ref===P&&typeof slInJeep!=='undefined'&&slInJeep>=0)return;
- const poison=!dead&&((ref===P&&SL2.inf>0)||(lk&&lk.slInf>0));
- if(!poison)return _dh.apply(this,arguments);
+ const inf=ref===P?SL2.inf:(lk&&lk.slInf)||0;
+ if(dead||!(inf>0)||slPoisonBusy)return _dh.apply(this,arguments);
  try{
-  /* grön Poison-kontur på själva figuren — ingen oval/markering runt kroppen */
-  const pu=.7+.3*Math.sin(tm*5);
-  g.save();g.globalAlpha=.5*pu;g.shadowColor='#39ff4d';g.shadowBlur=6;
-  for(const [dx,dy] of [[2,0],[-2,0],[0,2],[0,-2]]){
-   const a=[...arguments];a[0]=x+dx;a[1]=y+dy;_dh.apply(this,a)}
+  /* v16 rotorsak fixad: gamla offset-kopior var normalfärgade med låg alpha
+     och täcktes av slutritningen — osynliga på ljust golv. Nu: figuren
+     renderas till offscreen, tintas helt grön (source-in) och läggs som
+     tydlig kontur runt hela figuren i alla 18 vinklar, starkare med
+     infektionen, lätt pulserande. Försvinner vid 0. */
+  const str=Math.min(1,.3+inf/100*.85);
+  const pu=.82+.18*Math.sin(tm*4.2);
+  if(!slPoisonCv){slPoisonCv=document.createElement('canvas');
+   slPoisonCv.width=180;slPoisonCv.height=220}
+  const q=slPoisonCv.getContext('2d');
+  q.setTransform(1,0,0,1,0,0);q.clearRect(0,0,180,220);
+  const mainG=g;g=q;slPoisonBusy=1;
+  const a=[...arguments];a[0]=90;a[1]=168;
+  try{_dh.apply(this,a)}finally{slPoisonBusy=0;g=mainG}
+  q.globalCompositeOperation='source-in';
+  q.fillStyle='#2bff3e';q.fillRect(0,0,180,220);
+  q.globalCompositeOperation='source-over';
+  const rad=2.5+str*3.5;
+  g.save();
+  g.globalAlpha=Math.min(1,str*pu);
+  g.shadowColor='rgba(43,255,62,.95)';g.shadowBlur=10+str*14;
+  for(let i=0;i<8;i++){
+   const ang=i*Math.PI/4;
+   g.drawImage(slPoisonCv,x-90+Math.cos(ang)*rad,y-168+Math.sin(ang)*rad);
+  }
+  g.globalAlpha=Math.min(1,str*.55*pu);
+  g.drawImage(slPoisonCv,x-90,y-168);
   g.restore();
-  g.save();g.shadowColor='rgba(57,255,77,'+(.9*pu)+')';g.shadowBlur=14;
-  const r=_dh.apply(this,arguments);g.restore();return r;
- }catch(e){return _dh.apply(this,arguments)}
+  const r=_dh.apply(this,arguments);
+  if(inf>45){g.save();g.fillStyle='rgba(80,255,110,'+(.5*pu)+')';
+   for(let i=0;i<5;i++){
+    const px=x+Math.sin(tm*2.1+i*2.4)*20;
+    const py=y-58+((tm*26+i*17)%52);
+    g.beginPath();g.arc(px,py,2.2,0,7);g.fill()}
+   g.restore()}
+  return r;
+ }catch(e){slPoisonBusy=0;return _dh.apply(this,arguments)}
 }}catch(e){}
 setInterval(()=>{
  try{cls='krigare'}catch(e){}
