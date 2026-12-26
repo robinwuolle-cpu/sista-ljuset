@@ -513,11 +513,17 @@ try{const _atk=attack;attack=function(tg){
    if(have<=0){msg('Ingen '+(w.ammo==='arrows'?'pil':'ammunition')+' kvar — '+w.n+' är tyst nu. Ammo kommer nästan aldrig tillbaka i Älvudden.');
     P.cd=.4;return}
    if(w.ammo==='arrows')SL2.arrows--;else SL2.ammo--;
-   aim(w.rng);P.cd=w.cd;P.swing=.25;P.swc++;actBreak();
+   /* v21: skott går åt aim-linjens håll, aldrig auto-träff närmaste */
+   const ang21=(window.SLAim&&window.SLAim.on)?window.SLAim.ang:(aim(w.rng),P.face);
+   P.face=ang21;P.lock=.35;
+   P.cd=w.cd;P.swing=.25;P.swc++;actBreak();
    const D=dmgNow()*w.dmg*know*(window.SLweakMul||1);
    const n=w.pellets||1;
-   for(let i=0;i<n;i++)shoot(P.face+(n>1?(i-(n-1)/2)*.09:0),w.shot,D,'#ffd97a','#ff8a2e');
-   if(w.ammo==='arrows'&&Math.random()<.5){SL2.arrows++;msg('Pilen gick att återanvända.')}
+   for(let i=0;i<n;i++){shoot(ang21+(n>1?(i-(n-1)/2)*.09:0),w.shot,D,'#ffd97a','#ff8a2e');
+    const s21=shots[shots.length-1];
+    if(s21){s21.l=w.rng/(w.shot==='pil'?640:560);s21.slWep=SL2.weapon.k;
+     if(w.ammo==='arrows')s21.slArrow=1}}
+   try{if(w.ammo==='arrows'&&window.SLbowSound)window.SLbowSound()}catch(e){}
    slNoise(w.noise);slWear(w);drawHUD();return;
   }
   aim(w.rng+40);P.cd=w.cd;P.swing=.25;P.swc++;actBreak();
@@ -614,7 +620,7 @@ const st=document.createElement('style');
 st.textContent='#bChat,#rlbBtn,#qtrack,#bA0,#bA1,#bA2,#bA3,#bA4,#bUlt,.mpb,#bGift,#bQk,#bPot,#bMount,#bSea,#bForm,#bEmo,#bVmon,#banner,#evTimer,#goldT{display:none!important}#bAtk::after{display:none!important}';
 document.head.appendChild(st);
 const st2=document.createElement('style');
-st2.textContent='.evt{top:calc(max(8px,env(safe-area-inset-top)) + 118px)!important}.chw{max-height:64px!important;opacity:.85}';
+st2.textContent='.evt{top:calc(max(8px,env(safe-area-inset-top)) + 118px)!important;width:min(34vw,150px)!important;background:rgba(22,13,9,.5)!important;padding:4px 7px!important;font-size:10.5px!important}.chw{max-height:64px!important;opacity:.85}#msg{font-size:13px!important;width:min(72vw,340px)!important;top:15%!important;background:rgba(20,16,10,.45);border:1px solid rgba(255,210,120,.3);border-radius:10px;padding:5px 10px;box-sizing:border-box}';
 document.head.appendChild(st2);
 /* v7 städning: inga Mörkervalv-rester i HUD/chatt/menyer/systemmeddelanden */
 const SL_BAD=/jättedraken|nilriket|demoninvasion|mal'?zareth|molntopparna|kronstad|lindbyn|valvmonster|demoner invaderar|ärkedemon|valvets|arena|raid|dungeon|topplista/i;
@@ -3475,7 +3481,7 @@ try{const _lo18=slLootOpen;slLootOpen=function(kind,ctx,title){
   const box=slLootEl&&slLootEl.firstElementChild;
   if(box&&!box.querySelector('#slLootHints')){
    const hint=document.createElement('div');hint.id='slLootHints';
-   hint.style.cssText='margin:2px 0 8px;padding:8px 10px;border:1px solid rgba(255,214,106,.4);border-radius:10px;background:rgba(255,214,106,.08);color:#ffe9c4;font:700 13px system-ui;text-align:center';
+   hint.style.cssText='margin:2px 0 6px;padding:4px 8px;border:1px solid rgba(255,214,106,.25);border-radius:10px;background:rgba(255,214,106,.05);color:rgba(255,233,196,.85);font:700 11px system-ui;text-align:center';
    const bodyEl=box.querySelector('#slLootBody');
    if(bodyEl)box.insertBefore(hint,bodyEl);else box.append(hint);
   }
@@ -3943,17 +3949,17 @@ function slSurvivalState(){
  window.SLweakMul=low<15?.62:1;          /* under 15: svagare slag */
  window.SLmoveMul=low<15?.72:1;          /* under 15: långsammare gång */
  const warn=[];
- if(h<=0)warn.push('🍗 SVÄLTER — du tappar liv! Ät nu');
- else if(h<15)warn.push('🍗 Hunger '+Math.round(h)+'% — svagare slag, långsammare gång');
- else if(h<30)warn.push('🍗 Hunger '+Math.round(h)+'% — orken och läkningen går långsammare');
- if(t<=0)warn.push('💧 TÖRSTAR — du tappar liv! Drick nu (älven går att dricka ur)');
- else if(t<15)warn.push('💧 Törst '+Math.round(t)+'% — svagare slag, långsammare gång');
- else if(t<30)warn.push('💧 Törst '+Math.round(t)+'% — orken och läkningen går långsammare');
+ if(h<=0)warn.push('🍗 0% · SVÄLTER · Ät nu');
+ else if(h<15)warn.push('🍗 '+Math.round(h)+'% · Ät snart');
+ else if(h<30)warn.push('🍗 '+Math.round(h)+'% · Ät snart');
+ if(t<=0)warn.push('💧 0% · TÖRSTAR · Drick nu');
+ else if(t<15)warn.push('💧 '+Math.round(t)+'% · Drick snart');
+ else if(t<30)warn.push('💧 '+Math.round(t)+'% · Drick snart');
  if(inf>0){
   const mins=Math.max(0,Math.round((100-inf)/3));
-  if(inf>=85)warn.push('☣ Infektion '+Math.round(inf)+'% — MEDICIN NU! ~'+mins+' min kvar till 100% och död');
-  else if(inf>=55)warn.push('☣ Infektion '+Math.round(inf)+'% — stiger själv, ~'+mins+' min till 100%. Ta medicinburk');
-  else if(inf>=25)warn.push('☣ Infektion '+Math.round(inf)+'% — stiger långsamt, ~'+mins+' min till 100% utan medicin');
+  if(inf>=85)warn.push('☣ '+Math.round(inf)+'% · ~'+mins+' min · MEDICIN NU');
+  else if(inf>=55)warn.push('☣ '+Math.round(inf)+'% · ~'+mins+' min · Ta medicin');
+  else if(inf>=25)warn.push('☣ '+Math.round(inf)+'% · ~'+mins+' min · Ta medicin');
  }
  return warn;
 }
@@ -3966,9 +3972,14 @@ setInterval(()=>{
   if(!warn.length){if(el)el.style.display='none';return}
   if(!el){
    el=document.createElement('div');el.id='slWarn';
-   el.style.cssText='position:fixed;left:12px;top:132px;z-index:6;pointer-events:none;'
-    +'max-width:min(78vw,340px);background:rgba(50,10,8,.82);border:1px solid #ff8a5a;'
-    +'color:#ffe2d2;border-radius:10px;padding:5px 9px;font:700 12px/1.35 system-ui';
+   /* v21 (Robin): liten diskret rad under staplarna, halvtransparent,
+      aldrig klippt utanför skärmen */
+   el.style.cssText='position:fixed;left:max(8px,env(safe-area-inset-left));'
+    +'top:112px;z-index:6;pointer-events:none;box-sizing:border-box;'
+    +'max-width:min(62vw,230px);background:rgba(50,10,8,.45);'
+    +'border:1px solid rgba(255,138,90,.4);color:rgba(255,226,210,.94);'
+    +'border-radius:8px;padding:3px 7px;font:700 10.5px/1.3 system-ui;'
+    +'text-shadow:0 1px 2px rgba(0,0,0,.8)';
    document.body.appendChild(el);
   }
   el.style.display='';
@@ -4159,9 +4170,9 @@ setInterval(()=>{
   if(gp&&bagOpen){
    if(!hint){hint=document.createElement('div');hint.id='slBagHint';
     hint.style.cssText='position:fixed;left:50%;bottom:10px;transform:translateX(-50%);'
-     +'z-index:60;pointer-events:none;background:rgba(16,14,10,.88);'
-     +'border:1px solid rgba(255,210,120,.5);color:#ffe9c4;border-radius:999px;'
-     +'padding:4px 12px;font:700 12px system-ui;white-space:nowrap';
+     +'z-index:60;pointer-events:none;background:rgba(16,14,10,.45);'
+     +'border:1px solid rgba(255,210,120,.35);color:rgba(255,233,196,.92);border-radius:999px;transition:opacity 1.2s ease;'
+     +'padding:3px 9px;font:700 11px system-ui;white-space:nowrap';
     document.body.appendChild(hint)}
    hint.style.display='';
    hint.textContent='🎮 D-pad/spak: välj · A/✕: använd/equipa · B/◯ eller Start: stäng';
@@ -4649,11 +4660,13 @@ function slCarHint20(){
  let el=document.getElementById('slCarHint20');
  if(!el){
   el=document.createElement('div');el.id='slCarHint20';
-  el.style.cssText='position:fixed;left:50%;transform:translateX(-50%);'
-   +'bottom:118px;z-index:41;display:none;pointer-events:none;'
-   +'padding:8px 16px;border-radius:999px;border:2px solid rgba(255,210,120,.75);'
-   +'background:rgba(20,16,10,.88);color:#ffe9c4;font:800 14px system-ui;'
-   +'box-shadow:0 6px 16px rgba(0,0,0,.55);white-space:nowrap';
+  /* v21 (Robin): hint mindre, halvtransparent, lägre, tonar ner */
+  el.style.cssText='position:fixed;left:14px;'
+   +'bottom:16px;z-index:41;display:none;pointer-events:none;'
+   +'padding:4px 10px;border-radius:999px;border:1px solid rgba(255,210,120,.35);'
+   +'background:rgba(20,16,10,.45);color:rgba(255,233,196,.92);'
+   +'font:700 11px system-ui;white-space:nowrap;'
+   +'transition:opacity 1.2s ease;text-shadow:0 1px 2px rgba(0,0,0,.8)';
   document.body.appendChild(el);
  }
  return el;
@@ -4668,10 +4681,13 @@ setInterval(()=>{
    &&(slInCar()||slNearJeep20()>=0);
   if(!show){el.style.display='none';return}
   const n=slPadNames();
-  el.textContent=slInCar()
+  const txt=slInCar()
    ?(Math.abs(slJeepV||0)>60?'🎮 Bromsa först för att gå ur'
      :'🎮 '+n.takeAll+': Gå ur jeepen')
    :'🎮 '+n.takeAll+': Sätt dig i jeepen';
+  if(el.dataset.txt!==txt){el.dataset.txt=txt;el.dataset.since=Date.now();
+   el.textContent=txt;el.style.opacity='1'}
+  else if(Date.now()-(+el.dataset.since||0)>3500)el.style.opacity='.35';
   el.style.display='block';
   const exit=document.getElementById('slExitBtn');
   if(exit&&slPadConnected())exit.textContent='Gå ur · '+n.takeAll;
@@ -4751,5 +4767,270 @@ if(!SL2.v20mig){
 setInterval(()=>{
  try{if(typeof P!=='undefined'&&P&&P.dead>0&&SL2.inf>0){SL2.inf=0;saveSL()}}catch(e){}
 },500);
+
+
+/* ===== v21: pilar återanvändbara + aim med streckad linje (Robin 16:09) =====
+   Pil sitter fast synligt i zombie/spelare/vägg/mark och plockas tillbaka
+   med interact. Aim: mus siktar med streckad linje + klick skjuter,
+   kontroll håll R2/RT + höger spak + Fyrkant/X skjuter, touch håll
+   attackknappen + dra för att vrida + släpp skjuter (snabbt tryck =
+   rakt fram som förut, dra tillbaka till mitten = avbryt). */
+const slStuckArrows=[];
+window.SLStuckArrows=slStuckArrows;
+window.SLAim={on:false,ang:0,src:'',cancel:false};
+const slRanged21=()=>{try{const w=SLWEAPONS[SL2.weapon.k];
+ return w&&w.ammo?w:null}catch(e){return null}};
+const slAimOk21=()=>!!(hero&&P&&P.dead<=0&&Z&&(Z.z==='lindbyn'||inHouse()>=0)
+ &&!(typeof slInJeep!=='undefined'&&slInJeep>=0)&&slRanged21()
+ &&document.body.classList.contains('playing'));
+function slBowDraw21(){try{slTone(180,320,.28,'sine',.035);
+ slNoiseBurst(.2,900,'bandpass',.03,1400)}catch(e){}}
+window.SLbowSound=function(){try{slNoiseBurst(.09,1600,'bandpass',.09,700);
+ slTone(420,180,.12,'triangle',.05)}catch(e){}};
+function slArrowStickSound21(){try{slNoiseBurst(.07,500,'lowpass',.16,180);
+ slTone(140,70,.09,'sine',.12)}catch(e){}}
+function slTrace21(ang){
+ const w=slRanged21();if(!w)return null;
+ const rng=w.rng,x0=P.x,y0=P.y-18;
+ for(let d=24;d<=rng;d+=8){
+  const x=x0+Math.cos(ang)*d,y=y0+Math.sin(ang)*d;
+  try{if(solid(x,y+10))return{x,y,d,hit:'vägg'}}catch(e){}
+  if(typeof mobs!=='undefined')for(const m of mobs){
+   if(m.dead||m.t>1)continue;
+   if(Math.hypot(m.x-x,(m.y-18)-y)<(m.r||16)+4)return{x,y,d,hit:'zombie',mob:m}}
+  try{for(const q of peers.values()){
+   if(q.dead||q.z!==Z.z)continue;
+   if(Math.hypot(q.x-x,(q.y-20)-y)<18)return{x,y,d,hit:'spelare',peer:q}}}catch(e){}
+ }
+ return{x:x0+Math.cos(ang)*rng,y:y0+Math.sin(ang)*rng,d:rng,hit:''};
+}
+window.SLtrace21=slTrace21;
+function slDrawArrow21(x,y,a){
+ g.save();g.translate(x,y);g.rotate(a);g.lineCap='round';
+ g.strokeStyle='#3a2a18';g.lineWidth=3.4;
+ g.beginPath();g.moveTo(-30,0);g.lineTo(2,0);g.stroke();
+ g.strokeStyle='#d8c3a0';g.lineWidth=2;
+ g.beginPath();g.moveTo(-30,0);g.lineTo(2,0);g.stroke();
+ g.fillStyle='#c8ccd2';g.beginPath();
+ g.moveTo(7,0);g.lineTo(0,-3.4);g.lineTo(0,3.4);g.closePath();g.fill();
+ g.fillStyle='#b03030';
+ g.beginPath();g.moveTo(-30,0);g.lineTo(-38,-5);g.lineTo(-34,0);g.lineTo(-38,5);
+ g.closePath();g.fill();g.restore();
+}
+try{const _dmi21=drawMobIcons;drawMobIcons=function(){
+ const r=_dmi21.apply(this,arguments);
+ try{
+  const now=Date.now();
+  for(let i=slStuckArrows.length-1;i>=0;i--){
+   const a=slStuckArrows[i];
+   if(now-a.t0>600000){slStuckArrows.splice(i,1);continue}
+   let x=a.x,y=a.y;
+   if(a.mob){x=a.mob.x+a.dx;y=a.mob.y-26+a.dy}
+   else if(a.peer){x=a.peer.x+a.dx;y=a.peer.y-28+a.dy}
+   slDrawArrow21(x,y,a.a);
+  }
+  if(window.SLAim.on&&slAimOk21()){
+   const w=slRanged21(),ang=window.SLAim.ang,tr=slTrace21(ang);
+   const x0=P.x,y0=P.y-18;
+   g.save();g.lineCap='round';
+   if(w.pellets){ /* hagelgevär: spridning som solfjäder */
+    const sp=.18;
+    g.fillStyle='rgba(255,217,122,.13)';
+    g.beginPath();g.moveTo(x0,y0);
+    g.arc(x0,y0,w.rng,ang-sp,ang+sp);g.closePath();g.fill();
+    g.strokeStyle='rgba(255,217,122,.75)';g.lineWidth=2;g.setLineDash([8,7]);
+    for(const da of[-sp,0,sp]){g.beginPath();g.moveTo(x0,y0);
+     g.lineTo(x0+Math.cos(ang+da)*w.rng,y0+Math.sin(ang+da)*w.rng);g.stroke()}
+   }else{
+    g.strokeStyle=window.SLAim.cancel?'rgba(160,160,160,.7)':'rgba(255,233,196,.92)';
+    g.lineWidth=2.6;g.setLineDash([11,8]);
+    g.shadowColor='rgba(0,0,0,.7)';g.shadowBlur=3;
+    g.beginPath();g.moveTo(x0,y0);g.lineTo(tr.x,tr.y);g.stroke();
+   }
+   g.setLineDash([]);g.shadowBlur=0;
+   if(tr.hit){ /* röd markör på första träff */
+    g.strokeStyle='#ff3b30';g.lineWidth=3;
+    g.beginPath();g.arc(tr.x,tr.y,11,0,7);g.stroke();
+    g.beginPath();
+    g.moveTo(tr.x-7,tr.y-7);g.lineTo(tr.x+7,tr.y+7);
+    g.moveTo(tr.x+7,tr.y-7);g.lineTo(tr.x-7,tr.y+7);g.stroke();
+   }else{
+    g.strokeStyle='rgba(255,233,196,.8)';g.lineWidth=2;
+    g.beginPath();g.arc(tr.x,tr.y,6,0,7);g.stroke();
+   }
+   g.restore();
+  }
+ }catch(e){}
+ return r}}catch(e){}
+/* pil fastnar i zombie/spelare vid träff, följer kroppen */
+function slStickIn21(target,isPeer){
+ try{
+  if(typeof shots==='undefined')return;
+  for(const s of shots){
+   if(!s.slArrow||s.slStuck)continue;
+   if(Math.hypot(target.x-s.x,target.y-12-s.y)<(target.r||16)+42){
+    s.slStuck=1;
+    const rec={a:s.a,t0:Date.now(),
+     dx:s.x-target.x,dy:(s.y)-(target.y-26)-16,x:s.x,y:s.y-16};
+    if(isPeer)rec.peer=target;else rec.mob=target;
+    slStuckArrows.push(rec);
+    if(slStuckArrows.length>60)slStuckArrows.shift();
+    slArrowStickSound21();return;
+   }
+  }
+ }catch(e){}
+}
+try{const _hm21=hitMob;hitMob=function(m){slStickIn21(m,false);
+ return _hm21.apply(this,arguments)}}catch(e){}
+try{const _pv21=pvpHit;pvpHit=function(q){slStickIn21(q,true);
+ return _pv21.apply(this,arguments)}}catch(e){}
+/* missad pil fastnar i vägg/mark, liten chans att gå sönder mot hårt */
+const slArrowTrack21=new Map();
+setInterval(()=>{
+ try{
+  if(typeof shots==='undefined')return;
+  const alive=new Set(shots);
+  for(const s of shots)if(s.slArrow&&!s.slStuck)
+   slArrowTrack21.set(s,{x:s.x,y:s.y,a:s.a});
+  for(const[s,last]of[...slArrowTrack21]){
+   if(alive.has(s))continue;
+   slArrowTrack21.delete(s);
+   if(s.slStuck)continue;
+   let wall=false;try{wall=!!solid(last.x,last.y+10)}catch(e){}
+   if(wall&&Math.random()<.25){
+    try{pop(last.x,last.y-24,'Pilen gick sönder','#c9a26a')}catch(e){}
+    try{slNoiseBurst(.08,2400,'bandpass',.1,900)}catch(e){}
+    continue;
+   }
+   slStuckArrows.push({x:last.x,y:last.y,a:last.a,t0:Date.now(),wall});
+   if(slStuckArrows.length>60)slStuckArrows.shift();
+   slArrowStickSound21();
+  }
+ }catch(e){}
+},40);
+/* plocka tillbaka pil med interact (död kropp, vägg, mark) */
+try{const _fa21=findAct;findAct=function(){
+ try{
+  if(hero&&P.dead<=0&&!(typeof slInJeep!=='undefined'&&slInJeep>=0)){
+   let best=null,bd=78;
+   for(const a of slStuckArrows){
+    if(a.mob&&!a.mob.dead)continue;      /* levande zombie: för farligt */
+    if(a.peer&&!a.peer.dead)continue;
+    const x=a.mob?a.mob.x+a.dx:a.peer?a.peer.x+a.dx:a.x;
+    const y=a.mob?a.mob.y-26+a.dy:a.peer?a.peer.y-28+a.dy:a.y;
+    const d=Math.hypot(x-P.x,y-P.y);
+    if(d<bd){bd=d;best=a}
+   }
+   if(best)return{k:'sl',l:'Plocka upp pil',f:()=>{
+    const i=slStuckArrows.indexOf(best);
+    if(i>=0)slStuckArrows.splice(i,1);
+    SL2.arrows=(SL2.arrows||0)+1;
+    try{slNoiseBurst(.06,1200,'bandpass',.07,1800)}catch(e){}
+    msg('🏹 Pil tillbaka i väskan ('+SL2.arrows+' pilar).');
+    try{slItemSync()}catch(e){}
+    saveSL();drawHUD();slAtkBtnSync();
+   }};
+  }
+ }catch(e){}
+ return _fa21.apply(this,arguments)}}catch(e){}
+/* --- mus: streckad linje mot muspekaren, klick/håll skjuter --- */
+let slMouseAim21=false;
+document.addEventListener('pointermove',e=>{
+ try{
+  if(e.pointerType!=='mouse')return;
+  if(!slAimOk21()){if(window.SLAim.src==='mus')window.SLAim.on=false;return}
+  const w=gmWorld(e.clientX,e.clientY);
+  window.SLAim={on:true,src:'mus',cancel:false,
+   ang:Math.atan2(w.y-(P.y-18),w.x-P.x)};
+  P.face=window.SLAim.ang;P.lock=.2;
+ }catch(err){}
+},true);
+document.addEventListener('pointerdown',e=>{
+ try{
+  if(e.pointerType!=='mouse'||e.button!==0)return;
+  if(!slAimOk21())return;
+  const cvEl=document.querySelector('canvas');
+  if(e.target!==cvEl)return;
+  e.preventDefault();e.stopPropagation();
+  const w=gmWorld(e.clientX,e.clientY);
+  window.SLAim={on:true,src:'mus',cancel:false,
+   ang:Math.atan2(w.y-(P.y-18),w.x-P.x)};
+  slMouseAim21=true;
+  try{atkHeld=1}catch(err){}
+  attack();
+ }catch(err){}
+},true);
+document.addEventListener('pointerup',e=>{
+ if(e.pointerType==='mouse'&&slMouseAim21){
+  slMouseAim21=false;try{atkHeld=0}catch(err){}}
+},true);
+/* --- kontroll: håll R2/RT = aim, höger spak styr, Fyrkant/X skjuter --- */
+let slPadAimPrev21=false;
+setInterval(()=>{
+ try{
+  const gp=typeof padPick==='function'?padPick():null;
+  const r2=!!(gp&&gp.buttons&&gp.buttons[5]&&gp.buttons[5].pressed);
+  if(r2&&slAimOk21()){
+   const rx=(gp.axes&&gp.axes[2])||0,ry=(gp.axes&&gp.axes[3])||0;
+   const ang=Math.hypot(rx,ry)>.3?Math.atan2(ry,rx)
+    :(window.SLAim.on?window.SLAim.ang:P.face);
+   if(!slPadAimPrev21)slBowDraw21();
+   window.SLAim={on:true,src:'kontroll',cancel:false,ang};
+   P.face=ang;P.lock=.2;
+   window.SLmoveMul=Math.min(window.SLmoveMul||1,.45); /* långsammare gång */
+  }else if(window.SLAim.src==='kontroll'){
+   window.SLAim.on=false;window.SLAim.src='';
+  }
+  slPadAimPrev21=r2;
+ }catch(e){}
+},50);
+/* --- touch: håll attackknappen = aim, dra vrider, släpp skjuter --- */
+let slTouchAim21=null;
+document.addEventListener('pointerdown',e=>{
+ try{
+  if(e.pointerType!=='touch')return;
+  const b=e.target.closest&&e.target.closest('#bAtk');
+  if(!b||!slAimOk21())return;
+  if(typeof ACT!=='undefined'&&ACT)return; /* interact har företräde */
+  e.preventDefault();e.stopPropagation();
+  slTouchAim21={id:e.pointerId,x:e.clientX,y:e.clientY,t:Date.now(),
+   dragged:false,ang:P.face};
+  window.SLAim={on:true,src:'touch',cancel:false,ang:P.face};
+  slBowDraw21();
+ }catch(err){}
+},true);
+document.addEventListener('pointermove',e=>{
+ try{
+  if(!slTouchAim21||e.pointerId!==slTouchAim21.id)return;
+  const dx=e.clientX-slTouchAim21.x,dy=e.clientY-slTouchAim21.y;
+  const d=Math.hypot(dx,dy);
+  if(d>18){slTouchAim21.dragged=true;
+   slTouchAim21.ang=Math.atan2(dy,dx);
+   window.SLAim.ang=slTouchAim21.ang;window.SLAim.cancel=false;
+   P.face=slTouchAim21.ang;P.lock=.2;
+  }else if(slTouchAim21.dragged){
+   window.SLAim.cancel=true; /* dra tillbaka till mitten = avbryt */
+  }
+  window.SLmoveMul=Math.min(window.SLmoveMul||1,.45);
+ }catch(err){}
+},true);
+function slTouchAimEnd21(e,fire){
+ if(!slTouchAim21||e.pointerId!==slTouchAim21.id)return;
+ const t=slTouchAim21;slTouchAim21=null;
+ const quick=Date.now()-t.t<260&&!t.dragged;
+ const cancel=!fire||window.SLAim.cancel;
+ window.SLAim.on=false;window.SLAim.src='';window.SLAim.cancel=false;
+ if(cancel)return;
+ if(quick){attack();return}       /* snabbt tryck: rakt fram som förut */
+ window.SLAim={on:true,src:'touch',cancel:false,ang:t.ang};
+ attack();
+ window.SLAim.on=false;window.SLAim.src='';
+}
+document.addEventListener('pointerup',e=>slTouchAimEnd21(e,true),true);
+document.addEventListener('pointercancel',e=>slTouchAimEnd21(e,false),true);
+window.SLaim21=()=>({aim:{...window.SLAim},stuck:slStuckArrows.length,
+ arrows:SL2.arrows,weapon:SL2.weapon.k,
+ trace:window.SLAim.on?(()=>{const t=slTrace21(window.SLAim.ang);
+  return t?{hit:t.hit,d:Math.round(t.d)}:null})():null});
 
 })();
