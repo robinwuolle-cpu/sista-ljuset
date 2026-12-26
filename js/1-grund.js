@@ -344,7 +344,7 @@ const inArena=(x,y)=>(Z.z==='stad'&&Math.hypot(x/T-36.5,y/T-57.5)<9)||(Z.z==='eg
 const FA=r=>['human','bask'].includes(r)?'a':'h';
 const FAN={a:'Alliansen',h:'Horden'};
 const arenaZone=()=>String(Z.z).startsWith('ar1:'); /* Kolosseum (arena 1v1) är PvP-zon */
-const pvpOn=()=>(Z.gm&&Z.pvp&&!safeAt(P.x,P.y))||Z.z==='bg'||(Z.z==='helv'&&!safeAt(P.x,P.y))||inArena(P.x,P.y)||arenaZone();
+const pvpOn=()=>Z.z==='lindbyn'||String(Z.z).startsWith('lindhus:')||(Z.gm&&Z.pvp&&!safeAt(P.x,P.y))||Z.z==='bg'||(Z.z==='helv'&&!safeAt(P.x,P.y))||inArena(P.x,P.y)||arenaZone();
 /* Flygning i arenor (Robin 2026-12-23, del 1) — tydlig regel:
    - Öppna arenor (Kronstad, Nilriket): flygande/svävande FÅR flyga över
      muren (Robins sväv-beställning gäller), in och ut fritt — utom mitt

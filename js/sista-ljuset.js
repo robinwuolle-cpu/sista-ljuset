@@ -1,123 +1,277 @@
-/* Sista Ljuset v3: Morkervalvs motor/karaktarer, Alvudden testyta.
-   Eget Firebase (sista-ljuset) for konton/sparfiler/chatt/multiplayer. Inga valvmonster/foljeslagare. */
+/* Sista Ljuset v4 · Fas 2 steg 1: Älvudden på riktigt.
+   En stor zon (210x210) med älv och bro, alla hus går att gå in i,
+   loot kommer tillbaka långsamt, många långsamma zombies farliga i grupp.
+   Ingen koloni/säker zon i Älvudden (kolonin ligger senare i Norrhamn),
+   PvP överallt. Mörkervalvs motor/karaktärer (18 vinklar), eget Firebase.
+   Bas: en bas per lag, vilket hus som helst, generator = basens hjärta.
+   Plundring 20:00-22:30 svensk tid, basen skyddad utanför. */
 (function(){
 'use strict';
-const SL_KEY='sl_state_v2';
-let SL2={hunger:82,thirst:76,inf:0,food:1,water:1,med:0,mat:0,book:0,base:0,barr:0,skill:1,lootTaken:{}};
-try{const r=localStorage.getItem(SL_KEY);if(r)SL2=Object.assign(SL2,JSON.parse(r))}catch(e){}
+const SL_KEY='sl_state_v4';
+let SL2={hunger:82,thirst:76,inf:0,food:1,water:1,med:0,mat:0,book:0,ammo:0,
+ baseHouse:-1,baseLocked:0,gen:0,barr:0,skill:1,lootTaken:{},store:{food:0,water:0,med:0,mat:0}};
+try{const r=localStorage.getItem(SL_KEY);if(r)SL2=Object.assign(SL2,JSON.parse(r));
+ else{const o=localStorage.getItem('sl_state_v2');if(o){const p=JSON.parse(o);
+  SL2.hunger=p.hunger??82;SL2.thirst=p.thirst??76;SL2.food=p.food||0;SL2.water=p.water||0;
+  SL2.med=p.med||0;SL2.mat=p.mat||0;SL2.book=p.book||0;SL2.skill=p.skill||1;SL2.barr=p.barr||0}}}catch(e){}
+SL2.store=Object.assign({food:0,water:0,med:0,mat:0},SL2.store||{});
 const saveSL=()=>{try{localStorage.setItem(SL_KEY,JSON.stringify(SL2))}catch(e){}};
 window.SL2=SL2;
-/* namn/varld */
-try{ZN.lindbyn='Älvudden';ZN.stad='Älvudden · kolonin';}catch(e){}
-try{MT[1].n='Zombie';MT[1].sp=46;MT[1].col='#5f7a3a';MT[0].n='Zombie';MT[0].sp=44;}catch(e){}
-const HOUSE_NAMES={'Astas bageri':'Mataffären','Borgmästarens hus':'Kolonin','Smedjan':'Verkstaden','Värdshuset Linden':'Apoteket','Ylvas örtstuga':'Biblioteket','Jägaren Björns stuga':'Villa','Majas hus':'Villa','Den övergivna stugan':'Bas-huset','Lindbyn':'Älvudden','Dammen':'Älven'};
-const NPC_NAMES={'Mormor Asta':['Kolonisten Asta','Maten räcker om vi delar. Hämta mer i mataffären, men gå inte ensam i mörkret.'],'Borgmästare Lind':['Koloniledaren Lind','Kolonin är säker innanför ljuset. Utanför gäller dina egna regler — och zombierna.'],'Jägaren Björn':['Vakten Björn','De är långsamma. Låt dem aldrig omringa dig, då spelar det ingen roll.'],'Lilla Maja':['Maja','Mamma säger att man inte ska gå till apoteket själv. Det bor någon där som inte längre är någon.'],'Smeden Torvald':['Mekanikern Torvald','Ta material till verkstaden så bygger vi barrikader. Bas-huset söderut står tomt — ta det.'],'Örtkvinnan Ylva':['Sjuksköterskan Ylva','Blir du biten: medicin snabbt. Infektionen väntar inte på någon.'],'Gamle Ebbe':['Gamle Ebbe','Ingen vet varifrån de kom. Ingen. Sluta fråga och håll dig vid ljuset.'],'Värdshusvärden Holger':['Handlaren Holger','Mat, vatten, medicin — allt har ett pris nu. Mest mod.'],'Plupp':['Hunden Plupp','Voff!']};
-const LOOT=[
- {id:'mat1',x:95,y:99,k:'food',n:'Plocka mat · Mataffären'},
- {id:'mat2',x:99,y:99,k:'food',n:'Plocka mat · Mataffären'},
- {id:'vatten1',x:88,y:120,k:'water',n:'Fyll vatten · Älven'},
- {id:'med1',x:115,y:119,k:'med',n:'Ta medicin · Apoteket'},
- {id:'med2',x:118,y:119,k:'med',n:'Ta medicin · Apoteket'},
- {id:'bok1',x:86,y:114,k:'book',n:'Ta bok · Biblioteket'},
- {id:'matrl1',x:94,y:119,k:'mat',n:'Ta material · Verkstaden'},
- {id:'matrl2',x:97,y:119,k:'mat',n:'Ta material · Verkstaden'},
- {id:'matrl3',x:126,y:114,k:'mat',n:'Ta material · Villa'},
- {id:'mat3',x:100,y:87,k:'food',n:'Plocka mat · Villa'}];
-const BASE={x:112.5,y:129.6};
-function patchZone(){
- try{
-  if(typeof Z==='undefined'||!Z||Z.z!=='lindbyn'||Z.slPatched)return;
-  Z.slPatched=1;
-  for(const l of Z.labels||[])if(HOUSE_NAMES[l.t])l.t=HOUSE_NAMES[l.t];
-  for(const d of Z.doors||[]){if(HOUSE_NAMES[d.n]){d.n=HOUSE_NAMES[d.n];d.l='Gå in · '+d.n}}
-  for(const n of Z.npcs||[]){const m=NPC_NAMES[n.n||n.name];if(m){n.n=m[0];n.name=m[0];n.lines=[m[1]]}}
-  for(const c of Z.camps||[]){c.t=1;c.lv=Math.min(5,Math.max(1,c.lv||1));delete c.rare}
-  for(const s of Z.st||[]){const m=NPC_NAMES[s.n];if(m)s.n=m[0]}
-  Z.labels.push({x:105*T,y:92*T,t:'Älvudden · kolonin'});
- }catch(e){}
-}
-/* resa: bara testytan i v2 */
-try{const _tr=travel;travel=function(to,o){
- if(typeof to==='string'&&to!=='lindbyn'&&!to.startsWith('lindhus:')){
-   try{msg('Älvudden testyta: Norrhamn och resten av världen öppnar i nästa fas')}catch(e){}
-   return _tr.call(this,'lindbyn',{x:105.5*T,y:109.5*T});
- }
- const r=_tr.apply(this,arguments);patchZone();return r;
+const START={x:34.5,y:176.5};
+const HOUSES=[
+ [52,52,7,5,'Villa','villa'],[64,50,7,5,'Villa','villa'],[76,52,7,5,'Villa','villa'],
+ [52,64,7,5,'Villa','villa'],[64,66,7,5,'Villa','villa'],[76,64,7,5,'Villa','villa'],
+ [58,78,7,5,'Villa','villa'],[72,78,7,5,'Villa','villa'],
+ [88,88,12,7,'Mataffären','mat'],[104,88,9,6,'Apoteket','med'],
+ [88,102,11,7,'Skolan','skola'],[103,101,10,6,'Biblioteket','bok'],
+ [88,116,10,6,'Polisstationen','polis'],[102,114,11,6,'Centrumhuset','villa'],
+ [92,128,8,5,'Villa','villa'],[104,128,8,5,'Villa','villa'],
+ [146,62,14,8,'Sjukhuset','sjukhus'],[166,66,10,6,'Vårdcentralen','med'],
+ [148,92,13,7,'Verkstaden','verkstad'],[166,92,12,7,'Industrihallen','industri'],
+ [148,112,12,6,'Lagret','lager'],[166,112,11,6,'Hamnhuset','hamn'],
+ [154,130,9,5,'Villa','villa'],[168,130,9,5,'Villa','villa'],
+ [34,34,9,6,'Bondgården','gård'],[170,34,9,6,'Bondgården','gård'],
+ [36,150,8,5,'Öde hus','villa'],[176,158,8,5,'Öde hus','villa'],
+ [96,160,8,5,'Villa','villa'],[60,140,8,5,'Villa','villa']];
+const STYLES={
+ villa:{wall:'#e8dcc0',roof:'#8a4a34',door:'#5a3a26',acc:'#7a8a5a',sc:.85},
+ mat:{wall:'#d8e2e8',roof:'#3e5a6e',door:'#2e4454',acc:'#c94a3a',sc:1.15,floors:3},
+ med:{wall:'#eef2ee',roof:'#4a7a5e',door:'#33543f',acc:'#3a9a6a',sc:1},
+ skola:{wall:'#e8c9a0',roof:'#7a3a2e',door:'#54301e',acc:'#c98a3a',sc:1.2,floors:3},
+ bok:{wall:'#dcc8a8',roof:'#5e4630',door:'#42301e',acc:'#8a6a3a',sc:1},
+ polis:{wall:'#c8d2dc',roof:'#33465e',door:'#22344a',acc:'#3a6ac9',sc:1.05},
+ sjukhus:{wall:'#f0f2f0',roof:'#5e7a8a',door:'#3e5564',acc:'#c93a3a',sc:1.3,floors:3},
+ verkstad:{wall:'#cbb59a',roof:'#5e4a34',door:'#42321e',acc:'#8d949c',sc:1},
+ industri:{wall:'#b8b4ac',roof:'#4e565e',door:'#343a40',acc:'#c97a2e',sc:1.15},
+ lager:{wall:'#c4b49a',roof:'#6e5638',door:'#4a3a24',acc:'#8a7a4a',sc:1.05},
+ hamn:{wall:'#c9d4d8',roof:'#3e5e6e',door:'#2a424e',acc:'#3a8ab0',sc:.95},
+ 'gård':{wall:'#e2cfae',roof:'#9a3a2a',door:'#5e3420',acc:'#7a9a4a',sc:1}};
+const FURN={
+ villa:[['bed',4,4],['table',9,7,2],['shelf',13,4,2],['crate',14,9],['rug',8,9,3]],
+ mat:[['counter',4,5,5],['shelf',11,4,4],['shelf',4,9,4],['crate',13,9],['crate',14,9]],
+ med:[['shelf',4,4,4],['shelf',11,4,4],['counter',7,8,4],['crate',14,9]],
+ skola:[['table',5,6,2],['table',10,6,2],['table',5,9,2],['table',10,9,2],['shelf',13,4,3]],
+ bok:[['shelf',4,4,4],['shelf',10,4,4],['table',8,8,2],['chair',7,9]],
+ polis:[['counter',4,5,4],['rack',12,4,3],['table',9,8,2],['crate',14,9]],
+ sjukhus:[['bed',4,4],['bed',8,4],['bed',12,4],['shelf',4,9,4],['counter',11,8,4]],
+ verkstad:[['forge',4,4,2],['anvil',8,6],['rack',12,4,3],['crate',4,10],['barrel',15,4]],
+ industri:[['crate',4,5],['crate',6,5],['crate',12,5],['barrel',14,9],['rack',8,4,3]],
+ lager:[['crate',4,5],['crate',6,5],['crate',10,5],['crate',13,8],['sack',5,10]],
+ hamn:[['crate',4,6],['barrel',12,5],['table',8,8,2],['sack',13,9]],
+ 'gård':[['bed',4,4],['table',9,7,2],['sack',13,5],['crate',14,9],['fire',6,9,2]]};
+try{
+ LIND_HOUSES.length=0;for(const h of HOUSES)LIND_HOUSES.push(h.slice(0,5));
+ LIND_STYLE.length=0;for(const h of HOUSES)LIND_STYLE.push(STYLES[h[5]]||STYLES.villa);
+ LIND_IN.length=0;for(const h of HOUSES)LIND_IN.push({f:FURN[h[5]]||FURN.villa});
+ ZN.lindbyn='Älvudden';ZN.stad='Älvudden';
+ MT[1].n='Zombie';MT[1].sp=46;MT[1].col='#5f7a3a';MT[0].n='Zombie';MT[0].sp=44;
+ ZLV.lindbyn=[1,8];ZMOB.lindbyn=[1,1,1];RARES.lindbyn=[];
+}catch(e){}
+const RESPAWN_H={food:4,med:4,water:1,book:24,mat:24,ammo:168};
+const LOOT=[];
+HOUSES.forEach((h,i)=>{
+ const kind=h[5],z='lindhus:'+i;
+ const add=(k,n,x,y)=>LOOT.push({id:'h'+i+'_'+k+'_'+LOOT.length,z,x,y,k,n});
+ if(kind==='mat'){add('food','Plocka mat · Mataffären',7,7);add('food','Plocka mat · Mataffären',12,7);add('water','Ta vatten · Mataffären',9,9)}
+ else if(kind==='med'){add('med','Ta medicin · Apoteket',7,7);add('med','Ta medicin · Apoteket',12,7)}
+ else if(kind==='sjukhus'){add('med','Ta medicin · Sjukhuset',6,7);add('med','Ta antibiotika · Sjukhuset',12,7);add('food','Plocka mat · Sjukhuset',9,9)}
+ else if(kind==='bok'){add('book','Ta bok · Biblioteket',7,7);add('book','Ta bok · Biblioteket',12,7)}
+ else if(kind==='skola'){add('book','Ta bok · Skolan',7,7);add('food','Plocka mat · Skolan',11,9)}
+ else if(kind==='polis'){add('ammo','Ta ammunition · Polisstationen',12,7);add('mat','Ta material · Polisstationen',7,8)}
+ else if(kind==='verkstad'||kind==='industri'||kind==='lager'){add('mat','Ta material · '+h[4],7,7);add('mat','Ta material · '+h[4],12,8)}
+ else if(kind==='hamn'){add('food','Plocka mat · Hamnhuset',8,7);add('mat','Ta material · Hamnhuset',12,8)}
+ else if(kind==='gård'){add('food','Plocka mat · Bondgården',8,7);add('water','Fyll vatten · Bondgården',12,8);add('mat','Ta material · Bondgården',6,9)}
+ else{add('food','Plocka mat · '+h[4],8,7);if(i%3===0)add('med','Ta medicin · '+h[4],12,8);if(i%4===0)add('mat','Ta material · '+h[4],6,9)}
+});
+LOOT.push({id:'alv1',z:'lindbyn',x:124,y:96,k:'water',n:'Fyll vatten · Älven'});
+LOOT.push({id:'alv2',z:'lindbyn',x:140,y:118,k:'water',n:'Fyll vatten · Älven'});
+const lootReady=l=>{const t=SL2.lootTaken[l.id];if(!t)return true;
+ return Date.now()-t>(RESPAWN_H[l.k]||24)*3600e3};
+try{GEN11.lindbyn=(Z,R,carve,P2)=>{
+ const N=Z.N,M=Z.M;
+ M.fill(1);
+ const rect=(x0,y0,x1,y1,v=0)=>{for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)
+  if(x>0&&y>0&&x<N-1&&y<N-1)M[y*N+x]=v};
+ rect(46,44,120,140);rect(140,52,190,146);
+ rect(28,28,48,46);rect(164,28,186,46);
+ rect(30,144,48,160);rect(170,152,188,168);
+ rect(90,154,110,168);rect(54,134,74,150);
+ rect(26,168,44,186);
+ rect(30,102,196,108);rect(94,40,100,150);rect(156,44,162,150);
+ rect(94,8,100,44);
+ rect(30,172,60,178);rect(56,140,62,178);
+ for(let y=2;y<N-2;y++){const cx=131+Math.round(Math.sin(y/17)*4);
+  for(let x=cx-3;x<=cx+3;x++)M[y*N+x]=3}
+ rect(120,102,144,108,0);
+ for(const [x,y] of [[124,96],[140,118],[126,140],[138,70]])Z.fish.push({x:x*T,y:y*T,f:'gadda',cd:0});
+ for(const [x0,y0,w,h,n] of HOUSES){
+  for(let y=y0;y<y0+h;y++)for(let x=x0;x<x0+w;x++)M[y*N+x]=2;
+  Z.labels.push({x:(x0+w/2)*T,y:y0*T-26,t:n})}
+ Z.doors=HOUSES.map(([x0,y0,w,h,n],i)=>({x:(x0+Math.floor(w/2)+.5)*T,y:(y0+h)*T+10,
+  to:'lindhus:'+i,l:'Gå in · '+n,n,i}));
+ Z.labels.push({x:105*T,y:84*T,t:'Älvudden · centrum'},{x:131*T,y:98*T,t:'Bron'},
+  {x:131*T,y:60*T,t:'Älven'},{x:64*T,y:46*T,t:'Villaområdet'},
+  {x:168*T,y:56*T,t:'Sjukhusområdet'},{x:164*T,y:86*T,t:'Industri · hamn'},
+  {x:97*T,y:14*T,t:'Vägen mot Norrhamn · låst'},
+  {x:35*T,y:166*T,t:'Skogsbrynet'},{x:38*T,y:27*T,t:'Bondgården'});
+ for(let x=52;x<=188;x+=12){Z.torches.push({x:x*T,y:101*T,post:1});Z.torches.push({x:x*T,y:109*T,post:1})}
+ for(const [x,y] of [[97,60],[97,140],[159,60],[159,140]])Z.torches.push({x:x*T,y:y*T,post:1});
+ for(let k=0,tries=0;k<900&&tries<16000;tries++){
+  const x=2+R()*(N-4)|0,y=2+R()*(N-4)|0;
+  if(M[y*N+x]!==0)continue;
+  const inTown=(x>44&&x<192&&y>42&&y<148);
+  if(inTown&&R()<.93)continue;
+  if(Math.hypot(x-START.x,y-START.y)<6)continue;
+  Z.decor.push({x:(x+.5)*T+(R()-.5)*20,y:(y+.5)*T,k:R()<.8?'barr':'pil',s:.8+R()*.6,ph:R()*6});k++}
+ let cid=0;
+ const camp=(x,y,lv)=>{if(M[Math.round(y)*N+Math.round(x)]!==0)return;
+  Z.camps.push({id:'alv:'+(cid++),x:(x+.5)*T,y:(y+.5)*T,t:1,lv})};
+ const cluster=(cx,cy,n,lv,rad)=>{for(let i=0;i<n;i++)
+  camp(Math.round(cx+(R()-.5)*rad*2),Math.round(cy+(R()-.5)*rad*2),lv+(R()<.3?1:0))};
+ cluster(97,97,7,3,7);cluster(97,112,6,3,7);cluster(131,105,5,4,4);
+ cluster(153,76,7,4,8);cluster(160,102,6,4,8);cluster(164,122,5,3,7);
+ cluster(66,62,5,2,10);cluster(66,84,4,2,8);cluster(108,132,4,2,7);
+ cluster(38,40,3,2,6);cluster(176,40,3,2,6);
+ cluster(40,152,2,1,5);cluster(180,160,2,1,5);
+ cluster(70,170,2,1,10);cluster(120,180,2,1,10);cluster(50,110,2,1,8);
+ Z.npcs=[];Z.st=[];Z.portals=[];Z.wps=[];
+ Z.sx=START.x*T;Z.sy=START.y*T;Z.safe=null;
+ Z.gm=1;Z.pvp=1;
 }}catch(e){}
-/* interaktion: loot, bas, verkstad, ata/dricka/medicin */
-function nearLoot(){if(typeof Z==='undefined'||!Z||Z.z!=='lindbyn')return null;
- for(const l of LOOT){if(SL2.lootTaken[l.id])continue;
-  if(Math.hypot(l.x*T-P.x,l.y*T-P.y)<64)return l}return null}
+try{const _tr=travel;travel=function(to,o){
+ if(typeof to==='string'&&to.startsWith('lindhus:')){
+  const i=+to.slice(8);
+  if(!ZONES[to]||!ZONES[to].slIn){
+   const Zi=lindInterior(i);Zi.slIn=1;Zi.safe=null;Zi.gm=1;Zi.pvp=1;
+   const kind=(HOUSES[i]||[])[5];
+   const nz=kind==='sjukhus'||kind==='mat'?2:(i%2===0?1:0);
+   for(let k=0;k<nz;k++)Zi.camps.push({id:'alv:hus'+i+':'+k,x:(5+k*8)*T,y:6*T,t:1,lv:2});
+   Zi.labels.push({x:10*T,y:3.4*T,t:(HOUSES[i]||[])[4]||'Hus'});
+   if(SL2.baseHouse===i&&!SL2.baseLocked)Zi.camps=[]; /* säkrad bas: inga nya zombies inne */
+   ZONES[to]=Zi;
+  }
+ }
+ if(typeof to==='string'&&to!=='lindbyn'&&!to.startsWith('lindhus:')){
+  try{msg('Vägen mot Norrhamn är låst ännu. Älvudden är världen — tills vidare.')}catch(e){}
+  return _tr.call(this,'lindbyn',{x:START.x*T,y:START.y*T});
+ }
+ return _tr.apply(this,arguments);
+}}catch(e){}
+try{const _nh=newHero;newHero=function(){const h=_nh.apply(this,arguments);
+ h.loc={z:'lindbyn',x:START.x*T,y:START.y*T};h.lstart=0;return h}}catch(e){}
+try{const _bg=begin;begin=function(h){
+ const r=_bg.apply(this,arguments);
+ try{if(h)h.tut=99;if(h&&Z&&Z.z==='lindbyn'&&Math.hypot(P.x/T-105.5,P.y/T-109.5)<3){
+  P.x=START.x*T;P.y=START.y*T;h.loc={z:'lindbyn',x:P.x,y:P.y};
+  msg('Du vaknar i skogsbrynet utanför Älvudden. Ingen säker zon — PvP överallt.')}}catch(e){}
+ return r}}catch(e){}
+function raidOpen(){try{
+ const p=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',hour:'numeric',minute:'numeric',hour12:false}).formatToParts(new Date());
+ const h=+p.find(x=>x.type==='hour').value,m=+p.find(x=>x.type==='minute').value;
+ const t=h*60+m;return t>=1200&&t<1350}catch(e){return false}}
+window.SLraidOpen=raidOpen;
+const inHouse=()=>Z&&String(Z.z).startsWith('lindhus:')?+String(Z.z).slice(8):-1;
+function nearLoot(){if(!Z)return null;
+ for(const l of LOOT){if(l.z!==Z.z||!lootReady(l))continue;
+  if(Math.hypot(l.x*T-P.x,l.y*T-P.y)<70)return l}return null}
 try{const _fa=findAct;findAct=function(){
  try{
-  if(typeof hero!=='undefined'&&hero&&typeof P!=='undefined'&&P.dead<=0&&typeof Z!=='undefined'&&Z&&Z.z==='lindbyn'){
+  if(hero&&P.dead<=0&&Z&&(Z.z==='lindbyn'||inHouse()>=0)){
    const l=nearLoot();
-   if(l)return{k:'sl',l:l.n,f:()=>{SL2.lootTaken[l.id]=1;SL2[l.k]=(SL2[l.k]||0)+1;
-     msg('Du tog: '+({food:'mat',water:'vatten',med:'medicin',mat:'material',book:'bok'}[l.k]||l.k));
-     try{snd('coin')}catch(e){} saveSL();drawHUD()}};
-   if(Math.hypot(BASE.x*T-P.x,BASE.y*T-P.y)<78){
-     if(!SL2.base)return{k:'sl',l:'Ta över Bas-huset',f:()=>{SL2.base=1;msg('Bas-huset är ditt. Här vaknar du om du dör — så länge basen står.');try{snd('coin')}catch(e){}saveSL();drawHUD()}};
-     return{k:'sl',l:'Verkstad: bygg barrikad (2 material)',f:()=>{
-       if(SL2.mat>=2){SL2.mat-=2;SL2.barr++;msg('Barrikad byggd ('+SL2.barr+' st). Basen håller bättre.')}
-       else if(SL2.food>0&&SL2.mat>=1){SL2.mat--;SL2.food--;SL2.food+=2;msg('Verkstad: hållbar mat lagad (+1 mat).')}
-       else msg('Verkstaden behöver 2 material för en barrikad. Leta i Verkstaden och villorna.');
-       saveSL();drawHUD()}};
+   if(l)return{k:'sl',l:l.n,f:()=>{SL2.lootTaken[l.id]=Date.now();
+     SL2[l.k]=(SL2[l.k]||0)+1;
+     msg('Du tog: '+({food:'mat',water:'vatten',med:'medicin',mat:'material',book:'bok',ammo:'ammunition'}[l.k]||l.k)
+       +' · loot kommer tillbaka långsamt');
+     try{snd('coin')}catch(e){}saveSL();drawHUD()}};
+   const hi=inHouse();
+   if(hi>=0){
+    const hn=HOUSES[hi][4];
+    if(SL2.baseHouse!==hi&&Math.hypot(10*T-P.x,8*T-P.y)<130)
+     return{k:'sl',l:'Ta över '+hn+' som bas (lagets enda bas)',f:()=>{
+      SL2.baseHouse=hi;SL2.baseLocked=0;SL2.gen=0;
+      msg(hn+' är lagets bas. Starta generatorn, bygg barrikader — plundring 20:00–22:30.');
+      try{snd('coin')}catch(e){}saveSL();drawHUD()}};
+    if(SL2.baseHouse===hi){
+     if(SL2.baseLocked||!SL2.gen){
+      if(Math.hypot(14*T-P.x,6*T-P.y)<110)
+       return{k:'sl',l:SL2.baseLocked?'Starta generatorn · ta tillbaka basen':'Starta generatorn',f:()=>{
+        const zomb=(typeof mobs!=='undefined')?mobs.some(m=>!m.dead&&m.t===1):false;
+        if(zomb){msg('Rensa huset på zombies först — sedan generatorn.');return}
+        SL2.gen=1;SL2.baseLocked=0;
+        msg('Generatorn går. Basen är er igen — förrådet är öppet.');
+        try{snd('coin')}catch(e){}saveSL();drawHUD()}};
+     }else{
+      if(Math.hypot(14*T-P.x,6*T-P.y)<110)
+       return{k:'sl',l:'Verkstad: bygg barrikad (2 material)',f:()=>{
+        if(SL2.mat>=2){SL2.mat-=2;SL2.barr++;msg('Barrikad byggd ('+SL2.barr+' st).')}
+        else msg('Verkstaden behöver 2 material. Leta i verkstad/industri/lager.');
+        saveSL();drawHUD()}};
+      if(Math.hypot(6*T-P.x,9*T-P.y)<110)
+       return{k:'sl',l:'Förråd: lägg in mat/vatten/medicin/material',f:()=>{
+        for(const k of['food','water','med','mat']){SL2.store[k]+=SL2[k]||0;SL2[k]=0}
+        msg('Förråd: mat '+SL2.store.food+' · vatten '+SL2.store.water
+          +' · medicin '+SL2.store.med+' · material '+SL2.store.mat);
+        saveSL();drawHUD()}};
+     }
+    }
    }
   }
  }catch(e){}
  return _fa.apply(this,arguments);
 }}catch(e){}
 try{const _da=doAct;doAct=function(){if(typeof ACT!=='undefined'&&ACT&&ACT.k==='sl'){ACT.f();return}return _da.apply(this,arguments)}}catch(e){}
-/* zombie-bett ger infektion; narstridskunskap vaxer genom att gora */
 try{const _hp=hurtP;hurtP=function(d,pvp,src,dot){
- const before=(typeof P!=='undefined')?P.hp:0;const r=_hp.apply(this,arguments);
+ const before=P?P.hp:0;const r=_hp.apply(this,arguments);
  try{if(!dot&&typeof mobs!=='undefined'&&mobs.some(m=>!m.dead&&m.t===1&&Math.hypot(m.x-P.x,m.y-P.y)<95)&&P.hp<before){
    SL2.inf=Math.min(100,SL2.inf+9);msg('Zombie-bett! Infektion '+Math.round(SL2.inf)+'% — ta medicin.');saveSL();drawHUD()}}catch(e){}
- return r;
-}}catch(e){}
+ return r}}catch(e){}
 try{const _hm=hitMob;hitMob=function(m,d,o){
  const hp0=m&&m.hp;const r=_hm.apply(this,arguments);
  try{if(m&&m.t===1&&hp0>m.hp){SL2.skill=Math.min(10,SL2.skill+(SL2.book>0?.16:.08));saveSL()}}catch(e){}
- return r;
-}}catch(e){}
-/* dod: tappa loot, behall level, kunskap nollstalls; vakna i bas/koloni */
-let deathPos=null;
+ return r}}catch(e){}
 try{const _die=die;die=function(pvp){
- try{deathPos={x:P.x,y:P.y};
-  if(typeof hero!=='undefined'&&hero&&hero.bag&&hero.bag.length){
+ try{
+  if(hero&&hero.bag&&hero.bag.length){
    for(const it of hero.bag)loot.push({x:P.x+(Math.random()-.5)*70,y:P.y+(Math.random()-.5)*70,k:'sak',it});
    hero.bag=[];}
   SL2.food=0;SL2.water=0;SL2.med=0;SL2.mat=0;SL2.skill=1;SL2.inf=Math.min(SL2.inf,25);
+  const partyAlive=!!(P.party&&P.party.mem&&P.party.mem.length>1);
+  if(SL2.baseHouse>=0&&!partyAlive){SL2.baseLocked=1;SL2.gen=0}
   saveSL();
  }catch(e){}
  const r=_die.apply(this,arguments);
  try{msg('Du dog. Looten ligger kvar där du föll · level behålls · kunskapen är borta')}catch(e){}
- return r;
-}}catch(e){}
+ return r}}catch(e){}
 try{const _rs=respawn;respawn=function(){
  const r=_rs.apply(this,arguments);
  try{
-  if(typeof Z!=='undefined'&&Z&&(Z.z==='lindbyn'||String(Z.z).startsWith('lindhus:'))){
-   if(SL2.base){P.x=BASE.x*T;P.y=(BASE.y+1.2)*T;msg('Du vaknar i Bas-huset')}
-   else{P.x=105.5*T;P.y=109.5*T;msg('Du vaknar i kolonin')}
-   SL2.hunger=Math.max(SL2.hunger,45);SL2.thirst=Math.max(SL2.thirst,45);saveSL();drawHUD();
+  if(SL2.baseHouse>=0&&!SL2.baseLocked){
+   travel('lindhus:'+SL2.baseHouse,{x:10*T,y:10.2*T});
+   msg('Du vaknar i basen — en lagkamrat håller den.');
+  }else{
+   travel('lindbyn',{x:START.x*T,y:START.y*T});
+   msg(SL2.baseLocked?'Du vaknar i skogsbrynet. Basen är låst: rensa huset och starta generatorn.'
+     :'Du vaknar i skogsbrynet utanför Älvudden.');
   }
+  SL2.hunger=Math.max(SL2.hunger,45);SL2.thirst=Math.max(SL2.thirst,45);saveSL();drawHUD();
  }catch(e){}
- return r;
-}}catch(e){}
-/* HUD: hunger/torst/infektion + forrad */
+ return r}}catch(e){}
 let hudEl=null;
 function drawHUD(){
  if(!hudEl){
   hudEl=document.createElement('div');hudEl.id='slHud';
-  hudEl.style.cssText='position:fixed;left:8px;top:118px;z-index:60;background:rgba(10,14,10,.72);border:1px solid rgba(255,210,120,.45);border-radius:10px;padding:7px 9px;color:#ffe9c4;font:600 12px system-ui;min-width:168px;pointer-events:auto';
+  hudEl.style.cssText='position:fixed;left:8px;top:118px;z-index:60;background:rgba(10,14,10,.72);border:1px solid rgba(255,210,120,.45);border-radius:10px;padding:7px 9px;color:#ffe9c4;font:600 12px system-ui;min-width:178px;pointer-events:auto';
   document.body.appendChild(hudEl);
  }
  const bar=(label,v,col)=>'<div style="display:flex;align-items:center;gap:6px;margin:2px 0"><span style="width:62px">'+label+'</span><span style="flex:1;height:8px;background:#222;border-radius:4px;overflow:hidden"><span style="display:block;height:100%;width:'+Math.max(0,Math.min(100,v))+'%;background:'+col+'"></span></span><span style="width:30px;text-align:right">'+Math.round(v)+'</span></div>';
+ const baseTxt=SL2.baseHouse<0?'ingen (gå in i ett hus, ta över)'
+  :HOUSES[SL2.baseHouse][4]+(SL2.baseLocked?' · LÅST — rensa + generator':SL2.gen?' · generator på':' · starta generatorn')
+   +' · barrikader '+SL2.barr;
  hudEl.innerHTML='<div style="font-weight:800;letter-spacing:.04em">SISTA LJUSET · ÄLVUDDEN</div>'
   +bar('🍞 Hunger',SL2.hunger,'#e8a33d')+bar('💧 Törst',SL2.thirst,'#4aa3d8')+bar('☣ Infektion',SL2.inf,'#8fd14a')
-  +'<div style="margin-top:4px">Mat '+SL2.food+' · Vatten '+SL2.water+' · Medicin '+SL2.med+' · Material '+SL2.mat+' · Bok '+SL2.book+'</div>'
-  +'<div>Bas: '+(SL2.base?'tagen · barrikader '+SL2.barr:'inte tagen (söderut)')+' · Närstrid '+SL2.skill.toFixed(1)+'</div>'
+  +'<div style="margin-top:4px">Mat '+SL2.food+' · Vatten '+SL2.water+' · Medicin '+SL2.med+' · Material '+SL2.mat+' · Bok '+SL2.book+' · Ammo '+SL2.ammo+'</div>'
+  +'<div>Bas: '+baseTxt+'</div>'
+  +'<div>Närstrid '+SL2.skill.toFixed(1)+' · '+(raidOpen()?'⚠️ PLUNDRINGSTID 20:00–22:30':'Plundring 20:00–22:30 · basen skyddad nu')+'</div>'
   +'<div style="display:flex;gap:5px;margin-top:5px">'
   +'<button data-sl="food" style="flex:1">Ät</button><button data-sl="water" style="flex:1">Drick</button><button data-sl="med" style="flex:1">Medicin</button></div>';
  hudEl.querySelectorAll('button').forEach(b=>b.onclick=()=>{
@@ -130,7 +284,6 @@ function drawHUD(){
  });
 }
 window.SLdrawHUD=drawHUD;
-/* tick: overlevnad + branding + zonpatch */
 let tick=0;
 setInterval(()=>{
  tick++;
@@ -138,14 +291,24 @@ setInterval(()=>{
   document.title='Sista Ljuset';
   const walk=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
   let n;while(n=walk.nextNode()){
-   if(n.nodeValue&&/Mörkervalv|Lindbyn|Kronstad/.test(n.nodeValue))
-    n.nodeValue=n.nodeValue.replace(/MÖRKERVALV/g,'SISTA LJUSET').replace(/Mörkervalv/g,'Sista Ljuset').replace(/Lindbyn/g,'Älvudden').replace(/Kronstad/g,'Älvudden');
+   if(n.nodeValue&&/Mörkervalv|Lindbyn|Kronstad|kolonin|Kolonin/.test(n.nodeValue))
+    n.nodeValue=n.nodeValue.replace(/MÖRKERVALV/g,'SISTA LJUSET').replace(/Mörkervalv/g,'Sista Ljuset')
+     .replace(/Lindbyn/g,'Älvudden').replace(/Kronstad/g,'Älvudden')
+     .replace(/kolonin/g,'Älvudden').replace(/Kolonin/g,'Älvudden');
   }
+  const lt=document.querySelector('.lgTitle');
+  if(lt&&!lt.dataset.sl){lt.dataset.sl=1;lt.setAttribute('aria-label','Sista Ljuset');
+   lt.innerHTML='SISTA LJUSET'.split('').map((c,i)=>'<span class="lt'+(i%4===3?' red':'')+'" style="--r:'+((i%3)-1)+'deg;--y:'+(-(i%3))+'px">'+(c===' '?'&nbsp;':c)+'</span>').join('')}
+  document.querySelectorAll('p,div,span').forEach(e=>{if(e.children.length===0&&/lilla byn|lär känna folket/.test(e.textContent))
+   e.textContent='Välkommen till Sista Ljuset. Du vaknar i skogsbrynet utanför Älvudden — ingen säker zon, PvP överallt. Hitta mat, ta över ett hus, håll basen vid liv.'});
+  const sub=document.querySelector('.sub');
+  if(sub&&/hjälte|Kronstad|klan/i.test(sub.textContent))
+   sub.textContent='Överlev i Älvudden. Ingen säker zon — zombies, hunger och andra spelare. Håll basen vid liv.';
  }catch(e){}
- patchZone();
  try{
-  if(typeof hero!=='undefined'&&hero&&typeof P!=='undefined'&&P.dead<=0&&document.body.classList.contains('playing')){
+  if(hero&&P&&P.dead<=0&&document.body.classList.contains('playing')){
    if(!hudEl)drawHUD();
+   if(inHouse()>=0&&inHouse()===SL2.baseHouse&&!SL2.baseLocked&&Z.camps)Z.camps.length=0;
    SL2.hunger=Math.max(0,SL2.hunger-.045);SL2.thirst=Math.max(0,SL2.thirst-.065);
    if(SL2.inf>0)SL2.inf=Math.min(100,SL2.inf+.02);
    if((SL2.hunger<=0||SL2.thirst<=0||SL2.inf>=100)&&tick%4===0){
@@ -159,7 +322,10 @@ setInterval(()=>{
 },1000);
 try{lindIntroShow=function(){}}catch(e){}
 try{loreShow=function(){}}catch(e){}
-setInterval(()=>{const e=document.querySelector('#lindIntro,#loreOv');if(e)e.remove()},400);
-const st=document.createElement('style');st.textContent='#chat,#bChat{display:none!important}';document.head.appendChild(st);
-drawHUD();
+setInterval(()=>{const e=document.querySelector('#lindIntro,#loreOv,#lqTrack,#lqBox');if(e)e.remove()},400);
+try{lindRoads=function(){}}catch(e){}
+try{lindWell=function(){}}catch(e){}
+const st=document.createElement('style');
+st.textContent='#chat,#bChat,#qtrack{display:none!important}';
+document.head.appendChild(st);
 })();

@@ -1,7 +1,7 @@
 /* Mörkervalv · 3-strid */
 /* =================== combat =================== */
 function targets(){return Z.z==='raid'?(BM.dead?mobs:[BM,...mobs]):mobs}
-const enemyPeer=q=>q.z===Z.z&&!q.dead&&((P.duel&&P.duel.with===q.id)||gwOn(q)||laEnemy(q)||(pvpOn()&&q.pv&&(inArena(P.x,P.y)||arenaZone()||(Z.z==='bg'?bgEnemy(q):q.fa!==FA(hero.race)))));
+const enemyPeer=q=>q.z===Z.z&&!q.dead&&((P.duel&&P.duel.with===q.id)||gwOn(q)||laEnemy(q)||(pvpOn()&&q.pv&&(inArena(P.x,P.y)||arenaZone()||(Z.z==='bg'?bgEnemy(q):(Z.z==='lindbyn'||String(Z.z).startsWith('lindhus:')||q.fa!==FA(hero.race))))));
 const pvpTargets=()=>[...peers.values()].filter(enemyPeer);
 function nearest(range){return closestHostile(range)}
 function closestHostile(range){let b=null,bd=range;for(const m of sphMobs(P.x,P.y,range)){if(m.dead||m.stealth)continue;const d=Math.hypot(m.x-P.x,m.y-P.y)-m.r;if(d<bd&&losClear(P.x,P.y,m.x,m.y)){bd=d;b=m}}
@@ -1296,7 +1296,7 @@ function onPvp(m){const d=m.data||{};if(d.to!==myLab||m.sameTab||P.dead>0||!hero
     samtyckt och får därför gå förbi pvpOn/fraktion, men flyr man in i en fristad där
     duellen inte startade skyddar fristaden (arenaduell ar undantagen). */
  if(duel&&!P.duel.ar&&!P.duel.safe0&&safeAt(P.x,P.y))return;
- if(!duel&&!gwOn(q)&&!laEnemy(q)){if(!pvpOn()||!q.pv)return;if(!inArena(P.x,P.y)&&!arenaZone()&&(Z.z==='bg'?!bgEnemy(q):q.fa===FA(hero.race)))return}
+ if(!duel&&!gwOn(q)&&!laEnemy(q)){if(!pvpOn()||!q.pv)return;if(!inArena(P.x,P.y)&&!arenaZone()&&(Z.z==='bg'?!bgEnemy(q):(Z.z!=='lindbyn'&&!String(Z.z).startsWith('lindhus:')&&q.fa===FA(hero.race))))return}
  const beforeHP=P.hp,beforeShield=buffV('absorb'),wasImmune=buffV('immune');
  P.unav=0; /* d.ub ignoreras helt: avsändaren får inte stänga av parering/undvik/block */const died=hurtP(Math.max(0,Math.min(800,num(d.d))),true,m.peer);P.unav=0;
  if(!died&&P._hurtLanded&&typeof d.dk==='string')applyPvPDeb(d.dk,Math.max(0,Math.min(10,num(d.dd))),Math.max(0,Math.min(400,num(d.dp))),m.peer,num(d.ax,P.x),num(d.ay,P.y));
