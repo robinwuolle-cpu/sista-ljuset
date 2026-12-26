@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 29,
- "version": 29,
- "label": "v29 — Förrådet syns för alla + blod under figurer",
- "note": "FÖRRÅD (Robin: andra spelare ska se förrådet): förrådet är nu en fysisk hylla+låda i basen som ALLA spelare ser, även icke-lag, med skylt som visar antal saker och lås/plundringsstatus. Lagkamrater lägger in och tar ut ALLT: mat/vatten/medicin/bandage/material/vapen (med skick, vem som lade)/ammo/pilar/bok/kläder/lakan/bensindunk. Andra ser lådan men kan bara öppna/stjäla 20:00-22:30 och barrikaderna måste brytas först; utanför plundringstid är den skyddad med tydlig text. Logg i förråds-UI:t visar vem som lade/tog/stal vad och när — stöld syns för laget. Förråds-UI med flikar Vapen/Mat-vatten/Medicin/Material/Logg: tryck touch, L1/R1 handkontroll, Q/E tangentbord, D-pad + A/X väljer, B/Cirkel stänger, bara listan scrollar. L1/R1 rättade till rätt interna knapp-slots (gäller även väskan). Synkfix: generatorbensin/blod tickar inte längre basen som ständigt ändrad, så lagkamraters förrådsändringar tillämpas direkt. BLOD UNDER FIGURER (Robin): blodfläckar/pölar/spår på mark, väggblod, fallna zombies och avhuggna delar på marken ritas nu i världslagret UNDER spelare/zombies — figuren står ren ovanpå blodet runt fötterna. Bara flygande blodpartiklar/delar ritas kort över."
+ "v": 30,
+ "version": 30,
+ "label": "v30 — Buggfix: zombies kastar/skjuter aldrig",
+ "note": "BUGGFIX (Robin live: vissa zombies kastar/skjuter saker visuellt). ROTORSAK: Mörkervalv-motorns v10-lager gav ~11% av vilda monster rollen 'ranged' (skytt) och ~6% 'heal' vid spawn, och dess AI sköt projektiler (eshot) varannan sekund inom 430 px och kitade bakåt. v24 spärrade skadan och rensade projektiler var 400 ms men tog aldrig bort rollen, så kastet hann synas mellan rensningarna. FIX: beteendet borttaget helt — role/aff/vchan/arb/cast/boss/rare/wb och alla spell-fält strippas vid spawn och varje tick för alla zombies (alla typer, kluster, inbrott, natt), eshot/bossMech/healTick/urTel/drawEsh/drawTel är avstängda, ESH/TEL/UTG töms kontinuerligt. Inga projektiler, inga telegrafer, ingen kastanimation någonsin. Spelarens egna pilar påverkas inte. Test: 120 spawnade zombies utan ranged/heal/aff/boss; 7 aggro-zombies med tvingade ranged/heal/boss/aff/vchan/arb-fält + kluster på 300 px avstånd i 30 s: 0 projektiler, 0 telegrafer, 0 skada."
 }

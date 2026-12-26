@@ -9480,4 +9480,80 @@ try{const _vu29=v10Under;v10Under=function(tm){
  return r}}catch(e){}
 window.SL29groundBlood=sl29GroundBlood;
 
+
+/* ===== v30 BUGGFIX: zombies kastar/skjuter visuellt (Robin live).
+   ROTORSAK: Mörkervalv-motorns v10-lager (js/9-v10.js) ger ~11%
+   av vilda monster role='ranged' och ~6% role='heal' vid spawn
+   (mkMobFrom-wrapper), och dess mobAI-wrapper kallar eshot()
+   var 1,9 s inom 430 px (projektil i ESH + kite-beteende) resp.
+   healTick med beam. v24 spärrade SKADAN (hurtP kräver närhet)
+   och rensade aff/vchan/arb + ESH/TEL/UTG var 400 ms, men tog
+   aldrig bort m.role — så kastanimationen/projektilen hann synas
+   mellan rensningarna. Samma familj: bossMech (TEL-telegrafer
+   om boss/rare/wb-flagga), vdBoss/vchan-kanalisering, urTel-
+   telegrafer, affix (aff), arena-bot (arb), cast/wind/kT.
+   FIX: ta bort beteendet helt — strippa alla sådana fält vid
+   spawn och varje tick, gör eshot/bossMech/healTick/urTel/
+   drawEsh/drawTel till no-ops, töm ESH/TEL/UTG kontinuerligt.
+   Ingen zombie (alla typer/kluster/inbrott/natt) kan någonsin
+   starta kast/skjut/spell-animation. Spelarens egna pilar
+   (shots k='pil') påverkas inte. */
+function sl30Strip(m){
+ if(!m)return m;
+ try{
+  delete m.role;delete m.aff;delete m.vchan;delete m.vdrain;
+  delete m.arb;delete m.cast;delete m.chan;delete m.wind;
+  delete m.kT;delete m.bph;delete m.bmt;delete m.glades;
+  delete m.dk;delete m.vbc;delete m.sb;delete m.boss;
+  delete m.rare;delete m.wb;delete m.enr;delete m.intro;
+  delete m.flew;delete m.flyT;delete m.hcd;delete m.cfx;
+  delete m.sp0;delete m.vbuf;delete m.vdx;delete m.hard;
+  if(m.db)for(const k of['poison','burn','silence','freeze',
+   'fear','dazed','bleed','slow'])delete m.db[k];
+ }catch(e){}
+ return m}
+function sl30ClearFx(){
+ try{if(typeof ESH!=='undefined'&&Array.isArray(ESH))ESH.length=0}catch(e){}
+ try{if(typeof TEL!=='undefined'&&Array.isArray(TEL))TEL.length=0}catch(e){}
+ try{if(typeof UTG!=='undefined'&&Array.isArray(UTG))UTG.length=0}catch(e){}
+ try{if(typeof raAoe!=='undefined'&&raAoe&&raAoe.clear)raAoe.clear()}catch(e){}
+}
+/* vid spawn */
+try{const _mk30=mkMobFrom;mkMobFrom=function(){
+ const m=_mk30.apply(this,arguments);
+ return sl30Strip(m)}}catch(e){}
+/* varje tick, före motorns AI */
+try{const _ai30=mobAI;mobAI=function(m,dt){
+ sl30Strip(m);sl30ClearFx();
+ return _ai30.apply(this,arguments)}}catch(e){}
+/* källorna själva avstängda */
+try{eshot=function(){}}catch(e){}
+try{bossMech=function(){}}catch(e){}
+try{healTick=function(){}}catch(e){}
+try{urTel=function(){}}catch(e){}
+try{drawEsh=function(){}}catch(e){}
+try{drawTel=function(){}}catch(e){}
+/* bälte och hängslen: svep alla zombies + arrayer regelbundet
+   (inbrott/natt/kluster spawnar via samma vägar, men även om
+   någon annan väg sätter fält i efterhand rensas de här) */
+function sl30Sweep(){
+ try{
+  if(typeof mobs!=='undefined'&&Array.isArray(mobs))
+   for(const m of mobs)sl30Strip(m);
+  sl30ClearFx();
+  if(typeof P!=='undefined'&&P&&P.db)
+   for(const k of['poison','burn','silence','freeze','fear',
+    'dazed','bleed','slow'])delete P.db[k];
+ }catch(e){}
+}
+sl30Sweep();setInterval(sl30Sweep,250);
+window.SL30={strip:sl30Strip,sweep:sl30Sweep,
+ state:()=>({mobs:(typeof mobs!=='undefined'?mobs:[]).length,
+  ranged:(typeof mobs!=='undefined'?mobs:[])
+   .filter(m=>m&&(m.role||m.aff||m.vchan||m.arb||m.cast)).length,
+  esh:(typeof ESH!=='undefined'&&Array.isArray(ESH))?ESH.length:-1,
+  tel:(typeof TEL!=='undefined'&&Array.isArray(TEL))?TEL.length:-1,
+  utg:(typeof UTG!=='undefined'&&Array.isArray(UTG))?UTG.length:-1})};
+
+
 })();
