@@ -1,4 +1,4 @@
-/* Sista Ljuset v5 · HUD: ikoner runt karaktären (Robins val 3), ingen stor äta/dricka-ruta.
+/* Sista Ljuset v6 · Vapen/försvar + v5 HUD: ikoner runt karaktären (Robins val 3), ingen stor äta/dricka-ruta.
    Fas 2 steg 1: Älvudden på riktigt.
    En stor zon (210x210) med älv och bro, alla hus går att gå in i,
    loot kommer tillbaka långsamt, många långsamma zombies farliga i grupp.
@@ -9,13 +9,14 @@
 (function(){
 'use strict';
 const SL_KEY='sl_state_v4';
-let SL2={hunger:82,thirst:76,inf:0,food:1,water:1,med:0,mat:0,book:0,ammo:0,
+let SL2={hunger:82,thirst:76,inf:0,food:1,water:1,med:0,mat:0,book:0,ammo:0,arrows:0,cloth:0,weapon:{k:'hander',dur:100},
  baseHouse:-1,baseLocked:0,gen:0,barr:0,skill:1,lootTaken:{},store:{food:0,water:0,med:0,mat:0}};
 try{const r=localStorage.getItem(SL_KEY);if(r)SL2=Object.assign(SL2,JSON.parse(r));
  else{const o=localStorage.getItem('sl_state_v2');if(o){const p=JSON.parse(o);
   SL2.hunger=p.hunger??82;SL2.thirst=p.thirst??76;SL2.food=p.food||0;SL2.water=p.water||0;
   SL2.med=p.med||0;SL2.mat=p.mat||0;SL2.book=p.book||0;SL2.skill=p.skill||1;SL2.barr=p.barr||0}}}catch(e){}
 SL2.store=Object.assign({food:0,water:0,med:0,mat:0},SL2.store||{});
+SL2.weapon=Object.assign({k:'hander',dur:100},SL2.weapon||{});SL2.arrows=SL2.arrows||0;SL2.cloth=SL2.cloth||0;
 const saveSL=()=>{try{localStorage.setItem(SL_KEY,JSON.stringify(SL2))}catch(e){}};
 window.SL2=SL2;
 const START={x:34.5,y:176.5};
@@ -68,21 +69,23 @@ try{
  MT[1].n='Zombie';MT[1].sp=46;MT[1].col='#5f7a3a';MT[0].n='Zombie';MT[0].sp=44;
  ZLV.lindbyn=[1,8];ZMOB.lindbyn=[1,1,1];RARES.lindbyn=[];
 }catch(e){}
-const RESPAWN_H={food:4,med:4,water:1,book:24,mat:24,ammo:168};
+const RESPAWN_H={food:4,med:4,water:1,book:24,mat:24,ammo:168,weapon:168,arrows:24,cloth:48};
 const LOOT=[];
 HOUSES.forEach((h,i)=>{
  const kind=h[5],z='lindhus:'+i;
- const add=(k,n,x,y)=>LOOT.push({id:'h'+i+'_'+k+'_'+LOOT.length,z,x,y,k,n});
+ const add=(k,n,x,y,w)=>LOOT.push({id:'h'+i+'_'+k+'_'+LOOT.length,z,x,y,k,n,w});
  if(kind==='mat'){add('food','Plocka mat · Mataffären',7,7);add('food','Plocka mat · Mataffären',12,7);add('water','Ta vatten · Mataffären',9,9)}
  else if(kind==='med'){add('med','Ta medicin · Apoteket',7,7);add('med','Ta medicin · Apoteket',12,7)}
  else if(kind==='sjukhus'){add('med','Ta medicin · Sjukhuset',6,7);add('med','Ta antibiotika · Sjukhuset',12,7);add('food','Plocka mat · Sjukhuset',9,9)}
  else if(kind==='bok'){add('book','Ta bok · Biblioteket',7,7);add('book','Ta bok · Biblioteket',12,7)}
  else if(kind==='skola'){add('book','Ta bok · Skolan',7,7);add('food','Plocka mat · Skolan',11,9)}
- else if(kind==='polis'){add('ammo','Ta ammunition · Polisstationen',12,7);add('mat','Ta material · Polisstationen',7,8)}
- else if(kind==='verkstad'||kind==='industri'||kind==='lager'){add('mat','Ta material · '+h[4],7,7);add('mat','Ta material · '+h[4],12,8)}
+ else if(kind==='polis'){add('ammo','Ta ammunition · Polisstationen',12,7);add('weapon','Ta pistol · Polisstationen',10,7,'pistol');if(i%2===0)add('weapon','Ta gevär · Polisstationen',13,8,'gevar');else add('weapon','Ta hagelgevär · Polisstationen',13,8,'hagel')}
+ else if(kind==='verkstad'){add('mat','Ta material · Verkstaden',7,7);add('weapon','Ta kofot · Verkstaden',10,7,'kofot');add('weapon','Ta hammare · Verkstaden',12,8,'hammare');add('weapon','Ta yxa · Verkstaden',13,9,'yxa')}
+ else if(kind==='industri'){add('mat','Ta material · Industrihallen',7,7);add('weapon','Ta kofot · Industrihallen',12,8,'kofot')}
+ else if(kind==='lager'){add('mat','Ta material · Lagret',7,7);add('weapon','Ta armborst · Lagret',12,8,'armborst');add('arrows','Ta pilar · Lagret',10,9)}
  else if(kind==='hamn'){add('food','Plocka mat · Hamnhuset',8,7);add('mat','Ta material · Hamnhuset',12,8)}
- else if(kind==='gård'){add('food','Plocka mat · Bondgården',8,7);add('water','Fyll vatten · Bondgården',12,8);add('mat','Ta material · Bondgården',6,9)}
- else{add('food','Plocka mat · '+h[4],8,7);if(i%3===0)add('med','Ta medicin · '+h[4],12,8);if(i%4===0)add('mat','Ta material · '+h[4],6,9)}
+ else if(kind==='gård'){add('food','Plocka mat · Bondgården',8,7);add('water','Fyll vatten · Bondgården',12,8);add('weapon','Ta yxa · Bondgården',6,9,'yxa');add('weapon','Ta pilbåge · Bondgården',11,7,'bage');add('arrows','Ta pilar · Bondgården',12,9)}
+ else{add('food','Plocka mat · '+h[4],8,7);if(i%3===0)add('med','Ta medicin · '+h[4],12,8);if(i%4===0)add('mat','Ta material · '+h[4],6,9);add('weapon',i%5===0?'Ta machete · '+h[4]:(i%2===0?'Ta kniv · '+h[4]:'Ta baseballträ · '+h[4]),10,8,i%5===0?'machete':(i%2===0?'kniv':'tra'));if(i%3===1)add('cloth','Ta tjocka kläder · '+h[4],6,8)}
 });
 LOOT.push({id:'alv1',z:'lindbyn',x:124,y:96,k:'water',n:'Fyll vatten · Älven'});
 LOOT.push({id:'alv2',z:'lindbyn',x:140,y:118,k:'water',n:'Fyll vatten · Älven'});
@@ -212,11 +215,25 @@ try{const _fa=findAct;findAct=function(){
   if(hero&&P.dead<=0&&Z&&(Z.z==='lindbyn'||inHouse()>=0)){
    const l=nearLoot();
    if(l)return{k:'sl',l:l.n,f:()=>{SL2.lootTaken[l.id]=Date.now();
-     SL2[l.k]=(SL2[l.k]||0)+1;
+     if(l.k==='weapon'){SL2.weapon={k:l.w,dur:100};msg('Vapen: '+SLWEAPONS[l.w].n+' — '+SLWEAPONS[l.w].d)}
+     else if(l.k==='arrows'){SL2.arrows+=3;msg('Du tog 3 pilar · pilar kan återanvändas')}
+     else if(l.k==='cloth'){SL2.cloth=Math.min(3,SL2.cloth+1);msg('Tjocka kläder på — bett gör mindre skada ('+SL2.cloth+'/3)')}
+     else{SL2[l.k]=(SL2[l.k]||0)+1;
      msg('Du tog: '+({food:'mat',water:'vatten',med:'medicin',mat:'material',book:'bok',ammo:'ammunition'}[l.k]||l.k)
-       +' · loot kommer tillbaka långsamt');
+       +' · loot kommer tillbaka långsamt')}
      try{snd('coin')}catch(e){}saveSL();drawHUD()}};
+   if(SL2.weapon.k==='yxa'&&Z.z==='lindbyn'&&Z.decor){
+    const tr=Z.decor.find(d=>(d.k==='barr'||d.k==='pil')&&Math.hypot(d.x-P.x,d.y-P.y)<76);
+    if(tr){const id='tree'+Math.round(tr.x)+'_'+Math.round(tr.y);
+     if(!SL2.lootTaken[id]||Date.now()-SL2.lootTaken[id]>3600e3)
+      return{k:'sl',l:'Hugg material med yxan',f:()=>{SL2.lootTaken[id]=Date.now();SL2.mat++;
+       msg('Du högg material ('+SL2.mat+'). Yxan slits lite.');slWear(SLWEAPONS.yxa);saveSL();drawHUD()}}}}
    const hi=inHouse();
+   if(hi>=0&&SL2.weapon.k==='kofot'&&Math.hypot(12*T-P.x,9*T-P.y)<110){
+    const id='kofot'+hi+'_'+new Date().toDateString();
+    if(!SL2.lootTaken[id])return{k:'sl',l:'Bryt upp låst skåp med kofoten',f:()=>{
+     SL2.lootTaken[id]=Date.now();SL2.mat+=2;
+     msg('Kofoten bröt upp skåpet: +2 material ('+SL2.mat+').');slWear(SLWEAPONS.kofot);saveSL();drawHUD()}}}
    if(hi>=0){
     const hn=HOUSES[hi][4];
     if(SL2.baseHouse!==hi&&Math.hypot(10*T-P.x,8*T-P.y)<130)
@@ -254,7 +271,9 @@ try{const _fa=findAct;findAct=function(){
 }}catch(e){}
 try{const _da=doAct;doAct=function(){if(typeof ACT!=='undefined'&&ACT&&ACT.k==='sl'){ACT.f();return}return _da.apply(this,arguments)}}catch(e){}
 try{const _hp=hurtP;hurtP=function(d,pvp,src,dot){
- const before=P?P.hp:0;const r=_hp.apply(this,arguments);
+ const before=P?P.hp:0;
+ if(!pvp&&!dot&&SL2.cloth>0&&typeof mobs!=='undefined'&&mobs.some(m=>!m.dead&&m.t<=1&&Math.hypot(m.x-P.x,m.y-P.y)<95))d=d*(1-.12*SL2.cloth);
+ const r=_hp.call(this,d,pvp,src,dot);
  try{if(!dot&&typeof mobs!=='undefined'&&mobs.some(m=>!m.dead&&m.t===1&&Math.hypot(m.x-P.x,m.y-P.y)<95)&&P.hp<before){
    SL2.inf=Math.min(100,SL2.inf+9);msg('Zombie-bett! Infektion '+Math.round(SL2.inf)+'% — ta medicin.');saveSL();drawHUD()}}catch(e){}
  return r}}catch(e){}
@@ -311,7 +330,8 @@ function drawHUD(){
    +'<button class="slIco" data-sl="food" aria-label="Hunger, ät"><span>🍗</span></button>'
    +'<button class="slIco" data-sl="water" aria-label="Törst, drick"><span>💧</span></button>'
    +'<button class="slIco" data-sl="med" aria-label="Infektion, ta medicin"><span>☣</span></button>'
-   +'<button id="slClock" aria-label="Plundringstid och bas"></button>';
+   +'<button id="slClock" aria-label="Plundringstid och bas"></button>'
+   +'<div id="slWep" style="position:fixed;right:112px;bottom:14px;pointer-events:none;background:rgba(10,14,10,.55);border:1px solid rgba(255,210,120,.35);color:#ffe9c4;border-radius:999px;padding:2px 9px;font:600 11px system-ui;white-space:nowrap"></div>';
   document.body.appendChild(hudEl);
   hudEl.querySelectorAll('.slIco').forEach(b=>{slIcons[b.dataset.sl]=b;
    b.onclick=e=>{e.stopPropagation();slUse(b.dataset.sl)}});
@@ -332,6 +352,9 @@ function drawHUD(){
  ring('water',SL2.thirst,SL2.thirst<15?'#ff5a4d':SL2.thirst<30?'#ffd23d':'#4db6e8',SL2.thirst<15);
  ring('med',SL2.inf,SL2.inf>=75?'#ff5a4d':SL2.inf>=40?'#ffd23d':'#8fd14a',SL2.inf>=75);
  if(slIcons.med)slIcons.med.style.display=SL2.inf>0?'':'none';
+ const wepEl=hudEl.querySelector('#slWep');if(wepEl){const w=SLWEAPONS[SL2.weapon.k]||SLWEAPONS.hander;
+  wepEl.textContent=w.icon+' '+w.n+(SL2.weapon.k==='hander'?'':' '+Math.round(SL2.weapon.dur)+'%')
+   +(w.ammo==='arrows'?' · pilar '+SL2.arrows:w.ammo==='ammo'?' · ammo '+SL2.ammo:'')}
  if(slClock){slClock.textContent=raidOpen()?'⚠️🕗 20:00–22:30':'🕗 20:00–22:30';
   slClock.style.borderColor=raidOpen()?'#ff5a4d':'rgba(255,210,120,.4)';
   slClock.style.color=raidOpen()?'#ffb1a1':'#ffe9c4';}
@@ -397,6 +420,68 @@ setInterval(()=>{const e=document.querySelector('#lindIntro,#loreOv,#lqTrack,#lq
 try{lindRoads=function(){}}catch(e){}
 try{lindWell=function(){}}catch(e){}
 
+
+/* v6 vapen/försvar (Robin): händer/knuff, närstrid, tysta bågar, högljudda skjutvapen.
+   Inga zombie ranged, inga spells/klasser. Vapen slits, ljud lockar zombies. */
+const SLWEAPONS={
+ hander:{n:'Händer',icon:'✊',dmg:.45,cd:.38,rng:52,knock:110,noise:0,wear:0,d:'knuffar zombies bakåt, svag skada'},
+ kniv:{n:'Kniv',icon:'🔪',dmg:.85,cd:.3,rng:54,knock:30,noise:0,wear:1.2,d:'snabb, tyst, kort räckvidd'},
+ kofot:{n:'Kofot',icon:'🪝',dmg:.95,cd:.45,rng:60,knock:70,noise:60,wear:.7,d:'öppnar låsta skåp/förråd för extra material'},
+ tra:{n:'Baseballträ',icon:'🏏',dmg:1.15,cd:.55,rng:66,knock:190,noise:40,wear:1,d:'knuffar hårt, skapar avstånd'},
+ hammare:{n:'Hammare',icon:'🔨',dmg:1.3,cd:.65,rng:60,knock:150,noise:80,wear:.8,d:'tung, knuffar och krossar'},
+ yxa:{n:'Yxa',icon:'🪓',dmg:1.7,cd:.85,rng:64,knock:60,noise:90,wear:.9,d:'stark, långsam, hugger material ur träd'},
+ machete:{n:'Machete',icon:'🗡️',dmg:1.55,cd:.5,rng:66,knock:50,noise:0,wear:.8,d:'sällsynt, snabb och stark, tyst'},
+ bage:{n:'Pilbåge',icon:'🏹',dmg:1.5,cd:.8,rng:430,knock:20,noise:0,wear:.6,ammo:'arrows',shot:'pil',d:'tyst, pilar återanvänds ibland'},
+ armborst:{n:'Armborst',icon:'🏹',dmg:2.1,cd:1.3,rng:460,knock:40,noise:30,wear:.6,ammo:'arrows',shot:'pil',d:'tyst, stark, långsam omladdning'},
+ pistol:{n:'Pistol',icon:'🔫',dmg:2.4,cd:.45,rng:460,knock:60,noise:750,wear:.5,ammo:'ammo',shot:'big',d:'sällsynt, högljudd — lockar zombies och spelare'},
+ hagel:{n:'Hagelgevär',icon:'🔫',dmg:1.1,cd:1.1,rng:300,knock:220,noise:950,wear:.7,ammo:'ammo',shot:'big',pellets:5,d:'sällsynt, sprider hagel, mycket högljudd'},
+ gevar:{n:'Gevär',icon:'🔫',dmg:3.6,cd:1.4,rng:620,knock:90,noise:900,wear:.5,ammo:'ammo',shot:'big',d:'sällsynt, lång räckvidd, högljudd'}};
+window.SLWEAPONS=SLWEAPONS;
+function slNoise(rad){
+ if(!rad||typeof mobs==='undefined')return;
+ for(const m of mobs)if(!m.dead&&m.t<=1&&Math.hypot(m.x-P.x,m.y-P.y)<rad){m.aggro=1;m.hx=P.x;m.hy=P.y}
+}
+function slWear(w){
+ if(!w.wear)return;
+ SL2.weapon.dur-=w.wear*(SL2.book>0?.7:1);
+ if(SL2.weapon.dur<=0){msg(w.n+' gick sönder! Du slåss med händerna — hitta ett nytt vapen.');
+  SL2.weapon={k:'hander',dur:100}}
+ saveSL();
+}
+try{const _atk=attack;attack=function(tg){
+ try{
+  if(!hero||!Z||(Z.z!=='lindbyn'&&inHouse()<0))return _atk.apply(this,arguments);
+  if(P.cd>0||P.dead>0||P.db.freeze||P.db.stun||P.db.fear)return;
+  const w=SLWEAPONS[SL2.weapon.k]||SLWEAPONS.hander;
+  const know=1+Math.min(.4,(SL2.skill-1)*.04);
+  if(w.ammo){
+   const have=w.ammo==='arrows'?SL2.arrows:SL2.ammo;
+   if(have<=0){msg('Ingen '+(w.ammo==='arrows'?'pil':'ammunition')+' kvar — '+w.n+' är tyst nu. Ammo kommer nästan aldrig tillbaka i Älvudden.');
+    P.cd=.4;return}
+   if(w.ammo==='arrows')SL2.arrows--;else SL2.ammo--;
+   aim(w.rng);P.cd=w.cd;P.swing=.25;P.swc++;actBreak();
+   const D=dmgNow()*w.dmg*know;
+   const n=w.pellets||1;
+   for(let i=0;i<n;i++)shoot(P.face+(n>1?(i-(n-1)/2)*.09:0),w.shot,D,'#ffd97a','#ff8a2e');
+   if(w.ammo==='arrows'&&Math.random()<.5){SL2.arrows++;msg('Pilen gick att återanvända.')}
+   slNoise(w.noise);slWear(w);drawHUD();return;
+  }
+  aim(w.rng+40);P.cd=w.cd;P.swing=.25;P.swc++;actBreak();
+  try{snd('swing')}catch(e){}
+  fxAdd({k:'arc',x:P.x,y:P.y,a:P.face,r:w.rng+10,t:.2,m:.2});
+  const D=dmgNow()*w.dmg*know;let hit=0;
+  for(const m of sphMobs(P.x,P.y,w.rng))if(!m.dead&&Math.hypot(m.x-P.x,m.y-P.y)<w.rng+m.r
+    &&Math.abs(angDiff(Math.atan2(m.y-P.y,m.x-P.x),P.face))<1.2&&losClear(P.x,P.y,m.x,m.y)){
+   hitMob(m,D);hit++;
+   if(!m.dead&&w.knock){const a=Math.atan2(m.y-P.y,m.x-P.x);
+    for(let i=0;i<6;i++)move(m,Math.cos(a)*w.knock/6,Math.sin(a)*w.knock/6,1);m.hit=.2}}
+  for(const q of sphPeers(P.x,P.y,w.rng))if(enemyPeer(q)&&Math.hypot(q.x-P.x,q.y-P.y)<w.rng+14
+    &&Math.abs(angDiff(Math.atan2(q.y-P.y,q.x-P.x),P.face))<1.2&&losClear(P.x,P.y,q.x,q.y)){
+   pvpHit(q,D*(.85+Math.random()*.3));hit++}
+  if(hit){slWear(w);slNoise(w.noise)}
+  drawHUD();return;
+ }catch(e){return _atk.apply(this,arguments)}
+}}catch(e){}
 /* v5 tillägg (Robin): Poison-silhuett, zombies bara närstrid, inga spells, ingen klass. */
 try{
  CL.krigare.n='Överlevare';CL.krigare.d='Ingen klass, ingen bakgrund — fria kunskaper. Närstrid och vapen.';

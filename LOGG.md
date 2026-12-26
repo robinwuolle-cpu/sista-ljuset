@@ -1,5 +1,13 @@
 # Arbetslogg · Sista Ljuset
 
+## v6 — 2026-12-26 · Muse (Baxter) · Vapen och försvar
+- Start med händer/knuff. Närstrid: kniv snabb/tyst/kort, kofot öppnar låsta skåp (+material), baseballträ/hammare knuffar hårt, yxa stark/långsam och hugger material ur träd, machete sällsynt/snabb/stark.
+- Pilbåge/armborst tysta, pilar återanvänds ibland. Pistol/hagelgevär (5 hagel)/gevär sällsynta i polisstationen, högljudda — skott lockar zombies inom 750–950 px, ammo nästan aldrig tillbaka i Älvudden (168 h).
+- Vapen hittas där de hör hemma: villor kniv/träd/machete/kläder, verkstad kofot/hammare/yxa, bondgård yxa/pilbåge/pilar, lager armborst/pilar, polis pistol/hagel/gevär+ammo. Vapen slits per träff och går sönder till händer; bok/kunskap minskar slitage och ökar skada. Vapen + hållbarhet/ammo visas i liten pill vid attackknappen.
+- Försvar: avstånd/knuff, dörrar/barrikader som förut, tjocka kläder (loot i villor, max 3 lager) minskar bettskadan 12 % per lager, ljuddisciplin — tysta vapen lockar ingen, högljudda lockar alla i närheten. Inga zombie ranged, inga spells/klasser.
+- Att veta: headless-testat (händer/kniv/träd/yxa/machete skada+knuff+slitage, båge tyst+pilar, pistol lockar zombie på 600 px+ammo, hagel 5 skott, tomt gevär skjuter inte, vapen går sönder, verkstad-loot kofot/hammare/yxa, kläder minskar bett, inga sidfel). Riktig iPhone/multiplayer återstår.
+- Filer: js/sista-ljuset.js, index.html, version.json, LOGG.md
+
 ## v5 — 2026-12-26 · Muse (Baxter) · HUD-ikoner, Poison, inga spells/klasser, zombie-minne
 - Stora hunger/törst/infektion-rutan borttagen helt (Robins val 3): små runda ring-ikoner runt karaktären 🍗/💧, ☣ bara när infektion >0. Gul under 30 %, röd/pulserande under 15 %. Tryck på ikon äter/dricker/tar medicin och visar exakt procent. Plundring 20:00–22:30 som liten klocka upptill, tryck visar bas/förråd.
 - Biten/infekterad: grön Poison-silhuett/glöd runt karaktären i alla vinklar, synk via lk.slInf till andra spelare, försvinner när infektionen är borta.
