@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 26,
- "version": 26,
- "label": "v26 — Eld i basen, koka vatten, laga mat, bär/svamp/fiske, kunskaper, bärvikt, panik/utmattning, el/vatten stängs av",
- "note": "STEG 2 av 4: Tänd eld i basen (eldplatsen, 2 pinnar eller 1 material) — värme och lugn, men ljus kan locka zombies. Fyll flaskan vid älven/regntunnan och koka vid elden för säkert vatten; okokt vatten och rå mat har infektionsrisk. Laga rå mat/fisk vid elden för mer hunger och lite liv. Plocka bär och svamp i skogen (fel svamp är farlig utan matlagningskunskap), fiska i älven med pinne eller för hand. Kunskaper sjukvård/snickeri/matlagning/mekanik växer genom att göra, böcker snabbar upp, allt nollas vid död. Bärvikt: tung väska gör dig långsam — loota en ryggsäck för mer plats. Panik/utmattning/tung väska syns som små ikoner vid staplarna. Efter 2 speldygn stängs el och vatten av i husen — då gäller regntunnor, kokt älvvatten, generator och eld. Vapen som går sönder märks tydligt, tomma händer knuffar zombien bakåt."
+ "v": 27,
+ "version": 27,
+ "label": "v27 — Barrikader per fönster/dörr, gardiner, spikfällor, verkstäder, generatorbensin, Zomboid-look",
+ "note": "STEG 3 av 4: Bygg barrikadplankor per fönster och dörr i basen (1 material eller 2 pinnar per planka, max 3) — plankorna syns inne och ute, zombies slår sönder dem en och en, reparera vid samma fönster/dörr. Häng lakan/gardin för fönster (lootas i villor): zombies ser inte in, ingen aggro genom täckt fönster, ljus läcker inte ut, ta ner igen. Sätt spikfällor utanför basens dörr (2 pinnar + 1 sten): zombie skadas och fastnar, fällan slits, du/laget varnas och kliver runt, plundrare kan fastna. Vapenverkstad i basen: reparera vapen, crafta kniv/kofot/baseballträ och 4 pilar. Sjukvårdshörna: riv lakan till bandage, medicin som sällsynt recept vid sjukvård 4+. Generatorn drar bensin (fyll från dunk, stäng av/på), ger varmt ljus i basen och el till kran/eldstad (koka/laga på el), men ljus+ljud lockar zombies på natten — gardiner dämpar. Zomboid-look: dämpad grå/blekt palett med förfall, blodfläckar på golv/vägg som stannar kvar, plundrade hyllor syns tomma tills looten kommer tillbaka, dagsljus genom fönster/dörr rör sig med dygnet (morgon/dag/kväll/natt) och gardiner blockerar det. Allt delat för laget via basen."
 }

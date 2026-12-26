@@ -2565,12 +2565,18 @@ function slBreachSound(kind){
  }catch(e){}
 }
 function slBreachStart(house,attackers){
- const barr=SL2.baseHouse===house?(SL2.barr||0):0;
+ /* v27: dörrplankor skyddar dörren, fönsterplankor fönstret */
+ let doorP=0,winP=0;
+ try{if(typeof sl27House==='function'){
+  const e=sl27House(house);doorP=e.barr.door|0;winP=e.barr.w0|0;
+ }}catch(e){}
+ if(!doorP&&!winP&&SL2.baseHouse===house)doorP=Math.min(3,SL2.barr||0);
+ const barr=doorP+winP;
  slBreach.active=1;slBreach.house=house;
  slBreach.attackers=attackers||1;
- slBreach.planks=barr;
- slBreach.max=slBreach.hp=70+barr*55;
- slBreach.winHp=55;slBreach.breached=0;
+ slBreach.planks=doorP;slBreach.winPlanks=winP;
+ slBreach.max=slBreach.hp=70+doorP*55;
+ slBreach.winMax=slBreach.winHp=55+winP*45;slBreach.breached=0;
  slBreach.started=Date.now();slBreach.hitT=Date.now()+900;
  msg('⚠️ Något slår mot dörren! '+slBreach.attackers
   +' zombie'+(slBreach.attackers>1?'s':'')+' försöker bryta sig in'
@@ -2599,6 +2605,13 @@ setInterval(()=>{
    /* varannan träff mot fönstret */
    if(Math.random()<.35&&slBreach.winHp>0){
     slBreach.winHp-=dmg;slBreachSound(slBreach.winHp<=0?'glass':'creak');
+    const winLeft=Math.max(0,Math.ceil((slBreach.winHp-55)/45));
+    if(winLeft<(slBreach.winPlanks||0)){
+     slBreach.winPlanks=winLeft;slBreachSound('creak');
+     try{const e=sl27House(slBreach.house);
+      e.barr.w0=winLeft;sl27Changed(slBreach.house)}catch(e){}
+     msg('🪵 En fönsterplanka gick sönder! '+winLeft+' kvar på fönstret.');
+    }
     if(slBreach.winHp<=0)msg('🪟 Fönstret krossades! En zombie klättrar in!');
    }else{
     slBreach.hp-=dmg;slBreachSound('thunk');
@@ -2606,7 +2619,9 @@ setInterval(()=>{
      (slBreach.hp-70)/55));
     if(planksLeft<slBreach.planks){
      slBreach.planks=planksLeft;slBreachSound('creak');
-     msg('🪵 En barrikadplanka gick sönder! '+planksLeft+' kvar.');
+     try{const e=sl27House(slBreach.house);
+      e.barr.door=planksLeft;sl27Changed(slBreach.house)}catch(e){}
+     msg('🪵 En dörrplanka gick sönder! '+planksLeft+' kvar på dörren.');
     }
    }
    /* desperat stön vid dörren, högre nära genombrott */
@@ -2648,7 +2663,7 @@ setInterval(()=>{
    +' zombie'+(slBreach.attackers>1?'s':'')+' vid dörren ↓ · dörr '
    +Math.max(0,Math.round(slBreach.hp/slBreach.max*100))+'%'
    +(slBreach.planks?' · plankor '+slBreach.planks:'')
-   +' · fönster '+Math.max(0,Math.round(slBreach.winHp/55*100))+'%';
+   +' · fönster '+Math.max(0,Math.round(slBreach.winHp/(slBreach.winMax||55)*100))+'%';
  }catch(e){}
 },350);
 /* dörr/fönster ritas med skak, sprickor, händer, ansikte, skuggor */
@@ -2715,7 +2730,7 @@ try{const _dmi3=drawMobIcons;drawMobIcons=function(){
     g.fillStyle='#5f7a3a';g.beginPath();g.arc(sd*15,hy,6,0,7);g.fill();
    }
    /* glassprickor */
-   const dmgP=1-Math.max(0,slBreach.winHp)/55;
+   const dmgP=1-Math.max(0,slBreach.winHp)/(slBreach.winMax||55);
    g.strokeStyle='rgba(210,235,255,.85)';g.lineWidth=1.6;
    const cracks=Math.floor(dmgP*7);
    for(let i=0;i<cracks;i++){
@@ -3329,7 +3344,7 @@ setInterval(()=>{
      +' slår med alla händer ↓ · dörr '
      +Math.max(0,Math.round(slBreach.hp/slBreach.max*100))+'%'
      +(slBreach.planks?' · plankor '+slBreach.planks:'')
-     +' · fönster '+Math.max(0,Math.round(slBreach.winHp/55*100))+'%';
+     +' · fönster '+Math.max(0,Math.round(slBreach.winHp/(slBreach.winMax||55)*100))+'%';
    }
   }
   if(P.dead>0||!document.body.classList.contains('playing'))return;
@@ -5440,9 +5455,19 @@ const sl25Db=()=>{try{return (typeof db!=='undefined'&&db&&typeof uid!=='undefin
 const sl25Name=()=>{try{return hero&&hero.name?String(hero.name).slice(0,16):'Överlevare'}catch(e){return 'Överlevare'}};
 const sl25TeamPath=code=>'guilds/sl25_'+code;
 const sl25StoreKeys=['food','water','med','mat'];
-function sl25LocalBase(){return{house:SL2.baseHouse|0,locked:SL2.baseLocked?1:0,
+function sl25LocalBase(){const b={house:SL2.baseHouse|0,locked:SL2.baseLocked?1:0,
  gen:SL2.gen?1:0,barr:Math.max(0,SL2.barr|0),
- store:Object.fromEntries(sl25StoreKeys.map(k=>[k,Math.max(0,SL2.store[k]|0)]))}}
+ store:Object.fromEntries(sl25StoreKeys.map(k=>[k,Math.max(0,SL2.store[k]|0)]))};
+ /* v27: barrikader per öppning/gardiner/fällor/generatorbensin/blod
+    delas för laget i samma basdokument (inga nya regler) */
+ try{if(b.house>=0&&typeof sl27House==='function'){
+  const e=sl27House(b.house);
+  b.b27={barr:{...e.barr},curt:{...e.curt},
+   traps:e.traps.slice(-24),genFuel:Math.round(e.genFuel*10)/10,
+   blood:e.blood.slice(-40)};
+  b.barr=(e.barr.door|0)+(e.barr.w0|0)+(e.barr.w1|0)+(e.barr.w2|0);
+ }}catch(e){}
+ return b}
 function sl25BaseJson(b){return JSON.stringify(b)}
 function sl25ApplyBase(b){
  if(!b||typeof b!=='object')return;
@@ -5455,6 +5480,15 @@ function sl25ApplyBase(b){
  SL2.baseHouse=house;SL2.baseLocked=b.locked?1:0;SL2.gen=b.gen?1:0;
  SL2.barr=Math.max(0,b.barr|0);
  if(b.store)for(const k of sl25StoreKeys)SL2.store[k]=Math.max(0,b.store[k]|0);
+ try{if(b.b27&&house>=0&&typeof sl27House==='function'){
+  const e=sl27House(house);
+  if(b.b27.barr)e.barr=Object.assign({door:0,w0:0,w1:0,w2:0},b.b27.barr);
+  if(b.b27.curt)e.curt=Object.assign({w0:0,w1:0,w2:0},b.b27.curt);
+  if(Array.isArray(b.b27.traps))e.traps=b.b27.traps;
+  if(typeof b.b27.genFuel==='number')e.genFuel=b.b27.genFuel;
+  if(Array.isArray(b.b27.blood))e.blood=b.b27.blood;
+  SL2.barr=(e.barr.door|0)+(e.barr.w0|0)+(e.barr.w1|0)+(e.barr.w2|0);
+ }}catch(e){}
  sl25LastBaseJson=sl25BaseJson(sl25LocalBase());
  saveSL();try{drawHUD()}catch(e){}
  try{if(typeof slLootEl!=='undefined'&&slLootEl&&slLootCtx&&
@@ -5513,6 +5547,7 @@ async function sl25PushBase(){
    upd[sl25LastIndexHouse]={gone:1,t:Date.now()};
   if(b.house>=0){
    const e={gone:0,house:b.house,locked:b.locked,gen:b.gen,barr:b.barr,
+    b27:b.b27||null,
     code:sl25Code||'',owner:uid,
     name:sl25Code&&sl25Team?String(sl25Team.n||'Lag'):sl25Name(),
     t:Date.now()};
@@ -5556,11 +5591,25 @@ function sl25RaidStore(entry){
  return (entry&&entry.store)||{food:0,water:0,med:0,mat:0};
 }
 function sl25RaidBarr(entry){
+ const tot=b27=>b27&&b27.barr
+  ?(b27.barr.door|0)+(b27.barr.w0|0)+(b27.barr.w1|0)+(b27.barr.w2|0):null;
  if(entry&&entry.code){
   const b=sl25RaidDoc&&sl25RaidDoc.base;
+  const t=b&&tot(b.b27);if(t!=null)return t;
   if(b&&typeof b.barr==='number')return Math.max(0,b.barr|0);
  }
+ const t2=entry&&tot(entry.b27);if(t2!=null)return t2;
  return Math.max(0,(entry&&entry.barr)|0);
+}
+function sl25RaidBreakPlank(entry){
+ /* v27: plundrare bryter en riktig planka (dörr först, sedan fönster) */
+ const src=(entry&&entry.code&&sl25RaidDoc&&sl25RaidDoc.base
+  &&sl25RaidDoc.base.b27)||(entry&&entry.b27)||null;
+ if(!src||!src.barr)return null;
+ const b27=JSON.parse(JSON.stringify(src));
+ for(const k of['door','w0','w1','w2'])
+  if((b27.barr[k]|0)>0){b27.barr[k]--;break}
+ return b27;
 }
 function sl25Sleepers(hi){
  const out=[];
@@ -5694,6 +5743,7 @@ function sl25SubscribeTeam(){
   if(team.base&&(sl25ForceBase||!localDirty)){
    const rb={house:team.base.house,locked:team.base.locked,
     gen:team.base.gen,barr:team.base.barr,store:team.base.store,
+    b27:team.base.b27||null,
     rev:team.base.rev||0};
    if(rb.rev&&rb.rev<sl25BaseRev){
     /* servern har en äldre kopia än min senaste push (race):
@@ -5981,13 +6031,18 @@ function sl25RaidAction(hi,entry){
    if(Date.now()<sl25BarrCd)return;
    sl25BarrCd=Date.now()+900;
    const left=Math.max(0,barr-1);
+   const b27=sl25RaidBreakPlank(entry);
    if(entry.code){
-    if(sl25RaidDoc&&sl25RaidDoc.base)sl25RaidDoc.base.barr=left;
+    if(sl25RaidDoc&&sl25RaidDoc.base){sl25RaidDoc.base.barr=left;
+     if(b27)sl25RaidDoc.base.b27=b27}
+    if(b27)entry.b27=b27;
     sl25RaidWrite(entry,hi,
-     {base:{barr:left,rev:Date.now(),by:uid}},{barr:left,t:Date.now()});
+     {base:{barr:left,b27:b27||null,rev:Date.now(),by:uid}},
+     {barr:left,b27:b27||null,t:Date.now()});
    }else{
-    entry.barr=left;
-    sl25RaidWrite(entry,hi,null,{barr:left,t:Date.now()});
+    entry.barr=left;if(b27)entry.b27=b27;
+    sl25RaidWrite(entry,hi,null,
+     {barr:left,b27:b27||null,t:Date.now()});
    }
    try{snd('creak')}catch(e){}
    try{slNoise(70)}catch(e){}
@@ -7046,5 +7101,1050 @@ window.SL26={lightFire:sl26LightFire,boil:sl26Boil,cook:sl26Cook,
   weight:sl26Weight(),cap:sl26Cap(),utilOff:SL2.utilOff,
   playSec:SL2.playSec,raining:sl26Raining(),
   barrels:{...SL2.barrels},status:sl26Status()})};
+/* ===== v27 STEG 3/4: basbygge + Zomboid visuellt (Robin godkände
+   förslag 1-4 2026-12-26 22:17 + Zomboid 22:32/22:34).
+   Barrikader per fönster/dörr (plankor syns inne+ute, zombies slår
+   sönder en och en, reparera), gardiner/lakan (zombies ser inte in,
+   blockerar ljus), spikfällor, verkstäder i basen (vapen + sjukvård),
+   generator drar bensin (ljus natt lockar, gardiner dämpar), dämpad
+   Zomboid-palett, blodfläckar som stannar, tomma hyllor efter loot,
+   dagsljus genom fönster som rör sig med dygnet. Delat för laget via
+   v25:s basdokument (b27-fältet) — inga nya Firebase-regler, Spark. ===== */
+SL2.sheet=SL2.sheet||0;
+SL2.houses27=SL2.houses27||{}; /* husindex -> {barr,curt,traps,genFuel,blood} */
+SL2.blood27=Array.isArray(SL2.blood27)?SL2.blood27:[];
+Object.assign(SLITEMS,{sheet:{n:'Lakan/gardin',icon:'🪟',use:'',
+ d:'Häng för ett fönster i basen — zombies ser inte in, ljus läcker inte ut. Eller riv till bandage i sjukvårdshörnan'}});
+SLITEM_COUNTER.sheet='sheet';SLITEM_SLOT.sheet='ring';SLITEM_BASE.sheet='Amulett';
+RESPAWN_H.sheet=48;
+HOUSES.forEach((h,i)=>{
+ if(i%2===0)LOOT.push({id:'sheet'+i,z:'lindhus:'+i,x:5,y:10,
+  k:'sheet',n:'Ta lakan/gardin · '+h[4]});
+});
+/* lakan-ikon i samma kodritade stil */
+try{const _dt27=slDrawThing;slDrawThing=function(q,kind){
+ if(kind!=='sheet')return _dt27(q,kind);
+ const OL='#140b06';q.lineJoin='round';q.lineCap='round';
+ q.strokeStyle='#7a5a38';q.lineWidth=4;
+ q.beginPath();q.moveTo(-20,-18);q.lineTo(20,-18);q.stroke();
+ q.beginPath();
+ q.moveTo(-17,-18);
+ for(let i=0;i<=6;i++)q.lineTo(-17+i*5.7,-18+((i%2)?3:0));
+ q.lineTo(17,16);
+ for(let i=6;i>=0;i--)q.lineTo(-17+i*5.7,16+((i%2)?4:0));
+ q.closePath();q.fillStyle='#cfc4ae';q.fill();
+ q.strokeStyle=OL;q.lineWidth=2.2;q.stroke();
+ q.strokeStyle='rgba(90,80,60,.55)';q.lineWidth=2;
+ for(const x of[-10,-3,4,11]){q.beginPath();
+  q.moveTo(x,-14);q.quadraticCurveTo(x+2,0,x,15);q.stroke()}
+ q.fillStyle='rgba(120,30,30,.35)';
+ q.beginPath();q.ellipse(7,9,5,3.4,.4,0,7);q.fill();
+};window.SLdrawThing=slDrawThing}catch(e){}
+/* --- husdata --- */
+function sl27House(hi){
+ hi=hi|0;
+ let e=SL2.houses27[hi];
+ if(!e)e=SL2.houses27[hi]={barr:{door:0,w0:0,w1:0,w2:0},
+  curt:{w0:0,w1:0,w2:0},traps:[],genFuel:40,blood:[]};
+ e.barr=Object.assign({door:0,w0:0,w1:0,w2:0},e.barr||{});
+ e.curt=Object.assign({w0:0,w1:0,w2:0},e.curt||{});
+ if(!Array.isArray(e.traps))e.traps=[];
+ if(!Array.isArray(e.blood))e.blood=[];
+ if(typeof e.genFuel!=='number'||!isFinite(e.genFuel))e.genFuel=40;
+ return e;
+}
+const sl27WinKey=i=>'w'+i;
+function sl27TotalBarr(hi){const b=sl27House(hi).barr;
+ return (b.door|0)+(b.w0|0)+(b.w1|0)+(b.w2|0)}
+function sl27SyncBarr(){if(SL2.baseHouse>=0)
+ SL2.barr=sl27TotalBarr(SL2.baseHouse)}
+function sl27Changed(hi){
+ sl27SyncBarr();saveSL();drawHUD();
+ if(hi===SL2.baseHouse&&typeof sl25PushBaseSoon==='function')
+  sl25PushBaseSoon();
+}
+/* gammal barrikadräknare -> plankor på dörren (migrering, en gång) */
+try{if(SL2.baseHouse>=0&&(SL2.barr|0)>0
+ &&sl27TotalBarr(SL2.baseHouse)===0){
+  sl27House(SL2.baseHouse).barr.door=Math.min(3,SL2.barr|0);
+  sl27SyncBarr();saveSL();
+ }}catch(e){}
+const sl27AllCurtained=hi=>{
+ const wins=slHouseWindows(hi),c=sl27House(hi).curt;
+ return wins.length>0&&wins.every((w,i)=>c[sl27WinKey(i)]);
+};
+const sl27AnyCurtain=hi=>Object.values(sl27House(hi).curt).some(v=>v);
+/* --- dygn/sol (dayPhase: natt .62-.97) --- */
+let sl27SunOverride=null;
+const sl27Phase=()=>sl27SunOverride!=null?sl27SunOverride
+ :(typeof dayPhase==='function'?dayPhase():.3);
+function sl27Sun(){
+ const p=sl27Phase();
+ /* solbåge: uppgång ~.97, morgon 0-.18, dag .18-.48, kväll .48-.62 */
+ let t; /* 0=uppgång, .5=middag, 1=nedgång */
+ if(p>=.97)t=(p-.97)/.65;else if(p<=.62)t=(p+.03)/.65;else t=-1;
+ const night=t<0;
+ const ang=night?0:-70+140*Math.max(0,Math.min(1,t)); /* ljusets sidled */
+ let col,alpha;
+ if(night){col='170,190,230';alpha=.10} /* månljus, svagt blått */
+ else if(t<.18){col='255,176,102';alpha=.30} /* morgon orange */
+ else if(t>.82){col='255,140,80';alpha=.32} /* kväll djuporange */
+ else{col='255,236,190';alpha=.24} /* dag blekt */
+ return{p,t,night,ang,col,alpha,
+  label:night?'natt':t<.18?'morgon':t>.82?'kväll':'dag'};
+}
+const sl27Night=()=>sl27Sun().night;
+/* --- ser zombien in? gardin + mörker + tystnad = ingen aggro --- */
+function sl27ZombieSeesIn(hi){
+ const covered=sl27AllCurtained(hi);
+ const lightOn=(SL2.gen&&SL2.baseHouse===hi)
+  ||(typeof sl26FireLit==='function'&&sl26FireLit()
+   &&SL2.fire&&SL2.fire.house===hi);
+ const noisy=(typeof slNoiseLvl!=='undefined'&&slNoiseLvl>=42);
+ if(covered)return{sees:0,covered:1,lightOn:!!lightOn,
+  why:'gardiner för alla fönster — ingen ser in'
+   +(noisy?' (ljud kan ändå locka via ljudmätaren)':'')}
+ if(lightOn&&sl27Night())return{sees:1,covered:0,lightOn:1,
+  why:'ljus läcker ut genom otäckta fönster'};
+ if(!covered&&!sl27Night())return{sees:1,covered:0,lightOn:!!lightOn,
+  why:'otäckt fönster — rörelse syns inne'};
+ return{sees:0,covered:0,lightOn:!!lightOn,
+  why:'mörkt och tyst inne'};
+}
+/* ljusläckage utåt (generator/eld natt): gardiner dämpar kraftigt */
+function sl27LightLeak(hi){
+ const lightOn=(SL2.gen&&SL2.baseHouse===hi)
+  ||(typeof sl26FireLit==='function'&&sl26FireLit()
+   &&SL2.fire&&SL2.fire.house===hi);
+ if(!lightOn)return 0;
+ const base=sl27Night()?1:.35;
+ return base*(sl27AllCurtained(hi)?.18:sl27AnyCurtain(hi)?.55:1);
+}
+/* --- bygg: barrikadplanka + gardin --- */
+function sl27PayPlank(){
+ if((SL2.mat||0)>=1){SL2.mat--;return '1 material'}
+ if((SL2.stick||0)>=2){SL2.stick-=2;return '2 pinnar'}
+ return null;
+}
+function sl27BuildPlank(hi,key,label){
+ const e=sl27House(hi);
+ if((e.barr[key]|0)>=3){msg('🪵 '+label+' är fullt barrikaderad (3 plankor).');return false}
+ const paid=sl27PayPlank();
+ if(!paid){msg('Barrikad kräver 1 material eller 2 pinnar per planka. '
+  +'Pinnar vid träd, material i verkstad/industri/lager.');return false}
+ e.barr[key]=(e.barr[key]|0)+1;
+ msg('🪵 Planka spikad för '+label+' ('+e.barr[key]+'/3, kostade '
+  +paid+'). Zombies måste slå sönder dem en och en.');
+ try{snd('creak')}catch(err){}
+ try{slNoise(46)}catch(err){}
+ if(typeof sl26Gain==='function')sl26Gain('snick',.35);
+ slItemSync();sl27Changed(hi);
+ return true;
+}
+function sl27Curtain(hi,idx){
+ const e=sl27House(hi),key=sl27WinKey(idx);
+ if(e.curt[key]){e.curt[key]=0;SL2.sheet++;
+  msg('🪟 Du tar ner lakanet/gardinen — tillbaka i väskan (×'
+   +SL2.sheet+'). Nu syns det in genom fönstret igen.')}
+ else{
+  if((SL2.sheet||0)<1){msg('Du behöver ett lakan/en gardin. '
+   +'Loota i villor (vid sängen) eller riv tyg i sjukvårdshörnan.');
+   return false}
+  SL2.sheet--;e.curt[key]=1;
+  msg('🪟 Lakan upphängt för fönstret. Zombies ser inte in och '
+   +'ljus läcker inte ut genom det här fönstret.');
+ }
+ try{snd('coin')}catch(err){}
+ slItemSync();sl27Changed(hi);
+ return true;
+}
+/* --- spikfälla --- */
+function sl27PlaceTrap(){
+ if(!Z||Z.z!=='lindbyn'){msg('Spikfällan sätts utomhus — '
+  +'utanför basens dörr är bäst.');return false}
+ let paid=null;
+ if((SL2.stick||0)>=2&&(SL2.stone||0)>=1){
+  SL2.stick-=2;SL2.stone--;paid='2 pinnar + 1 sten'}
+ else if((SL2.mat||0)>=1&&(SL2.stick||0)>=1){
+  SL2.mat--;SL2.stick--;paid='1 material + 1 pinne'}
+ if(!paid){msg('Spikfälla kräver 2 pinnar + 1 sten (eller '
+  +'1 material + 1 pinne).');return false}
+ const hi=SL2.baseHouse>=0?SL2.baseHouse:-1;
+ const trap={x:Math.round(P.x),y:Math.round(P.y),hp:3,
+  owner:(typeof uid!=='undefined'?uid:''),
+  code:(typeof sl25Code!=='undefined'?sl25Code:'')||'',
+  t:Date.now()};
+ if(hi>=0)sl27House(hi).traps.push(trap);
+ else{SL2.traps27=SL2.traps27||[];SL2.traps27.push(trap)}
+ msg('🪤 Spikfälla satt ('+paid+'). Zombie som går på den skadas '
+  +'och fastnar en stund. Du och laget vet var den är — '
+  +'plundrare gör det inte.');
+ try{snd('creak')}catch(e){}
+ if(typeof sl26Gain==='function')sl26Gain('snick',.3);
+ slItemSync();sl27Changed(hi);
+ return true;
+}
+function sl27AllTraps(){
+ const out=[];
+ for(const hi in SL2.houses27)
+  for(const tr of sl27House(+hi).traps)out.push({tr,hi:+hi});
+ for(const tr of SL2.traps27||[])out.push({tr,hi:-1});
+ return out;
+}
+let sl27TrapCd=0,sl27StuckUntil=0;
+setInterval(()=>{
+ try{
+  if(typeof hero==='undefined'||!hero||!P||P.dead>0||!Z
+   ||Z.z!=='lindbyn'
+   ||!document.body.classList.contains('playing'))return;
+  const now=Date.now();
+  for(const {tr,hi} of sl27AllTraps()){
+   if(tr.hp<=0)continue;
+   /* zombie på fällan: skada + fastnar, fällan slits */
+   if(typeof mobs!=='undefined')for(const m of mobs){
+    if(!m||m.dead||m.t>1||m.slTrapT&&now<m.slTrapT)continue;
+    if(Math.hypot(m.x-tr.x,m.y-tr.y)<34){
+     m.slTrapT=now+2600;m.slStunUntil=now+2400;
+     tr.hp--;
+     try{pop(m.x,m.y-54,'🪤 SPIKFÄLLA','#ff8a5a')}catch(e){}
+     try{snd('creak')}catch(e){}
+     msg('🪤 En zombie gick i spikfällan — skadad och fast en stund!'
+      +(tr.hp>0?' Fällan håller '+tr.hp+' gång(er) till.'
+       :' Fällan är förbrukad.'));
+     try{hitMob(m,26)}catch(e){}
+     if(hi>=0)sl27Changed(hi);else saveSL();
+     break;
+    }
+   }
+   /* spelare: egen/lagets fälla = varning, andras = fastna+skada */
+   const mine=!tr.owner||(typeof uid!=='undefined'&&tr.owner===uid)
+    ||(tr.code&&typeof sl25Code!=='undefined'&&tr.code===sl25Code);
+   if(Math.hypot(P.x-tr.x,P.y-tr.y)<30&&now>sl27TrapCd){
+    if(mine){
+     sl27TrapCd=now+6000;
+     msg('🪤 Din spikfälla här — du kliver försiktigt runt den.');
+    }else{
+     sl27TrapCd=now+4000;sl27StuckUntil=now+2200;tr.hp--;
+     msg('🪤 SPIKFÄLLA! Du fastnar och skadas — någon har '
+      +'försvarat sin bas.');
+     try{pop(P.x,P.y-70,'🪤 FAST I FÄLLA','#ff5a4d')}catch(e){}
+     try{hurtP(9,true)}catch(e){}
+     if(hi>=0)sl27Changed(hi);else saveSL();
+    }
+   }
+  }
+  /* fast i fälla = långsam; stunnade zombies står stilla */
+  if(now<sl27StuckUntil)window.SLmoveMul=
+   Math.min(window.SLmoveMul||1,.12);
+  if(typeof mobs!=='undefined')for(const m of mobs){
+   if(m&&m.slStunUntil&&now<m.slStunUntil){m.aggro=m.aggro;
+    m.x=m.slTrapX==null?m.x:m.slTrapX;
+    m.y=m.slTrapY==null?m.y:m.slTrapY}
+   else if(m){m.slTrapX=m.x;m.slTrapY=m.y}
+  }
+ }catch(e){}
+},220);
+/* --- verkstäder + generator (paneler via loot-rutan: touch+kontroll) --- */
+const SL27_WEP={x:14,y:10},SL27_MED={x:5,y:6},SL27_GEN={x:14,y:6};
+const sl27InBase=()=>inHouse()>=0&&SL2.baseHouse===inHouse();
+function sl27CraftWeapon(k){
+ const cost={kniv:'1 pinne + 1 sten',kofot:'2 material',
+  tra:'3 pinnar'}[k];
+ const pay=()=>{
+  if(k==='kniv'&&(SL2.stick||0)>=1&&(SL2.stone||0)>=1){
+   SL2.stick--;SL2.stone--;return true}
+  if(k==='kofot'&&(SL2.mat||0)>=2){SL2.mat-=2;return true}
+  if(k==='tra'&&(SL2.stick||0)>=3){SL2.stick-=3;return true}
+  return false};
+ if(!pay()){msg('Vapenverkstaden: '+SLWEAPONS[k].n+' kräver '+cost+'.');
+  return false}
+ const it=slWepItem(k,100);
+ if(!it||hero.bag.length>=(typeof BAG!=='undefined'?BAG:24)){
+  msg('Väskan är full — vapnet blev inte klart.');return false}
+ hero.bag.push(it);SL2.weapons.push({id:it.id,k:it.slW,dur:100});
+ msg('🔨 '+SLWEAPONS[k].n+' craftad i vapenverkstaden ('+cost
+  +') — equipa den i väskan.');
+ try{snd('coin')}catch(e){}
+ if(typeof sl26Gain==='function')sl26Gain('snick',.4);
+ dirty=1;slItemSync();saveSL();drawHUD();
+ return true;
+}
+function sl27RepairWeapon(){
+ const k=SL2.weapon&&SL2.weapon.k;
+ if(!k||k==='hander'){msg('Inget vapen equipat att reparera.');return false}
+ if(SL2.weapon.dur>=100){msg(SLWEAPONS[k].n+' är redan i fullt skick.');return false}
+ if((SL2.mat||0)<1&&(SL2.stick||0)<2){
+  msg('Reparation kräver 1 material eller 2 pinnar.');return false}
+ if((SL2.mat||0)>=1)SL2.mat--;else SL2.stick-=2;
+ SL2.weapon.dur=Math.min(100,SL2.weapon.dur+45);
+ try{const it=hero.eq&&hero.eq.vapen;
+  if(it&&it.slW){it.dur=SL2.weapon.dur;
+   const rec=SL2.weapons.find(x=>x.id===it.id);
+   if(rec)rec.dur=it.dur}}catch(e){}
+ msg('🔨 '+SLWEAPONS[k].n+' reparerad — skick '
+  +Math.round(SL2.weapon.dur)+'%.');
+ try{snd('coin')}catch(e){}
+ if(typeof sl26Gain==='function')sl26Gain('snick',.35);
+ dirty=1;slItemSync();saveSL();drawHUD();
+ try{slAtkBtnSync()}catch(e){}
+ return true;
+}
+function sl27CraftArrows4(){
+ if((SL2.stick||0)<1||(SL2.stone||0)<1){
+  msg('Pilar i verkstaden kräver 1 pinne + 1 sten.');return false}
+ SL2.stick--;SL2.stone--;SL2.arrows=(SL2.arrows||0)+4;
+ msg('🏹 4 pilar craftade i vapenverkstaden (bättre verktyg, '
+  +'fler än för hand). Pilar: '+SL2.arrows+'.');
+ try{snd('coin')}catch(e){}
+ if(typeof sl26Gain==='function')sl26Gain('snick',.3);
+ slItemSync();saveSL();drawHUD();
+ return true;
+}
+function sl27CraftBandage(){
+ if((SL2.sheet||0)>=1){SL2.sheet--;SL2.bandage=(SL2.bandage||0)+2;
+  msg('🩹 Lakan rivet till 2 bandage i sjukvårdshörnan. '
+   +'Bandage: '+SL2.bandage+'.')}
+ else if((SL2.mat||0)>=1){SL2.mat--;SL2.bandage=(SL2.bandage||0)+1;
+  msg('🩹 Bandage gjort av material. Bandage: '+SL2.bandage+'.')}
+ else{msg('Bandage kräver 1 lakan (=2 bandage) eller 1 material. '
+  +'Lakan lootas i villor.');return false}
+ try{snd('coin')}catch(e){}
+ if(typeof sl26Gain==='function')sl26Gain('sjuk',.4);
+ slItemSync();saveSL();drawHUD();
+ return true;
+}
+function sl27CraftMed(){
+ const sjuk=(SL2.skills&&SL2.skills.sjuk)||0;
+ if(sjuk<4){msg('Medicin är ett sällsynt recept — kräver '
+  +'sjukvårdskunskap 4/10 (du har '+Math.floor(sjuk)
+  +'). Bandagera och vårda för att lära dig.');return false}
+ if((SL2.mushroom||0)<2||(SL2.berry||0)<1){
+  msg('Medicinrecept: 2 svamp + 1 bär (sällsynt — apoteket/'
+   +'sjukhuset är fortfarande säkrare).');return false}
+ SL2.mushroom-=2;SL2.berry--;SL2.med=(SL2.med||0)+1;
+ msg('💊 Medicin tillverkad i sjukvårdshörnan (2 svamp + 1 bär). '
+  +'Medicinburkar: '+SL2.med+'.');
+ try{snd('coin')}catch(e){}
+ if(typeof sl26Gain==='function')sl26Gain('sjuk',.5);
+ slItemSync();saveSL();drawHUD();
+ return true;
+}
+function sl27GenToggle(){
+ const hi=SL2.baseHouse;if(hi<0)return false;
+ const e=sl27House(hi);
+ if(SL2.gen){SL2.gen=0;
+  msg('⚡ Generatorn avstängd. Mörkt och tyst — zombies lockas '
+   +'inte av ljus/ljud, men kran/eldstad saknar el.');
+ }else{
+  const zomb=(typeof mobs!=='undefined')
+   ?mobs.some(m=>!m.dead&&m.t===1):false;
+  if(SL2.baseLocked&&zomb){
+   msg('Rensa huset på zombies först — sedan generatorn.');return false}
+  if(e.genFuel<=0){msg('⚡ Generatorn är tom på bensin — fyll '
+   +'från en bensindunk först.');return false}
+  SL2.gen=1;SL2.baseLocked=0;
+  msg('⚡ Generatorn går (bensin '+Math.round(e.genFuel)
+   +'%). Ljus i basen, el till kran och eldstad — men ljus och '
+   +'ljud kan locka zombies på natten. Gardiner dämpar.');
+  if(typeof sl26Gain==='function')sl26Gain('mek',.3);
+ }
+ try{snd('coin')}catch(err){}
+ sl27Changed(hi);
+ return true;
+}
+function sl27GenFill(){
+ const hi=SL2.baseHouse;if(hi<0)return false;
+ const e=sl27House(hi);
+ if((SL2.fuelCan||0)<1){msg('Ingen bensindunk i väskan — loota '
+  +'mack/verkstad/industri.');return false}
+ if(e.genFuel>=100){msg('Generatorn är redan fulltankad.');return false}
+ SL2.fuelCan--;e.genFuel=Math.min(100,e.genFuel+45);
+ msg('⛽ Generatorn fylld från dunk — bensin '
+  +Math.round(e.genFuel)+'% · dunkar kvar '+SL2.fuelCan+'.');
+ try{snd('coin')}catch(err){}
+ if(typeof sl26Gain==='function')sl26Gain('mek',.3);
+ slItemSync();sl27Changed(hi);
+ return true;
+}
+/* el till eldstaden: koka/laga med generator i stället för eld */
+function sl27ElCook(boil){
+ if(!SL2.gen){msg('Eldstaden saknar el — starta generatorn '
+  +'(eller tänd eld).');return false}
+ if(boil){
+  if((SL2.rawWater||0)<1){msg('Inget okokt vatten att koka.');return false}
+  SL2.rawWater--;SL2.safeWater=(SL2.safeWater||0)+1;
+  msg('💧 Vatten kokt på eldstaden med generator-el — säkert '
+   +'vatten ×'+SL2.safeWater+'.');
+ }else{
+  const src=(SL2.fish||0)>0?'fish':(SL2.rawFood||0)>0?'rawFood':null;
+  if(!src){msg('Ingen rå mat/fisk att laga på eldstaden.');return false}
+  SL2[src]--;SL2.cooked=(SL2.cooked||0)+1;
+  msg('🍲 Mat lagad på eldstaden med generator-el — lagad mat ×'
+   +SL2.cooked+'.');
+ }
+ try{snd('coin')}catch(e){}
+ if(typeof sl26Gain==='function')sl26Gain('mat',.3);
+ slItemSync();saveSL();drawHUD();
+ return true;
+}
+/* panelrader (samma loot-ruta = touch + handkontroll + tangentbord) */
+try{const _rows27=slLootRows;slLootRows=function(){
+ const ctx=typeof slLootCtx!=='undefined'?slLootCtx:null;
+ if(ctx&&ctx.kind==='build27'){
+  const hi=ctx.house,key=ctx.key,e=sl27House(hi);
+  const rows=[];
+  const planks=e.barr[key]|0;
+  rows.push({kind:'mat',
+   n:(planks?'🔨 Reparera/bygg barrikadplanka':'🪵 Bygg barrikadplanka')
+    +' · '+ctx.label,
+   sub:'Plankor '+planks+'/3 · kostar 1 material eller 2 pinnar · '
+    +'har: material '+(SL2.mat||0)+' · pinnar '+(SL2.stick||0),
+   take:()=>sl27BuildPlank(hi,key,ctx.label)});
+  if(ctx.winIdx!=null){
+   const cur=e.curt[sl27WinKey(ctx.winIdx)];
+   rows.push({kind:'sheet',
+    n:cur?'🪟 Ta ner lakan/gardin':'🪟 Häng lakan/gardin för fönstret',
+    sub:cur?'Nu täckt: zombies ser inte in, ljus läcker inte ut'
+     :'Lakan i väskan ×'+(SL2.sheet||0)
+      +' · täckt fönster = ingen aggro genom det, inget ljusläckage',
+    take:()=>sl27Curtain(hi,ctx.winIdx)});
+  }
+  if(key==='door'&&ctx.inside)
+   rows.push({kind:'mat',n:'🚪 Gå ut genom dörren',
+    sub:'Barrikaden sitter kvar när du går',
+    take:()=>{const h=HOUSES[hi];slLootClose();
+     travel('lindbyn',{x:(h[0]+Math.floor(h[2]/2)+.5)*T,
+      y:(h[1]+h[3])*T+46});return true}});
+  if(key==='door'&&!ctx.inside)
+   rows.push({kind:'stick',n:'🪤 Sätt spikfälla här utanför dörren',
+    sub:'2 pinnar + 1 sten (eller 1 material + 1 pinne) · '
+     +'zombie skadas + fastnar · plundrare kan fastna',
+    take:()=>sl27PlaceTrap()});
+  return rows;
+ }
+ if(ctx&&ctx.kind==='wep27'){
+  const wk=SL2.weapon&&SL2.weapon.k;
+  return[
+   {kind:'mat',n:'🔨 Reparera equipat vapen',
+    sub:wk&&wk!=='hander'?SLWEAPONS[wk].n+' skick '
+     +Math.round(SL2.weapon.dur)+'% · +45% för 1 material/2 pinnar'
+     :'Inget vapen equipat',
+    take:()=>sl27RepairWeapon()},
+   {weapon:'kniv',n:'🔪 Crafta kniv',
+    sub:'1 pinne + 1 sten · snabb och tyst',
+    take:()=>sl27CraftWeapon('kniv')},
+   {weapon:'kofot',n:'🪝 Crafta kofot',
+    sub:'2 material · öppnar låsta skåp',
+    take:()=>sl27CraftWeapon('kofot')},
+   {weapon:'tra',n:'🏏 Crafta baseballträ',
+    sub:'3 pinnar · knuffar hårt',
+    take:()=>sl27CraftWeapon('tra')},
+   {kind:'arrows',n:'🏹 Crafta 4 pilar',
+    sub:'1 pinne + 1 sten · verkstaden ger fler än för hand (2)',
+    take:()=>sl27CraftArrows4()},
+  ];
+ }
+ if(ctx&&ctx.kind==='med27'){
+  const sjuk=Math.floor((SL2.skills&&SL2.skills.sjuk)||0);
+  return[
+   {kind:'bandage',n:'🩹 Crafta bandage',
+    sub:'1 lakan = 2 bandage · eller 1 material = 1 · har lakan ×'
+     +(SL2.sheet||0)+' · bandage ×'+(SL2.bandage||0),
+    take:()=>sl27CraftBandage()},
+   {kind:'med',n:'💊 Crafta medicin (sällsynt recept)',
+    sub:'Kräver sjukvård 4/10 (du har '+sjuk+') · 2 svamp + 1 bär',
+    take:()=>sl27CraftMed()},
+   {kind:'sheet',n:'🪟 Lakan/gardin i väskan ×'+(SL2.sheet||0),
+    sub:'Häng för fönster (interact vid fönstret) eller riv '
+     +'till bandage här',
+    take:()=>{msg('Gå till ett fönster i basen och använd '
+     +'interact för att hänga lakanet.');return false}},
+  ];
+ }
+ if(ctx&&ctx.kind==='gen27'){
+  const e=sl27House(SL2.baseHouse);
+  return[
+   {kind:'fuel',n:SL2.gen?'⚡ Stäng av generatorn'
+     :'⚡ Starta generatorn',
+    sub:'Bensin '+Math.round(e.genFuel)+'% · drar bensin över tid · '
+     +'ljus natt lockar zombies, gardiner dämpar läckaget (nu '
+     +Math.round(sl27LightLeak(SL2.baseHouse)*100)+'%)',
+    take:()=>sl27GenToggle()},
+   {kind:'fuel',n:'⛽ Fyll bensin från dunk',
+    sub:'+45% · dunkar i väskan ×'+(SL2.fuelCan||0),
+    take:()=>sl27GenFill()},
+   {kind:'safeWater',n:'💧 Koka vatten på eldstaden (el)',
+    sub:SL2.gen?'Okokt vatten ×'+(SL2.rawWater||0)
+     :'Kräver generatorn på',
+    take:()=>sl27ElCook(true)},
+   {kind:'cooked',n:'🍲 Laga mat på eldstaden (el)',
+    sub:SL2.gen?'Rå mat/fisk i väskan':'Kräver generatorn på',
+    take:()=>sl27ElCook(false)},
+  ];
+ }
+ return _rows27.apply(this,arguments)}}catch(e){}
+/* interact: fönster/dörr/verkstäder/generator (före loot på samma plats
+   bara vid själva öppningen/verkstaden) */
+try{const _fa27=findAct;findAct=function(){
+ try{
+  if(hero&&P.dead<=0&&Z&&!(typeof slInJeep!=='undefined'&&slInJeep>=0)){
+   const hi=inHouse();
+   if(hi>=0){
+    const wins=slHouseWindows(hi);
+    for(let i=0;i<wins.length;i++){
+     const w=wins[i];
+     if(Math.hypot(w.x*T-P.x,w.y*T-P.y)<95){
+      const e=sl27House(hi);
+      return{k:'sl',l:'🪟 Fönster · barrikad '+(e.barr[sl27WinKey(i)]|0)
+       +'/3 plankor'+(e.curt[sl27WinKey(i)]?' · gardin för':''),
+       f:()=>slLootOpen('build27',{house:hi,key:sl27WinKey(i),
+        winIdx:i,label:'fönstret',inside:1},
+        'Fönster — barrikad & gardin')};
+     }
+    }
+    if(Math.hypot(10*T-P.x,11.7*T-P.y)<85){
+     const e=sl27House(hi);
+     return{k:'sl',l:'🚪 Dörr · barrikad '+(e.barr.door|0)+'/3 plankor',
+      f:()=>slLootOpen('build27',{house:hi,key:'door',label:'dörren',
+       inside:1},'Dörr — barrikad')};
+    }
+    if(sl27InBase()){
+     if(Math.hypot(SL27_GEN.x*T-P.x,SL27_GEN.y*T-P.y)<100){
+      const e=sl27House(hi);
+      return{k:'sl',l:'⚡ Generator '+(SL2.gen?'PÅ':'av')+' · bensin '
+       +Math.round(e.genFuel)+'%',
+       f:()=>slLootOpen('gen27',{},'Generator & eldstad')};
+     }
+     if(Math.hypot(SL27_WEP.x*T-P.x,SL27_WEP.y*T-P.y)<95)
+      return{k:'sl',l:'🔨 Vapenverkstad · reparera/crafta',
+       f:()=>slLootOpen('wep27',{},'Vapenverkstad i basen')};
+     if(Math.hypot(SL27_MED.x*T-P.x,SL27_MED.y*T-P.y)<95)
+      return{k:'sl',l:'🩹 Sjukvårdshörna · bandage/medicin',
+       f:()=>slLootOpen('med27',{},'Sjukvårdshörna i basen')};
+    }
+   }else if(Z.z==='lindbyn'&&SL2.baseHouse>=0){
+    const h=HOUSES[SL2.baseHouse];
+    const dx=(h[0]+Math.floor(h[2]/2)+.5)*T,dy=(h[1]+h[3])*T+16;
+    if(Math.hypot(dx-P.x,dy-P.y)<95){
+     const e=sl27House(SL2.baseHouse);
+     return{k:'sl',l:'🚪 Basens dörr ute · barrikad '+(e.barr.door|0)
+      +'/3 · spikfälla',
+      f:()=>slLootOpen('build27',{house:SL2.baseHouse,key:'door',
+       label:'dörren',inside:0},'Basens dörr — barrikad & fälla')};
+    }
+   }
+  }
+ }catch(e){}
+ return _fa27.apply(this,arguments)}}catch(e){}
+/* väska: spikfälla-knapp (touch + kontroll via bag-knapparna) */
+try{const _rp27=renderPnl;renderPnl=function(){
+ const r=_rp27.apply(this,arguments);
+ try{
+  if(typeof pnlK==='undefined'||pnlK!=='inv'||!hero)return r;
+  if(pnlB.querySelector('#sl27Bag'))return r;
+  const box=document.createElement('div');box.id='sl27Bag';
+  box.style.cssText='margin:6px 0;padding:8px 10px;border:1px solid '
+   +'rgba(220,180,120,.45);border-radius:12px;'
+   +'background:rgba(20,16,10,.6);flex:none';
+  const h=document.createElement('h3');
+  h.textContent='Basbygge (steg 3)';
+  h.style.cssText='margin:0 0 4px';box.append(h);
+  const tx=document.createElement('div');
+  tx.innerHTML='<small>🪵 Barrikader/gardiner: interact vid '
+   +'fönster/dörr i basen · 🔨 vapenverkstad + 🩹 sjukvårdshörna '
+   +'i basen · ⚡ generatorn drar bensin, gardiner dämpar '
+   +'ljusläckage · lakan ×'+(SL2.sheet||0)+'</small>';
+  box.append(tx);
+  const row=document.createElement('div');
+  row.style.cssText='display:flex;gap:8px;margin-top:6px;flex-wrap:wrap';
+  const b=document.createElement('button');b.type='button';
+  b.textContent='🪤 Sätt spikfälla (2 pinnar + 1 sten)';
+  b.dataset.sl27='1';
+  b.style.cssText='min-height:46px;padding:0 14px;border:0;'
+   +'border-radius:10px;font-weight:800;font-size:14px;cursor:pointer;'
+   +'background:linear-gradient(#e8b34a,#b97f22);color:#241505';
+  b.onclick=e=>{e.stopPropagation();sl27PlaceTrap();
+   if(typeof pnlK!=='undefined'&&pnlK==='inv')renderPnl()};
+  row.append(b);box.append(row);
+  const craft=pnlB.querySelector('#sl26Bag');
+  if(craft)craft.after(box);else pnlB.append(box);
+ }catch(e){}
+ return r}}catch(e){}
+try{const _bb27=slBagButtons;slBagButtons=function(){
+ const base=_bb27.apply(this,arguments);
+ const extra=[...document.querySelectorAll('#sl27Bag button')]
+  .filter(b=>b.offsetParent);
+ return[...new Set([...base,...extra])]}}catch(e){}
+/* död: lakan tappas i kroppen som allt annat */
+try{const _die27=die;die=function(pvp){
+ const sheet=SL2.sheet||0;
+ const r=_die27.apply(this,arguments);
+ try{const c=SL2.corpses&&SL2.corpses[SL2.corpses.length-1];
+  if(c&&c.own)c.items.sheet=sheet;
+  SL2.sheet=0;saveSL()}catch(e){}
+ return r}}catch(e){}
+/* --- blodfläckar som stannar (golv + vägg, sparas, delas i bas) --- */
+function sl27AddBlood(x,y,big){
+ try{
+  const hi=inHouse();
+  const stain={z:Z?Z.z:'lindbyn',x:Math.round(x),y:Math.round(y),
+   r:big?26+Math.random()*14:13+Math.random()*9,
+   seed:Math.round(Math.random()*1e6),
+   wall:(hi>=0&&y<5.2*T)?1:0};
+  if(hi>=0&&hi===SL2.baseHouse){
+   const e=sl27House(hi);e.blood.push(stain);
+   while(e.blood.length>60)e.blood.shift();
+   sl27Changed(hi);
+  }else{
+   SL2.blood27.push(stain);
+   while(SL2.blood27.length>120)SL2.blood27.shift();
+   saveSL();
+  }
+  return stain;
+ }catch(e){return null}
+}
+try{const _kill27=kill;kill=function(m){
+ const was=m&&m.dead,x=m&&m.x,y=m&&m.y,t=m&&m.t;
+ const r=_kill27.apply(this,arguments);
+ try{if(m&&!was&&t<=1)sl27AddBlood(x,y+8,true)}catch(e){}
+ return r}}catch(e){}
+try{const _hm27=hitMob;hitMob=function(m,d,o){
+ const hp0=m?m.hp:0;
+ const r=_hm27.apply(this,arguments);
+ try{if(m&&m.t<=1&&m.hp<hp0&&inHouse()>=0&&Math.random()<.45)
+  sl27AddBlood(m.x+(Math.random()-.5)*30,m.y+10,false)}catch(e){}
+ return r}}catch(e){}
+function sl27DrawBloodStain(s){
+ const rnd=n=>{const v=Math.sin(s.seed+n*127.1)*43758.5453;
+  return v-Math.floor(v)};
+ g.save();g.translate(s.x,s.y);
+ if(s.wall){
+  /* smear på väggen: mörk fläck + droppar som runnit ner */
+  g.fillStyle='rgba(58,6,10,.72)';
+  g.beginPath();g.ellipse(0,-14,s.r*.85,s.r*.62,0,0,7);g.fill();
+  g.fillStyle='rgba(74,8,12,.6)';
+  for(let i=0;i<5;i++){const dx=(rnd(i)-.5)*s.r*1.3;
+   g.fillRect(dx,-12,3.4,16+rnd(i+9)*30);
+   g.beginPath();g.arc(dx+1.7,6+rnd(i+9)*30,2.6,0,7);g.fill()}
+ }else{
+  g.fillStyle='rgba(52,5,9,.66)';
+  g.beginPath();g.ellipse(0,0,s.r*1.55,s.r*.62,rnd(3)*.8,0,7);g.fill();
+  g.fillStyle='rgba(70,8,13,.55)';
+  g.beginPath();g.ellipse(s.r*.5,3,s.r*.8,s.r*.4,0,0,7);g.fill();
+  for(let i=0;i<7;i++){
+   g.beginPath();
+   g.arc((rnd(i)-.5)*s.r*3.1,(rnd(i+20)-.5)*s.r*1.15,
+    1.6+rnd(i+40)*3.2,0,7);g.fill()}
+ }
+ g.restore();
+}
+/* --- Zomboid-palett: dämpat grått/blekt/förfall, läsbarhet kvar --- */
+try{
+ if(typeof PAL!=='undefined'){
+  PAL.lindbyn={f:['#4c5540','#525a44','#47503c','#565f48'],
+   w:['#4c5540','#47503c','#525a44','#424c38'],
+   top:'#5f6a52',face:'#2a3226',fog:.05,wat:'#3d545c'};
+  PAL.hus={f:['#57493a','#534436','#5b4d3e','#4f4134'],
+   w:['#3f342a','#3b3128','#43382d','#382e25'],
+   top:'#5c4e3e',face:'#1f1811',fog:.04};
+ }
+ const mute={villa:['#c9bda2','#6e4a3a'],mat:['#aeb6ba','#42525e'],
+  med:['#c2c6c0','#4a5e52'],skola:['#c2ab8c','#66443a'],
+  bok:['#bdaa90','#54422e'],polis:['#a8b2ba','#3a4656'],
+  sjukhus:['#c8ccc8','#54666e'],verkstad:['#b3a28a','#544636'],
+  industri:['#9d9a94','#464c52'],lager:['#ac9c84','#5e4c34'],
+  hamn:['#aab6ba','#3e525e'],'gård':['#c4b294','#7a4436']};
+ for(const k in mute)if(STYLES[k]){
+  STYLES[k].wall=mute[k][0];STYLES[k].roof=mute[k][1]}
+}catch(e){}
+/* grå overlay + vinjett över golden hour (förfall, inte sagoljus) */
+try{const _dw27=drawWeather;drawWeather=function(){
+ const r=_dw27.apply(this,arguments);
+ try{
+  if(!hero||!Z)return r;
+  if(Z.z==='lindbyn'||inHouse()>=0){
+   g.fillStyle='rgba(66,74,78,.34)';g.fillRect(0,0,W,H);
+   const vg=g.createRadialGradient(W/2,H/2,H*.42,W/2,H/2,W*.78);
+   vg.addColorStop(0,'rgba(10,12,10,0)');
+   vg.addColorStop(1,'rgba(10,12,10,.46)');
+   g.fillStyle=vg;g.fillRect(0,0,W,H);
+  }
+ }catch(e){}
+ return r}}catch(e){}
+/* --- dagsljus genom fönster/dörr rör sig med dygnet; gardin blockerar --- */
+try{const _lil27=lindInLight;lindInLight=function(i,tm){
+ try{
+  if(typeof HOUSES==='undefined'||!HOUSES[i])
+   return _lil27.apply(this,arguments);
+  const sun=sl27Sun(),e=sl27House(i);
+  g.save();
+  slHouseWindows(i).forEach((w,idx)=>{
+   if(e.curt[sl27WinKey(idx)])return; /* gardin blockerar ljuset */
+   const wx=w.x*T,wy=w.y*T;
+   const dx=sun.ang; /* morgon snett åt ena hållet, kväll åt andra */
+   if(w.wall==='norr'){
+    const gr=g.createLinearGradient(0,wy,0,wy+3.4*T);
+    gr.addColorStop(0,'rgba('+sun.col+','+sun.alpha+')');
+    gr.addColorStop(1,'rgba('+sun.col+',0)');
+    g.fillStyle=gr;g.beginPath();
+    g.moveTo(wx-24,wy+18);g.lineTo(wx+24,wy+18);
+    g.lineTo(wx+52+dx,wy+3.4*T);g.lineTo(wx-52+dx,wy+3.4*T);
+    g.closePath();g.fill();
+   }else{
+    const fx=(w.wall==='vast'?4.6*T:15.4*T)+dx*.7;
+    const gr=g.createRadialGradient(fx,wy,8,fx,wy,115);
+    gr.addColorStop(0,'rgba('+sun.col+','+(sun.alpha+.05)+')');
+    gr.addColorStop(1,'rgba('+sun.col+',0)');
+    g.fillStyle=gr;g.beginPath();
+    g.ellipse(fx,wy,115,58,sun.ang/240,0,7);g.fill();
+   }
+  });
+  /* ljusstrimma under dörren, vinkel/färg med dygnet */
+  const gr2=g.createLinearGradient(0,11.7*T,0,9.6*T);
+  gr2.addColorStop(0,'rgba('+sun.col+','+(sun.alpha*.8)+')');
+  gr2.addColorStop(1,'rgba('+sun.col+',0)');
+  g.fillStyle=gr2;g.beginPath();
+  g.moveTo(10*T-24,12.1*T);g.lineTo(10*T+24,12.1*T);
+  g.lineTo(10*T+40+sun.ang*.8,9.6*T);
+  g.lineTo(10*T-40+sun.ang*.8,9.6*T);
+  g.closePath();g.fill();
+  /* generatorljus inne: varmt sken i basen på natten */
+  if(SL2.gen&&SL2.baseHouse===i){
+   const gg=g.createRadialGradient(14*T,6*T,10,10*T,8*T,340);
+   gg.addColorStop(0,'rgba(255,196,110,'+(sl27Night()?.34:.14)+')');
+   gg.addColorStop(1,'rgba(255,170,80,0)');
+   g.fillStyle=gg;g.fillRect(2*T,3*T,16*T,9.4*T);
+  }
+  g.restore();
+ }catch(e){return _lil27.apply(this,arguments)}
+}}catch(e){}
+/* --- ritning: plankor+gardiner inne/ute, fällor, verkstäder,
+       generatorljus i fönster ute, blod, tomma hyllor, förfall --- */
+function sl27DrawPlanks(x,y,w2,h2,n,vertical){
+ for(let i=0;i<n;i++){
+  g.save();g.translate(x,y);
+  if(vertical)g.rotate(Math.PI/2);
+  const off=-h2/2+ (i+.5)*(h2/3);
+  g.rotate(i%2?.10:-.09);
+  g.fillStyle=i%2?'#96703f':'#a87a48';
+  g.fillRect(-w2/2,off-7,w2,14);
+  g.fillStyle='rgba(0,0,0,.28)';g.fillRect(-w2/2,off+4,w2,3);
+  g.strokeStyle='rgba(40,26,12,.8)';g.lineWidth=1.6;
+  g.strokeRect(-w2/2,off-7,w2,14);
+  g.fillStyle='#3a3f44';
+  for(const nx of[-w2/2+7,w2/2-7]){
+   g.beginPath();g.arc(nx,off,2.4,0,7);g.fill()}
+  g.restore();
+ }
+}
+function sl27DrawCurtain(x,y,w2,h2,tm){
+ g.save();g.translate(x,y);
+ g.strokeStyle='#5a4028';g.lineWidth=4;
+ g.beginPath();g.moveTo(-w2/2-4,-h2/2-2);g.lineTo(w2/2+4,-h2/2-2);
+ g.stroke();
+ g.beginPath();
+ g.moveTo(-w2/2,-h2/2);
+ for(let i=0;i<=6;i++)
+  g.lineTo(-w2/2+i*(w2/6),-h2/2+((i%2)?3:0));
+ g.lineTo(w2/2,h2/2);
+ for(let i=6;i>=0;i--)
+  g.lineTo(-w2/2+i*(w2/6),h2/2+((i%2)?4+Math.sin(tm*1.7+i)*1.2:0));
+ g.closePath();
+ g.fillStyle='#c4b89e';g.fill();
+ g.strokeStyle='rgba(60,50,36,.8)';g.lineWidth=1.8;g.stroke();
+ g.strokeStyle='rgba(96,84,62,.6)';g.lineWidth=2;
+ for(const fx of[-.32,-.12,.1,.32]){
+  g.beginPath();g.moveTo(fx*w2,-h2/2+3);
+  g.quadraticCurveTo(fx*w2+3,0,fx*w2,h2/2-3);g.stroke()}
+ g.fillStyle='rgba(110,28,28,.32)';
+ g.beginPath();g.ellipse(w2*.18,h2*.22,w2*.13,h2*.1,.4,0,7);g.fill();
+ g.restore();
+}
+function sl27DrawTrap(tr,tm){
+ g.save();g.translate(tr.x,tr.y);
+ g.fillStyle='rgba(0,0,0,.4)';
+ g.beginPath();g.ellipse(0,6,30,9,0,0,7);g.fill();
+ /* pinnar i kors + vassa spikar upp */
+ g.strokeStyle='#6e4f30';g.lineCap='round';g.lineWidth=6;
+ g.beginPath();g.moveTo(-24,8);g.lineTo(24,-4);g.stroke();
+ g.beginPath();g.moveTo(-22,-6);g.lineTo(22,9);g.stroke();
+ for(const[dx,dy]of[[-16,2],[-5,-3],[6,3],[16,-2],[0,7]]){
+  g.fillStyle='#c8ccd0';
+  g.beginPath();g.moveTo(dx-4,dy+6);g.lineTo(dx,dy-13);
+  g.lineTo(dx+4,dy+6);g.closePath();g.fill();
+  g.strokeStyle='rgba(30,30,34,.8)';g.lineWidth=1.2;g.stroke();
+  g.fillStyle='rgba(120,20,20,.75)';
+  g.beginPath();g.arc(dx,dy-11,1.9,0,7);g.fill();
+ }
+ if(Math.hypot(tr.x-P.x,tr.y-P.y)<170){
+  g.font='800 11px system-ui';g.textAlign='center';
+  g.strokeStyle='rgba(0,0,0,.85)';g.lineWidth=3.4;
+  const lbl='🪤 spikfälla'+(tr.hp<3?' · sliten '+tr.hp+'/3':'');
+  g.strokeText(lbl,0,-22);g.fillStyle='#ffd9a1';g.fillText(lbl,0,-22);
+ }
+ g.restore();
+}
+function sl27DrawBench(x,y,kind,tm){
+ g.save();g.translate(x,y);
+ g.fillStyle='rgba(0,0,0,.42)';
+ g.beginPath();g.ellipse(0,16,44,10,0,0,7);g.fill();
+ /* bänk */
+ g.fillStyle='#5e4a34';g.fillRect(-42,-8,84,12);
+ g.fillStyle='#6e583e';g.fillRect(-42,-12,84,6);
+ g.fillStyle='#463626';
+ g.fillRect(-38,4,8,16);g.fillRect(30,4,8,16);
+ g.strokeStyle='rgba(24,16,8,.8)';g.lineWidth=1.8;
+ g.strokeRect(-42,-12,84,16);
+ if(kind==='wep'){
+  /* hammare + kniv + plankor på bänken, verktygstavla */
+  g.fillStyle='#4a3a2a';g.fillRect(-40,-46,80,30);
+  g.strokeRect(-40,-46,80,30);
+  g.strokeStyle='#c8ccd0';g.lineWidth=3.4;g.lineCap='round';
+  g.beginPath();g.moveTo(-30,-40);g.lineTo(-18,-24);g.stroke();
+  g.beginPath();g.moveTo(-6,-42);g.lineTo(4,-26);g.stroke();
+  g.fillStyle='#8a929c';g.fillRect(14,-42,18,8);
+  g.strokeStyle='#7a5230';g.lineWidth=5;
+  g.beginPath();g.moveTo(23,-34);g.lineTo(23,-22);g.stroke();
+  g.fillStyle='#a87a48';g.fillRect(-34,-20,44,6);
+  g.fillStyle='#96703f';g.fillRect(-30,-14,44,6);
+ }else{
+  /* sjukvård: vita lådor med rött kors, bandagerullar, flaska */
+  for(const dx of[-30,-4,22]){
+   g.fillStyle='#ddd6c6';g.fillRect(dx,-30,22,18);
+   g.strokeStyle='rgba(60,54,44,.8)';g.lineWidth=1.6;
+   g.strokeRect(dx,-30,22,18);
+   g.fillStyle='#b03a30';
+   g.fillRect(dx+9,-27,4,12);g.fillRect(dx+5,-23,12,4);
+  }
+  g.fillStyle='#efe6d4';
+  for(const dx of[-24,2]){g.beginPath();
+   g.ellipse(dx,-16,9,5.4,0,0,7);g.fill();
+   g.strokeStyle='rgba(120,100,76,.7)';g.stroke()}
+  g.fillStyle='rgba(110,170,190,.9)';g.fillRect(24,-24,8,14);
+ }
+ const near=Math.hypot(x-P.x,y-P.y)<190;
+ g.font='800 12px system-ui';g.textAlign='center';
+ g.strokeStyle='rgba(0,0,0,.85)';g.lineWidth=3.6;
+ const lbl=kind==='wep'?'🔨 Vapenverkstad':'🩹 Sjukvårdshörna';
+ g.strokeText(lbl,0,-54);g.fillStyle='#ffe9c4';g.fillText(lbl,0,-54);
+ if(near){g.font='700 10.5px system-ui';
+  const sub=kind==='wep'?'reparera · crafta vapen/pilar'
+   :'crafta bandage · medicin (sällsynt)';
+  g.strokeText(sub,0,34);g.fillStyle='#d8cbb2';g.fillText(sub,0,34)}
+ g.restore();
+}
+function sl27DrawGen(x,y,tm){
+ const e=sl27House(SL2.baseHouse);
+ g.save();g.translate(x,y);
+ g.fillStyle='rgba(0,0,0,.45)';
+ g.beginPath();g.ellipse(0,18,40,10,0,0,7);g.fill();
+ if(SL2.gen){
+  const glow=g.createRadialGradient(0,-16,4,0,-16,120);
+  glow.addColorStop(0,'rgba(255,196,110,.5)');
+  glow.addColorStop(1,'rgba(255,160,60,0)');
+  g.fillStyle=glow;g.beginPath();g.arc(0,-16,120,0,7);g.fill();
+ }
+ g.fillStyle='#4c5257';g.beginPath();
+ g.roundRect(-34,-30,68,44,6);g.fill();
+ g.strokeStyle='#2c3034';g.lineWidth=2.4;g.stroke();
+ g.fillStyle='#3a4046';g.fillRect(-34,-30,68,10);
+ g.strokeStyle='rgba(0,0,0,.5)';g.lineWidth=2;
+ for(let i=0;i<4;i++){g.beginPath();
+  g.moveTo(-26,-12+i*7);g.lineTo(2,-12+i*7);g.stroke()}
+ /* bensinmätare */
+ g.fillStyle='#20262a';g.fillRect(10,-14,18,26);
+ g.fillStyle=e.genFuel<18?'#ff5a4d':e.genFuel<45?'#ffd23d':'#7ad06a';
+ g.fillRect(12,-12+22*(1-e.genFuel/100),14,22*e.genFuel/100);
+ if(SL2.gen){
+  g.fillStyle='#ffd98a';
+  g.beginPath();g.arc(24,-24,3.6+Math.sin(tm*9)*.7,0,7);g.fill();
+ }
+ g.font='800 12px system-ui';g.textAlign='center';
+ g.strokeStyle='rgba(0,0,0,.85)';g.lineWidth=3.6;
+ const lbl='⚡ Generator '+(SL2.gen?'PÅ':'av')+' · '
+  +Math.round(e.genFuel)+'% bensin';
+ g.strokeText(lbl,0,-42);g.fillStyle='#ffe9c4';g.fillText(lbl,0,-42);
+ g.restore();
+}
+try{const _dmi27=drawMobIcons;drawMobIcons=function(){
+ const r=_dmi27.apply(this,arguments);
+ try{
+  if(typeof g==='undefined'||!Z)return r;
+  const tm=performance.now()/1000,hi=inHouse();
+  /* blod som stannar */
+  for(const s of SL2.blood27)
+   if(s.z===Z.z&&Math.abs(s.x-P.x)<900&&Math.abs(s.y-P.y)<640)
+    sl27DrawBloodStain(s);
+  if(hi>=0){
+   const e=sl27House(hi);
+   for(const s of e.blood)sl27DrawBloodStain(s);
+   /* tomma hyllor där loot är tagen (återkommer med looten) */
+   for(const l of LOOT){
+    if(l.z!==Z.z||lootReady(l))continue;
+    const x=l.x*T,y=l.y*T;
+    g.save();g.translate(x,y);
+    g.fillStyle='rgba(0,0,0,.34)';
+    g.beginPath();g.ellipse(0,13,26,8,0,0,7);g.fill();
+    g.fillStyle='#4e3d2a';g.fillRect(-30,-34,60,46);
+    g.fillStyle='#5e4a34';g.fillRect(-30,-34,60,5);
+    g.fillRect(-30,-14,60,4);g.fillRect(-30,6,60,4);
+    g.fillStyle='rgba(0,0,0,.42)';
+    g.fillRect(-26,-29,52,15);g.fillRect(-26,-10,52,16);
+    g.strokeStyle='rgba(24,16,8,.85)';g.lineWidth=2;
+    g.strokeRect(-30,-34,60,46);
+    /* damm + en ensam burk kvar */
+    g.fillStyle='rgba(200,190,170,.35)';
+    g.fillRect(-26,-16,52,2);g.fillRect(-26,4,52,2);
+    g.fillStyle='#7a7f72';g.fillRect(14,-26,9,12);
+    if(Math.hypot(x-P.x,y-P.y)<165){
+     g.font='800 11.5px system-ui';g.textAlign='center';
+     g.strokeStyle='rgba(0,0,0,.85)';g.lineWidth=3.4;
+     g.strokeText('tom hylla — plundrad',0,-44);
+     g.fillStyle='#cbbfa5';g.fillText('tom hylla — plundrad',0,-44);
+    }
+    g.restore();
+   }
+   /* gardiner + plankor på fönstren (inne) */
+   slHouseWindows(hi).forEach((w,i)=>{
+    const side=w.wall==='vast'||w.wall==='ost';
+    const w2=side?40:56,h2=side?54:38;
+    if(e.curt[sl27WinKey(i)])
+     sl27DrawCurtain(w.x*T,w.y*T,w2-4,h2-2,tm);
+    const n=e.barr[sl27WinKey(i)]|0;
+    if(n)sl27DrawPlanks(w.x*T,w.y*T,w2+16,h2+8,n,side);
+   });
+   /* dörrplankor inne */
+   if(e.barr.door|0)
+    sl27DrawPlanks(10*T,11.7*T,72,64,e.barr.door|0,false);
+   if(sl27InBase()){
+    sl27DrawBench(SL27_WEP.x*T,SL27_WEP.y*T,'wep',tm);
+    sl27DrawBench(SL27_MED.x*T,SL27_MED.y*T,'med',tm);
+    sl27DrawGen(SL27_GEN.x*T,SL27_GEN.y*T,tm);
+   }
+  }
+  if(Z.z==='lindbyn'){
+   /* spikfällor ute */
+   for(const {tr} of sl27AllTraps())
+    if(tr.hp>0&&Math.abs(tr.x-P.x)<900&&Math.abs(tr.y-P.y)<640)
+     sl27DrawTrap(tr,tm);
+   /* basens fasad: plankor+gardiner ute, generatorljus i fönster,
+      förfall (strimmor/sprickor) på hus nära spelaren */
+   HOUSES.forEach((h,i)=>{
+    const cx=(h[0]+h[2]/2)*T,base=(h[1]+h[3])*T+8;
+    if(Math.abs(cx-P.x)>980||Math.abs(base-P.y)>720)return;
+    const sc=(STYLES[h[5]]||{}).sc||1;
+    const wallTop=base-196*sc;
+    g.save();
+    /* förfall: mörka strimmor + sprickor, deterministiskt per hus */
+    g.fillStyle='rgba(38,40,36,.30)';
+    for(let k=0;k<5;k++){
+     const sx=cx-h[2]*T/2+((i*67+k*113)%Math.max(40,h[2]*T-30));
+     const sy0=wallTop+18+((i+k*29)%50);
+     g.fillRect(sx,sy0,7+((i+k)%3)*4,
+      Math.max(12,Math.min(44+((i*13+k*37)%70),base-14-sy0)));
+    }
+    g.strokeStyle='rgba(24,24,22,.55)';g.lineWidth=1.8;
+    for(let k=0;k<3;k++){
+     let sx=cx-h[2]*T/2+((i*89+k*151)%Math.max(40,h[2]*T-24));
+     let sy=wallTop+26+k*36;
+     g.beginPath();g.moveTo(sx,sy);
+     for(let s2=0;s2<4;s2++){sx+=(k%2?9:-7);sy+=15;g.lineTo(sx,sy)}
+     g.stroke();
+    }
+    g.restore();
+    if(i!==SL2.baseHouse)return;
+    const e=sl27House(i);
+    const leak=sl27LightLeak(i);
+    /* fönster på sydfasaden: gardin/plankor/ljus */
+    const wins=[{x:(h[0]+1.4)*T,y:base-92,curt:e.curt.w0,
+      barr:e.barr.w0},
+     {x:(h[0]+h[2]-1.4)*T,y:base-92,curt:e.curt.w1,barr:e.barr.w1}];
+    for(const w of wins){
+     if(leak>0&&!w.curt){
+      const glow=g.createRadialGradient(w.x,w.y,4,w.x,w.y,86);
+      glow.addColorStop(0,'rgba(255,196,110,'+(.55*leak)+')');
+      glow.addColorStop(1,'rgba(255,160,60,0)');
+      g.fillStyle=glow;g.beginPath();g.arc(w.x,w.y,86,0,7);g.fill();
+      g.fillStyle='rgba(255,214,140,'+(.85*leak)+')';
+      g.fillRect(w.x-17,w.y-22,34,44);
+     }
+     if(w.curt)sl27DrawCurtain(w.x,w.y,38,46,tm);
+     if(w.barr|0)sl27DrawPlanks(w.x,w.y,54,52,w.barr|0,false);
+    }
+    /* dörrplankor ute */
+    if(e.barr.door|0)
+     sl27DrawPlanks((h[0]+Math.floor(h[2]/2)+.5)*T,base-42,
+      66,78,e.barr.door|0,false);
+   });
+  }
+ }catch(e){}
+ return r}}catch(e){}
+/* --- generator tick: bensin dras, ljus/ljud lockar (gardin dämpar),
+       zombies ser in genom otäckta fönster --- */
+let sl27Tick=0,sl27GenMsgT=0;
+setInterval(()=>{
+ try{
+  if(typeof hero==='undefined'||!hero||!P||P.dead>0
+   ||!document.body.classList.contains('playing'))return;
+  sl27Tick++;
+  const hi=SL2.baseHouse;
+  if(hi>=0&&SL2.gen){
+   const e=sl27House(hi);
+   e.genFuel=Math.max(0,e.genFuel-.085); /* ~100% på ~20 min */
+   if(e.genFuel<=0){
+    SL2.gen=0;
+    msg('⚡ Generatorn stannade — bensinen är slut. Fyll från '
+     +'en dunk vid generatorn i basen.');
+    sl27Changed(hi);
+   }else if(sl27Tick%10===0)saveSL();
+   /* lockelse: oftare på natten, gardiner dämpar kraftigt */
+   if(sl27Tick%20===0){
+    const leak=sl27LightLeak(hi);
+    const chance=sl27Night()?.5*leak:.16*leak;
+    if(Math.random()<chance){
+     if(inHouse()===hi&&typeof slBreach!=='undefined'
+      &&!slBreach.active&&typeof slBreachStart==='function'){
+      msg('⚡ Generatorns ljus/ljud lockar — något slår mot huset!');
+      slBreachStart(hi,1);
+     }else if(typeof mobs!=='undefined'){
+      for(const m of mobs)if(!m.dead&&m.t<=1
+       &&Math.hypot(m.x-P.x,m.y-P.y)<560){
+       m.aggro=1;m.hx=P.x;m.hy=P.y}
+     }
+    }
+   }
+  }
+  /* zombie ute ser in: otäckt fönster + ljus/rörelse -> aggro/inbrott;
+     gardiner + tyst + mörkt = den går förbi */
+  if(sl27Tick%4===0&&inHouse()>=0
+   &&typeof slOutMobs!=='undefined'&&slOutMobs&&slOutMobs.length
+   &&typeof slBreach!=='undefined'&&!slBreach.active){
+   const house=inHouse(),see=sl27ZombieSeesIn(house);
+   const near=slOutMobs.filter(m=>m&&!m.dead);
+   if(near.length&&see.sees&&Math.random()<.5){
+    msg('👁️ En zombie såg in genom fönstret ('+see.why
+     +') — den kommer mot dörren! Häng gardiner för fönstren.');
+    if(typeof slBreachStart==='function')
+     slBreachStart(house,Math.min(4,near.length));
+   }
+  }
+ }catch(e){}
+},1000);
+window.SL27={house:sl27House,totalBarr:sl27TotalBarr,
+ buildPlank:sl27BuildPlank,curtain:sl27Curtain,
+ placeTrap:sl27PlaceTrap,traps:sl27AllTraps,
+ repair:sl27RepairWeapon,craftWeapon:sl27CraftWeapon,
+ craftArrows:sl27CraftArrows4,craftBandage:sl27CraftBandage,
+ craftMed:sl27CraftMed,genToggle:sl27GenToggle,genFill:sl27GenFill,
+ elCook:sl27ElCook,seesIn:sl27ZombieSeesIn,lightLeak:sl27LightLeak,
+ sun:sl27Sun,setSun:v=>{sl27SunOverride=v;return sl27Sun()},
+ allCurtained:sl27AllCurtained,addBlood:sl27AddBlood,
+ state:()=>({base:SL2.baseHouse,
+  house:SL2.baseHouse>=0?JSON.parse(JSON.stringify(
+   sl27House(SL2.baseHouse))):null,
+  sheet:SL2.sheet,blood:SL2.blood27.length,sun:sl27Sun(),
+  leak:SL2.baseHouse>=0?sl27LightLeak(SL2.baseHouse):0,
+  sees:SL2.baseHouse>=0?sl27ZombieSeesIn(SL2.baseHouse):null})};
+
 
 })();
