@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 48,
- "version": 48,
- "label": "v48 — Jeepen omgjord i alla 18 vinklar",
- "note": "Robin: gor om jeepen sa den ser bra ut i alla vinklar. Ny kaross med hojd/sidor/hytt/tak, rutor med reflex, hjul med falg/ekrar som snurrar med kord stracka, reservhjul bak, stotfangare/grill/lampor/speglar/takracke, skugga. Bara ytor mot kameran ritas (stralkastare/reservhjul/rutor syns aldrig genom karossen). Skada syns som forut: bucklor/sprickor/dorr/huv/baklucka/rok, ingen forare, exakt bensin/skada-minne orort."
+ "v": 49,
+ "version": 49,
+ "label": "v49 — Bensinräckvidden rimlig",
+ "note": "Robin: rackvidden pa bensinen orimligt lag. Fore 0,62%/s gas: full tank 161 s, ~1439 rutor, tur/retur Norrhamn tomde tanken. Nu 1,5% per 100 rutor vid gas (rullning 35%): full tank ~6667 rutor/26,7 km, ~4,6 tur/retur spawn-Norrhamns centrum, Alvudden tvars 3,2%. Dunk +30% jeep (generator +45% som forut), mataren visar rackvidd km, exakt bensinminne orort."
 }

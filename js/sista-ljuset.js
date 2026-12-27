@@ -1113,11 +1113,14 @@ function drawJeep(j){
   g.save();g.globalAlpha=1-p;g.fillStyle=p<.4?'#ffd66a':'#c9b18a';
   g.beginPath();g.arc(s.x+s.vx*p,s.y+s.vy*p+130*p*p,2.4,0,6.29);g.fill();g.restore()}
  if(slInJeep>=0&&SL2.jeeps[slInJeep]===j){
-  g.save();g.fillStyle='rgba(0,0,0,.55)';g.beginPath();g.roundRect(x-40,y-92,80,24,6);g.fill();
+  g.save();g.fillStyle='rgba(0,0,0,.55)';g.beginPath();g.roundRect(x-40,y-104,80,36,6);g.fill();
   g.fillStyle=j.fuel<15?'#ff5a4d':'#ffb03a';
-  g.beginPath();g.roundRect(x-37,y-89,74*Math.max(0,Math.min(100,j.fuel))/100,7,4);g.fill();
+  g.beginPath();g.roundRect(x-37,y-101,74*Math.max(0,Math.min(100,j.fuel))/100,7,4);g.fill();
   g.fillStyle='#fff';g.font='700 9px system-ui';g.textAlign='center';
-  g.fillText('⛽ '+Math.round(j.fuel)+'% · skick '+Math.round(j.hp)+'%',x,y-73);g.restore();
+  g.fillText('⛽ '+Math.round(j.fuel)+'% · skick '+Math.round(j.hp)+'%',x,y-85);
+  /* v49: räckvidd i km (1 ruta = 4 m, 1,5%/100 rutor vid gas) */
+  g.fillStyle='#ffd9a0';
+  g.fillText('räckvidd ~'+(Math.max(0,j.fuel)/.015*4/1000).toFixed(1).replace('.',',')+' km',x,y-74);g.restore();
  }
 }
 window.SLjeepSprite=slJeepSprite;window.SLdrawJeep=drawJeep;
@@ -1136,7 +1139,7 @@ try{const _fa2=findAct;findAct=function(){
    if(best>=0&&bd<95){const j=SL2.jeeps[best];
     if(SL2.fuelCan>0&&j.fuel<85)
      return{k:'sl',l:'Fyll bensin från dunk ('+SL2.fuelCan+' dunkar) · tank '+Math.round(j.fuel)+'%',f:()=>{
-      SL2.fuelCan--;j.fuel=Math.min(100,j.fuel+45);
+      SL2.fuelCan--;j.fuel=Math.min(100,j.fuel+30);
       msg('Tankat! Bensin '+Math.round(j.fuel)+'% · dunkar kvar '+SL2.fuelCan);
       try{snd('coin')}catch(e){}saveSL();drawHUD()}};
     return{k:'sl',l:'Sätt dig i jeepen ('+SLJEEP_COLS[j.col][0]+') · ⛽ '+Math.round(j.fuel)+'%',f:()=>{
@@ -1228,8 +1231,15 @@ let slJeepLastT=0,slJeepSaveT=0,slScrapeT=0;
     }
     slJeepV=impact>55?-slJeepV*.16:0;
    }else{
-    j.x=nx;j.y=ny;j.odo=(j.odo||0)+Math.abs(slJeepV)*dt;
-    j.fuel=Math.max(0,j.fuel-dt*(gas?.62:.3));
+    j.x=nx;j.y=ny;const _dist=Math.abs(slJeepV)*dt;j.odo=(j.odo||0)+_dist;
+    /* v49 bensinräckvidd (Robin: orimligt låg): förbrukning per körd
+       sträcka, inte per sekund. 1,5% per 100 rutor vid gas/back =
+       full tank ~6 667 rutor (~26,7 km, ~4,6 tur/retur spawn->
+       Norrhamns centrum). Rullning/broms drar 35% av det. Förut
+       0,62%/s vid gas: full tank 161 s, ~1 439 rutor, en tur/retur
+       till Norrhamn tömde hela tanken. Exakt bensinminne som förut. */
+    const _thr=gas||(brake&&slJeepV<8);
+    j.fuel=Math.max(0,j.fuel-_dist/T*.015*(_thr?1:.35));
     if(Math.random()<dt*5)slNoise(700);
     if(typeof mobs!=='undefined')for(const m of mobs){
      if(m.dead||m.t>1)continue;
@@ -2322,7 +2332,7 @@ function slUseItem(k){
    const j=(SL2.jeeps||[]).find(j2=>Math.hypot(j2.x-P.x,j2.y-P.y)<130);
    if(!j){msg('Bensindunk i väskan — gå till en jeep och fyll där.');return false}
    if(j.fuel>=99){msg('Jeepens tank är redan full.');return false}
-   SL2.fuelCan--;j.fuel=Math.min(100,j.fuel+45);
+   SL2.fuelCan--;j.fuel=Math.min(100,j.fuel+30);
    msg('Du fyller jeepen från dunken. Tank '+Math.round(j.fuel)+'% · dunkar kvar '+SL2.fuelCan);
    try{snd('coin')}catch(e){}
   }
@@ -13904,3 +13914,23 @@ setInterval(()=>{
  }catch(e){}
 },120);
 window.SL46={v:46};
+
+/* ===== v49 · BENSINRÄCKVIDD (Robin 2026-12-27: "Räckvidden på
+   bensinen är orimligt låg") =====
+   Mätt före: 0,62%/s vid gas, 0,3%/s rullning. Full tank 161 s
+   gas, ~1 439 rutor vid toppfart 430 px/s. Älvudden tvärs (210
+   rutor) ~15%, spawn->Norrhamns centrum (~723 rutor) ~50%,
+   tur/retur (~1 446 rutor) ~100% — hela tanken. Startjeepens
+   65% räckte inte ens tur/retur i praktiken.
+   Nu: förbrukning per körd sträcka, 1,5% per 100 rutor vid
+   gas/back, 35% av det vid rullning/broms. Full tank ~6 667
+   rutor = ~26,7 km (1 ruta = 4 m) = ~4,6 tur/retur spawn->
+   Norrhamns centrum, Älvudden tvärs 3,2%, Norrhamn tvärs 9,9%.
+   Bensindunk +30% i jeepen (2 000 rutor, ~1,4 tur/retur;
+   generatorn +45% som förut, mindre tank). Mack/dunkar behövs
+   fortfarande på långa expeditioner. Exakt bensinminne orört:
+   samma j.fuel sparas/delas som förut, mätaren visar räckvidd. */
+window.SL49={per100Tiles:1.5,fullTiles:100/.015,
+ rangeTiles:f=>Math.max(0,f)/.015,
+ rangeKm:f=>Math.max(0,f)/.015*4/1000,
+ tripTiles:723,roundTripTiles:1446};
