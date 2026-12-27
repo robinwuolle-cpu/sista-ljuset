@@ -792,34 +792,54 @@ function slJeepHpSync(j){
  return j.hp;
 }
 function slJeepSprite(colIdx,angIdx,j){
+ /* v48 jeep omgjord (Robin: "se bra ut i alla vinklar"): riktig kaross med
+    höjd/sidor/hytt, bara ytor som vetter mot kameran ritas (strålkastare,
+    reservhjul, rutor, dörrar syns aldrig genom karossen), ljussättning per
+    yta, hjulvalv, stötfångare, speglar, takräcke. Ingen förare i hytten. */
  const d=j?slJeepDmg(j):{front:0,rear:0,left:0,right:0,glass:0,door:0,hood:0,trunk:0};
  const bk=v=>v>65?3:v>38?2:v>14?1:0;
  const key=colIdx+'_'+angIdx+'_'+[d.front,d.rear,d.left,d.right,d.glass,d.door,d.hood,d.trunk].map(bk).join('');
  if(slJeepCache[key])return slJeepCache[key];
  const col=SLJEEP_COLS[colIdx%SLJEEP_COLS.length][1];
  const a=angIdx*Math.PI/9,fx=Math.cos(a),fy=Math.sin(a),sx=-fy,sy=fx;
- const c=document.createElement('canvas');c.width=200;c.height=200;
- const q=c.getContext('2d');q.translate(100,106);
- const H=20;
+ const c=document.createElement('canvas');c.width=220;c.height=220;
+ const q=c.getContext('2d');q.translate(110,114);
  const pt=(fwd,side,up)=>[fx*fwd+sx*side,fy*fwd*.82+sy*side*.82-(up||0)];
- const poly=(pts,fill,stroke)=>{q.beginPath();pts.forEach((p,i)=>i?q.lineTo(p[0],p[1]):q.moveTo(p[0],p[1]));
-  q.closePath();q.fillStyle=fill;q.fill();
-  if(stroke){q.strokeStyle=stroke;q.lineWidth=2;q.stroke()}};
+ const poly=(pts,fill,stroke,lw)=>{q.beginPath();pts.forEach((p,i)=>i?q.lineTo(p[0],p[1]):q.moveTo(p[0],p[1]));
+  q.closePath();if(fill){q.fillStyle=fill;q.fill()}
+  if(stroke){q.strokeStyle=stroke;q.lineWidth=lw||1.6;q.lineJoin='round';q.stroke()}};
+ const face=(pts,fill,stroke,lw)=>poly(pts.map(p=>pt(p[0],p[1],p[2])),fill,stroke,lw);
+ const line=(p1,p2,stroke,lw)=>{const A=pt(p1[0],p1[1],p1[2]),B=pt(p2[0],p2[1],p2[2]);
+  q.beginPath();q.moveTo(A[0],A[1]);q.lineTo(B[0],B[1]);
+  q.strokeStyle=stroke;q.lineWidth=lw||1.6;q.lineCap='round';q.stroke()};
  const shade=(hex,f)=>{const n=parseInt(hex.slice(1),16);
-  return 'rgb('+Math.round((n>>16&255)*f)+','+Math.round((n>>8&255)*f)+','+Math.round((n&255)*f)+')'};
+  return 'rgb('+Math.min(255,Math.round((n>>16&255)*f))+','+Math.min(255,Math.round((n>>8&255)*f))+','+Math.min(255,Math.round((n&255)*f))+')'};
+ /* ljus från uppe vänster/framsidan: yta mot ljuset ljusare, bort mörkare */
+ const lit=(nx,ny)=>Math.max(.5,Math.min(1.16,.84+.34*(nx*-.35+ny*.55)));
+ const OUT='rgba(12,12,14,.5)';
+ /* synlighet: yta vars utåtnormal vetter mot kameran (söder, +y i världen) */
+ const visF=fy>.04,visR=fy<-.04,visRr=fx>.04,visL=fx<-.04; /* front, bak, höger sida, vänster sida */
+ const glassFill=(dark)=>{
+  if(d.glass>62||dark)return 'rgba(26,34,40,.96)';
+  const gr=q.createLinearGradient(-40,-60,40,10);
+  gr.addColorStop(0,'rgba(196,228,246,.95)');gr.addColorStop(.45,'rgba(120,168,200,.92)');
+  gr.addColorStop(1,'rgba(62,94,120,.95)');return gr};
  const dent=(fwd,side,up,r,amt)=>{
   if(amt<8)return;const p=pt(fwd,side,up);
-  q.save();q.translate(p[0],p[1]);q.rotate(a);
-  q.fillStyle='rgba(18,16,14,'+Math.min(.75,.25+amt/130)+')';
+  q.save();q.translate(p[0],p[1]);q.rotate(a*.6);
+  q.fillStyle='rgba(18,16,14,'+Math.min(.7,.22+amt/140)+')';
   q.beginPath();q.ellipse(0,0,r,r*.55,0,0,6.29);q.fill();
-  q.strokeStyle='rgba(230,225,210,.5)';q.lineWidth=1.6;
+  q.strokeStyle='rgba(235,230,215,.55)';q.lineWidth=1.5;
   for(let i=0;i<4;i++){q.beginPath();q.moveTo(-r*.7,(i-1.5)*r*.3);
    q.lineTo(r*.6,(i-1.2)*r*.32);q.stroke()}
+  if(amt>55){q.strokeStyle='rgba(150,92,52,.8)';
+   for(let i=0;i<5;i++){q.beginPath();q.moveTo(-r*.5+i*r*.25,r*.2);
+    q.lineTo(-r*.4+i*r*.25,r*.55);q.stroke()}}
   q.restore()};
  const cracks=(fwd,side,up,r,amt)=>{
   if(amt<18)return;const p=pt(fwd,side,up);
   q.save();q.translate(p[0],p[1]);
-  q.strokeStyle='rgba(240,250,255,.9)';q.lineWidth=1.4;
+  q.strokeStyle='rgba(240,250,255,.9)';q.lineWidth=1.3;
   const n=amt>60?9:6;
   for(let i=0;i<n;i++){const an=i/n*6.28+.4;
    q.beginPath();q.moveTo(0,0);
@@ -828,45 +848,149 @@ function slJeepSprite(colIdx,angIdx,j){
   if(amt>62){q.fillStyle='rgba(8,10,12,.92)';
    q.beginPath();q.ellipse(0,0,r*.5,r*.36,.4,0,6.29);q.fill()}
   q.restore()};
- q.fillStyle='rgba(0,0,0,.32)';q.beginPath();q.ellipse(0,20,56,18,0,0,6.29);q.fill();
- poly([pt(52,-23,0),pt(52,23,0),pt(52,23,H),pt(52,-23,H)],shade(col,.62),'rgba(0,0,0,.4)');
- poly([pt(-52,23,0),pt(52,23,0),pt(52,23,H),pt(-52,23,H)],shade(col,.78),'rgba(0,0,0,.35)');
- poly([pt(-52,-23,0),pt(-52,23,0),pt(-52,23,H),pt(-52,-23,H)],shade(col,.55),'rgba(0,0,0,.4)');
- poly([pt(-52,-23,0),pt(52,-23,0),pt(52,-23,H),pt(-52,-23,H)],shade(col,.88),'rgba(0,0,0,.3)');
- poly([pt(-52,-23,H),pt(52,-23,H),pt(52,23,H),pt(-52,23,H)],col,'rgba(0,0,0,.5)');
- /* motorhuv: bucklig + halvöppen vid skada (fladder ritas dynamiskt) */
- const hoodLift=d.hood>38?Math.min(9,(d.hood-38)/7):0;
- poly([pt(16,-20,H+1+hoodLift*.4),pt(50,-20,H+1),pt(50,20,H+1),pt(16,20,H+1+hoodLift*.4)],shade(col,1.12));
- if(hoodLift>1){poly([pt(16,-20,H+1),pt(16,20,H+1),pt(16,20,H+1+hoodLift),pt(16,-20,H+1+hoodLift)],'rgba(10,10,10,.85)')}
- poly([pt(-50,-19,H+1),pt(-20,-19,H+1),pt(-20,19,H+1),pt(-50,19,H+1)],'rgba(0,0,0,.30)');
- const CH=H+17;
- poly([pt(-18,-19,H),pt(14,-19,H),pt(14,-19,CH),pt(-18,-19,CH)],shade(col,.8),'rgba(0,0,0,.4)');
- poly([pt(-18,19,H),pt(14,19,H),pt(14,19,CH),pt(-18,19,CH)],shade(col,.68),'rgba(0,0,0,.4)');
- /* sidofönster */
- for(const sd of[-19.5,19.5]){
-  poly([pt(-13,sd,H+6),pt(8,sd,H+6),pt(6,sd,CH-3),pt(-11,sd,CH-3)],
-   d.glass>62?'rgba(20,26,30,.95)':'rgba(150,200,230,.85)','rgba(0,0,0,.45)')}
- poly([pt(14,-19,H),pt(14,19,H),pt(10,17,CH),pt(10,-17,CH)],
-  d.glass>62?'rgba(24,30,34,.96)':'rgba(165,215,240,.92)','rgba(0,0,0,.45)');
- poly([pt(-18,-19,H),pt(-18,19,H),pt(-15,17,CH),pt(-15,-17,CH)],
-  d.glass>70?'rgba(24,30,34,.95)':'rgba(120,170,200,.8)','rgba(0,0,0,.4)');
- poly([pt(-15,-17,CH),pt(10,-17,CH),pt(10,17,CH),pt(-15,17,CH)],shade(col,1.05),'rgba(0,0,0,.55)');
- poly([pt(52,-14,2),pt(52,14,2),pt(52,14,H-2),pt(52,-14,H-2)],'#22242a');
- for(const sd of[-15,15]){const p=pt(53,sd,H*.55);
-  q.fillStyle=(sd<0?d.left:d.right)>55?'#4a4238':'#ffe9a8';
-  q.beginPath();q.arc(p[0],p[1],4.5,0,6.29);q.fill()}
- const rp=pt(-54,0,H*.55);q.fillStyle='#17181a';q.beginPath();q.arc(rp[0],rp[1],11,0,6.29);q.fill();
- q.fillStyle='#3c3f44';q.beginPath();q.arc(rp[0],rp[1],5,0,6.29);q.fill();
- /* bucklor per träffpunkt */
- dent(46,-12,H+2,13,d.front);dent(46,13,H+2,11,d.front*.8);
- dent(-46,0,H+2,13,d.rear);dent(0,-23,H*.6,14,d.left);dent(0,23,H*.6,14,d.right);
- dent(30,-21,H+2,10,d.hood);dent(-36,10,H+2,10,d.trunk);
- cracks(12,0,H+9,13,d.glass);cracks(-2,-20,H+11,9,d.glass*.85);cracks(-2,20,H+11,9,d.glass*.85);
- /* dörrspringa / saknad dörr på höger sida */
- if(d.door>30&&d.door<=88){
-  poly([pt(-12,23.5,2),pt(10,23.5,2),pt(10,23.5,H-1),pt(-12,23.5,H-1)],'rgba(0,0,0,.55)')}
- if(d.door>88){
-  poly([pt(-14,23.5,1),pt(12,23.5,1),pt(12,23.5,H),pt(-14,23.5,H)],'rgba(5,5,6,.95)')}
+ /* skiva i plan med axlarna A/B (3D-riktningar): lampor, reservhjul, tanklock */
+ const disc=(cen,A,B,r,fill,stroke)=>{
+  const pts=[];for(let i=0;i<20;i++){const t=i/20*6.283;
+   pts.push(pt(cen[0]+(A[0]*Math.cos(t)+B[0]*Math.sin(t))*r,
+               cen[1]+(A[1]*Math.cos(t)+B[1]*Math.sin(t))*r,
+               cen[2]+(A[2]*Math.cos(t)+B[2]*Math.sin(t))*r))}
+  poly(pts,fill,stroke,1.4)};
+ const FWD=[1,0,0],SIDE=[0,1,0],UP=[0,0,1];
+ /* ---- karossmått: längd -53..53, bredd ±23, midja 26, tak 46 ---- */
+ const BL=9,BH=26; /* kaross underkant/midja */
+ /* fjärrspegel (bortre sidan) bakom hytten */
+ const mirror=(sd,near)=>{
+  const base=[13,sd*21,36],tip=[15,sd*26.5,37.5];
+  line(base,tip,'rgba(20,20,22,.9)',2.2);
+  const p=pt(tip[0],tip[1],tip[2]);
+  q.fillStyle=near?shade(col,.9):shade(col,.6);
+  q.strokeStyle=OUT;q.lineWidth=1.4;
+  q.beginPath();q.roundRect(p[0]-3,p[1]-4.6,6,9.2,2.2);q.fill();q.stroke();
+  if(near){q.fillStyle='rgba(180,215,240,.85)';
+   q.beginPath();q.roundRect(p[0]-1.9,p[1]-3.5,3.8,7,1.6);q.fill()}};
+ if(visRr)mirror(-1,false);else if(visL)mirror(1,false);
+ /* ---- karossens lodräta ytor (bara kameravända) ---- */
+ const sideFace=(sd)=>{
+  const f=lit(sx*sd,sy*sd),S=sd*23;
+  face([[-53,S,BL],[53,S,BL],[53,S,BH-2],[46,S,BH],[-46,S,BH],[-53,S,BH-2]],shade(col,f),OUT);
+  /* nedre band + smuts */
+  face([[-53,S,BL],[53,S,BL],[53,S,13],[-53,S,13]],shade(col,f*.72));
+  /* sidolist */
+  face([[-50,S*1.005,16.5],[50,S*1.005,16.5],[50,S*1.005,18.3],[-50,S*1.005,18.3]],shade(col,f*1.18));
+  /* hjulvalv (mörka bågar, hjulen ritas dynamiskt ovanpå) */
+  for(const wf of[36,-36]){
+   const pts=[];for(let i=0;i<=14;i++){const t=i/14*Math.PI;
+    pts.push(pt(wf+Math.cos(t)*16,S*1.01,12.5+Math.sin(t)*15.5))}
+   poly(pts,'#101114',shade(col,f*.55),2.4)}
+  /* dörrar: fram + bak, handtag */
+  const door=(f1,f2)=>{
+   face([[f1,S*1.008,12],[f2,S*1.008,12],[f2,S*1.008,BH-.6],[f1,S*1.008,BH-.6]],null,'rgba(10,10,12,.45)',1.5);
+   line([f1+2.5,S*1.02,BH-3.4],[f1+7,S*1.02,BH-3.4],'rgba(15,15,17,.8)',2.4)};
+  door(14,-3);door(-5,-23);
+  /* sidosteg mellan hjulen */
+  face([[-19,S*1.04,8.2],[19,S*1.04,8.2],[19,S*1.04,10.6],[-19,S*1.04,10.6]],'#26282c',OUT,1.2);
+  /* blinkers fram + reflex bak */
+  face([[47,S*1.01,20],[52,S*1.01,20],[52,S*1.01,22.4],[47,S*1.01,22.4]],'#e8912d');
+  face([[-52,S*1.01,20],[-47,S*1.01,20],[-47,S*1.01,22.4],[-52,S*1.01,22.4]],'#b03028');
+  if(sd<0)disc([-30,S*1.01,21],FWD,UP,2.6,shade(col,f*.7),'rgba(10,10,12,.5)'); /* tanklock vänster */
+  /* bucklor på denna sida */
+  dent(2,S*1.03,19,13,sd>0?d.right:d.left);
+  dent(38,S*1.03,21,9,(sd>0?d.right:d.left)*.7);
+  /* dörrskada höger sida: springa / saknad dörr (fladdrande dörr dynamiskt) */
+  if(sd>0&&d.door>30){
+   if(d.door>88)face([[-3,S*1.02,11],[14,S*1.02,11],[14,S*1.02,BH],[ -3,S*1.02,BH]],'rgba(6,7,8,.96)','rgba(0,0,0,.7)',2);
+   else face([[-3,S*1.015,11.5],[14,S*1.015,11.5],[14,S*1.015,BH-.4],[-3,S*1.015,BH-.4]],null,'rgba(0,0,0,.75)',2.6);
+  }
+ };
+ if(visL)sideFace(-1);
+ if(visRr)sideFace(1);
+ /* front */
+ if(visF){
+  const f=lit(fx,fy);
+  face([[53,-23,BL],[53,23,BL],[53,23,BH-2],[46,23,BH],[46,-23,BH],[53,-23,BH-2]],shade(col,f),OUT);
+  face([[53.4,-11,13],[53.4,11,13],[53.4,11,22],[53.4,-11,22]],'#1d1f23',OUT,1.4); /* grill */
+  for(let i=-3;i<=3;i++)line([53.7,i*3,13.8],[53.7,i*3,21.2],'rgba(150,155,160,.75)',1.8);
+  for(const sd of[-16.5,16.5]){
+   const broken=(sd<0?d.left:d.right)>55||d.front>78;
+   disc([53.4,sd,18.5],SIDE,UP,4.6,broken?'#4a4238':'#ffedb0','rgba(20,18,10,.8)');
+   if(!broken)disc([53.8,sd,18.5],SIDE,UP,2,'#fff8dc');
+   face([[53.4,sd-3.4,11.6],[53.4,sd+3.4,11.6],[53.4,sd+3.4,13.6],[53.4,sd-3.4,13.6]],'#e8912d');}
+  face([[55.5,-24,7.5],[55.5,24,7.5],[55.5,24,11.5],[55.5,-24,11.5]],'#2b2d31',OUT,1.6); /* stötfångare */
+  face([[55.8,-6,8.4],[55.8,6,8.4],[55.8,6,11],[55.8,-6,11]],'#e8e6da','rgba(0,0,0,.5)',1); /* skylt */
+  dent(53.6,-8,20,10,d.front);dent(53.6,10,16,8,d.front*.75);
+ }
+ /* bak */
+ if(visR){
+  const f=lit(-fx,-fy);
+  face([[-53,23,BL],[-53,-23,BL],[-53,-23,BH-2],[-46,-23,BH],[-46,23,BH],[-53,23,BH-2]],shade(col,f),OUT);
+  for(const sd of[-19,19])
+   face([[-53.4,sd-3,15],[-53.4,sd+3,15],[-53.4,sd+3,22],[-53.4,sd-3,22]],
+        d.rear>70?'#5a2a24':'#c22e24','rgba(30,5,5,.7)',1.2); /* bakljus */
+  face([[-55.5,24,7.5],[-55.5,-24,7.5],[-55.5,-24,11.5],[-55.5,24,11.5]],'#2b2d31',OUT,1.6);
+  face([[-55.8,6,8.4],[-55.8,-6,8.4],[-55.8,-6,11],[-55.8,6,11]],'#e8e6da','rgba(0,0,0,.5)',1);
+  line([-54,-14,7],[-57,-14,5.5],'#3a3c40',3.4); /* avgasrör */
+  dent(-53.6,12,19,9,d.rear);
+ }
+ /* ---- ovansidor: motorhuv, bakdäck, midjerim ---- */
+ const hoodLift=d.hood>38?Math.min(8,(d.hood-38)/8):0;
+ face([[16,-21,BH],[48,-21,BH-1.6],[53,-19,BH-2.4],[53,19,BH-2.4],[48,21,BH-1.6],[16,21,BH]],
+      shade(col,1.1),OUT,1.4); /* motorhuv */
+ line([20,0,BH+.2],[48,0,BH-1.4],shade(col,.88),2); /* huvens mittveck */
+ if(hoodLift>1)face([[16,-20,BH],[16,20,BH],[16,20,BH+hoodLift],[16,-20,BH+hoodLift]],'rgba(10,10,10,.88)');
+ face([[-53,-21,BH-2],[-44,-21,BH],[-44,21,BH],[-53,21,BH-2]],shade(col,1.02),OUT,1.4); /* bakdäck */
+ face([[16,-23,BH],[-44,-23,BH],[-44,-21,BH],[16,-21,BH]],shade(col,.95));
+ face([[-44,23,BH],[16,23,BH],[16,21,BH],[-44,21,BH]],shade(col,.95));
+ dent(34,-9,BH+.4,11,d.hood);dent(34,10,BH+.2,9,d.hood*.8);
+ dent(-48,0,BH-.6,10,d.trunk);
+ /* ---- hytt: -44..16, tak 46, vindruta lutar ---- */
+ const CH=46,CB=BH;
+ const cabSide=(sd)=>{
+  const f=lit(sx*sd,sy*sd),S=sd*21.5;
+  face([[-44,S,CB],[16,S,CB],[9,S,CH],[-40,S,CH]],shade(col,f),OUT);
+  const win=(pts,amt)=>{face(pts,glassFill(false),'rgba(10,12,14,.65)',2);
+   const cx=pts.reduce((s,p)=>s+p[0],0)/pts.length;
+   cracks(cx,S*1.03,36.5,8,amt)};
+  win([[12.5,S*1.01,CB+4],[1,S*1.01,CB+4],[1,S*1.01,CH-3.4],[8.6,S*1.01,CH-3.4]],d.glass*.85);
+  win([[-2,S*1.01,CB+4],[-20,S*1.01,CB+4],[-20,S*1.01,CH-3.4],[-2,S*1.01,CH-3.4]],d.glass*.8);
+  win([[-23,S*1.01,CB+4],[-38,S*1.01,CB+4],[-37,S*1.01,CH-3.4],[-23,S*1.01,CH-3.4]],d.glass*.7);
+  /* reflexstrimma i rutorna */
+  line([10,S*1.02,CH-5],[2,S*1.02,CB+6],'rgba(255,255,255,.35)',3);
+ };
+ if(visL)cabSide(-1);
+ if(visRr)cabSide(1);
+ if(visF){ /* vindruta */
+  face([[16.4,-20.5,CB],[16.4,20.5,CB],[9.4,19.5,CH],[9.4,-19.5,CH]],shade(col,lit(fx,fy)*.92),OUT);
+  face([[16.9,-18,CB+2.6],[16.9,18,CB+2.6],[10.6,17,CH-3],[10.6,-17,CH-3]],glassFill(false),'rgba(10,12,14,.7)',2.2);
+  line([17.2,-13,CB+3.4],[13.4,-6,CB+9],'rgba(18,20,22,.85)',2.2); /* torkare */
+  line([17.2,13,CB+3.4],[13.4,6,CB+9],'rgba(18,20,22,.85)',2.2);
+  line([15,-12,CH-6],[17.4,-3,CB+5],'rgba(255,255,255,.4)',4);
+  cracks(14,0,36,12,d.glass);cracks(15,-11,33,7,d.glass*.8);
+ }
+ if(visR){ /* bakruta */
+  face([[-44.4,20.5,CB],[-44.4,-20.5,CB],[-40.4,-19.5,CH],[-40.4,19.5,CH]],shade(col,lit(-fx,-fy)*.92),OUT);
+  face([[-44.9,17,CB+3.4],[-44.9,-17,CB+3.4],[-41.6,-16,CH-3.4],[-41.6,16,CH-3.4]],glassFill(true),'rgba(10,12,14,.7)',2.2);
+  line([-45.2,10,CH-7],[-45.4,2,CB+6],'rgba(255,255,255,.3)',3.4);
+  cracks(-43,0,36,9,d.glass*.75);
+ }
+ /* tak med överhäng + takräcke + antenn */
+ face([[10.5,-20.5,CH],[-41.5,-20.5,CH],[-41.5,20.5,CH],[10.5,20.5,CH]],shade(col,1.16),OUT,1.8);
+ for(const sd of[-13,13]){
+  line([7,sd,CH+1.6],[-38,sd,CH+1.6],'#2e3034',3);
+  for(const rf of[5,-14,-36])line([rf,sd,CH],[rf,sd,CH+1.6],'#2e3034',2.6);}
+ line([-38,-18,CH],[-39,-18.6,CH+10],'rgba(25,25,28,.9)',1.6);
+ {const p=pt(-39,-18.6,CH+10);q.fillStyle='#222';q.beginPath();q.arc(p[0],p[1],1.8,0,6.29);q.fill()}
+ /* reservhjul på bakluckan: bara när baken vetter mot kameran/sidan */
+ if(fy<.16){
+  disc([-55.5,0,27],SIDE,UP,12.6,'#151619','rgba(0,0,0,.75)');
+  disc([-56.6,0,27],SIDE,UP,10.4,'#202226');
+  disc([-57,0,27],SIDE,UP,6.4,'#7d828a','rgba(0,0,0,.6)');
+  disc([-57.4,0,27],SIDE,UP,2.4,'#3c3f44');
+  for(let i=0;i<5;i++){const t=i/5*6.283+.5;
+   disc([-57.2,Math.cos(t)*4.2,27+Math.sin(t)*4.2],SIDE,UP,1,'#2c2e33')}
+ }
+ /* närliggande spegel sist */
+ if(visRr)mirror(1,true);else if(visL)mirror(-1,true);
+ else{mirror(1,true);mirror(-1,true)} /* rakt framifrån/bakifrån: båda */
  slJeepCache[key]=c;return c;
 }
 const slSparks=[];
@@ -891,45 +1015,86 @@ function drawJeep(j){
  g.save();g.translate(x,y);
  const fx=Math.cos(j.a),fy=Math.sin(j.a),sx=-fy,sy=fx;
  const pt=(fwd,side,up)=>[fx*fwd+sx*side,fy*fwd*.82+sy*side*.82-(up||0)];
- for(const [fwd,side] of [[34,-24],[34,24],[-34,-24],[-34,24]]){
-  const wx=fx*fwd+sx*side,wy=fy*fwd*.82+sy*side*.82+8;
-  g.fillStyle='#141518';g.beginPath();g.ellipse(wx,wy,11,9,j.a,0,6.29);g.fill();
-  g.strokeStyle='#4a4e55';g.lineWidth=2.5;const wa=(j.odo||0)/11;
-  g.beginPath();g.moveTo(wx-Math.cos(wa)*7,wy-Math.sin(wa)*6);
-  g.lineTo(wx+Math.cos(wa)*7,wy+Math.sin(wa)*6);g.stroke();
-  g.fillStyle='#6a6e75';g.beginPath();g.arc(wx,wy,2.6,0,6.29);g.fill()}
+ /* markskugga under hela jeepen */
+ for(const [rf,rs,al] of [[64,32,.20],[58,28,.22]]){
+  g.beginPath();
+  for(let i=0;i<=24;i++){const t=i/24*6.283,p=pt(Math.cos(t)*rf,Math.sin(t)*rs,0);
+   i?g.lineTo(p[0],p[1]+5):g.moveTo(p[0],p[1]+5)}
+  g.closePath();g.fillStyle='rgba(8,10,6,'+al+')';g.fill()}
+ /* hjul: skiva i färdriktning/höjd-planet, snurrar med körd sträcka (odo).
+    Bortre hjul bakom karossen, närliggande framför med hjulvalv-ring. */
+ const wa=-(j.odo||0)/13.5;
+ const wheel=(fwd,sd,near)=>{
+  const R=near?13.5:12.2,side=sd*(near?23.5:21);
+  const cen=pt(fwd,side,13.5);
+  const draw=(off,r,fill,stroke,lw,dash)=>{
+   const cc=pt(fwd,side+off,13.5);
+   const rr=R*r;g.save();g.transform(fx*rr,fy*.82*rr,0,-rr,cc[0],cc[1]);
+   g.beginPath();g.arc(0,0,1,0,6.29);
+   if(fill){g.fillStyle=fill;g.fill()}
+   if(stroke){g.strokeStyle=stroke;g.lineWidth=lw||.08;
+    if(dash)g.setLineDash(dash);g.stroke();g.setLineDash([])}
+   g.restore()};
+  if(near)draw(-sd*2.5,1.22,'#0e0f11'); /* hjulvalvets mörker bakom hjulet */
+  draw(-sd*3.2,1,'#101114');            /* däckets innersida */
+  draw(0,1,null,'#191a1e',.62);         /* slitbana (tjock ring) */
+  draw(sd*3.2,1,near?'#1b1c20':'#141518','rgba(0,0,0,.8)',.07); /* yttervägg */
+  draw(sd*3.4,.93,null,'rgba(90,94,100,.5)',.05,[.16,.13]);     /* mönster */
+  g.save(); /* slitbanemönstret roterar med hjulet */
+  const cc=pt(fwd,side+sd*3.45,13.5);
+  g.transform(fx*12.4,fy*.82*12.4,0,-12.4,cc[0],cc[1]);
+  g.strokeStyle='rgba(120,125,132,.55)';g.lineWidth=.09;g.setLineDash([.14,.12]);
+  g.lineDashOffset=wa;g.beginPath();g.arc(0,0,1,0,6.29);g.stroke();g.setLineDash([]);
+  g.restore();
+  draw(sd*3.6,.56,near?'#8f959d':'#5c6066','rgba(10,10,12,.7)',.09); /* fälg */
+  if(near){ /* ekrar + navmuttrar snurrar synligt */
+   const hc=pt(fwd,side+sd*3.9,13.5);
+   g.save();g.transform(fx*7.4,fy*.82*7.4,0,-7.4,hc[0],hc[1]);
+   g.strokeStyle='#4c5057';g.lineWidth=.17;g.lineCap='round';
+   for(let i=0;i<5;i++){const t=wa+i/5*6.283;
+    g.beginPath();g.moveTo(0,0);g.lineTo(Math.cos(t)*.92,Math.sin(t)*.92);g.stroke()}
+   g.fillStyle='#33363c';g.beginPath();g.arc(0,0,.3,0,6.29);g.fill();
+   g.fillStyle='#c8ccd2';g.beginPath();g.arc(0,0,.13,0,6.29);g.fill();
+   g.restore();
+  }
+ };
+ const nearSd=fx>=0?1:-1;
+ wheel(36,-nearSd,false);wheel(-36,-nearSd,false); /* bortre sidan */
  let da=j.a-angIdx*Math.PI/9;while(da>Math.PI)da-=6.283;while(da<-Math.PI)da+=6.283;
- g.rotate(da);g.drawImage(spr,-100,-106);g.rotate(-da);
+ g.rotate(da);g.drawImage(spr,-110,-114);g.rotate(-da);
  /* v20: ingen synlig förare/person i jeepen (Robin) */
- /* fladdrande dörr (halvöppen, slår i fartvind) */
+ wheel(36,nearSd,true);wheel(-36,nearSd,true); /* närliggande sidan */
+ /* fladdrande dörr (halvöppen, slår i fartvind) — bara när höger sida syns */
  const spd=(slInJeep>=0&&SL2.jeeps[slInJeep]===j)?Math.abs(slJeepV):0;
- if(d.door>32&&d.door<=88){
+ if(d.door>32&&d.door<=88&&fx>.05){
   const flap=.35+Math.min(.8,spd/420)*(.55+.45*Math.sin(tm*11))+(d.door>62?.25:0);
-  const hinge=pt(11,24,4),tip=pt(11-Math.sin(flap)*24,24+Math.cos(flap)*10,4);
-  const tipT=pt(11-Math.sin(flap)*24,24+Math.cos(flap)*10,20),hingeT=pt(11,24,20);
+  const hinge=pt(14,23.5,11),tip=pt(14-Math.sin(flap)*17,23.5+Math.cos(flap)*9,11);
+  const tipT=pt(14-Math.sin(flap)*17,23.5+Math.cos(flap)*9,25.4),hingeT=pt(14,23.5,25.4);
   g.beginPath();g.moveTo(hinge[0],hinge[1]);g.lineTo(tip[0],tip[1]);
   g.lineTo(tipT[0],tipT[1]);g.lineTo(hingeT[0],hingeT[1]);g.closePath();
   g.fillStyle=SLJEEP_COLS[j.col%SLJEEP_COLS.length][1];g.fill();
   g.strokeStyle='rgba(0,0,0,.6)';g.lineWidth=2;g.stroke();
+  const wp=pt(14-Math.sin(flap)*8.5,23.5+Math.cos(flap)*4.5,33);
+  g.fillStyle='rgba(140,185,215,.9)';g.beginPath();g.arc(wp[0],wp[1],4.6,0,6.29);g.fill();
  }
  /* motorhuv/baklucka fladdrar halvöppna */
  if(d.hood>38){
   const lift=4+Math.min(8,(d.hood-38)/8)+(spd>60?Math.sin(tm*13)*2.4*Math.min(1,spd/300):0);
-  const p1=pt(16,-20,21+lift),p2=pt(48,-20,21),p3=pt(48,20,21),p4=pt(16,20,21+lift);
+  const p1=pt(16,-20,26+lift),p2=pt(50,-20,24.6),p3=pt(50,20,24.6),p4=pt(16,20,26+lift);
   g.beginPath();g.moveTo(p1[0],p1[1]);g.lineTo(p2[0],p2[1]);g.lineTo(p3[0],p3[1]);g.lineTo(p4[0],p4[1]);g.closePath();
-  g.fillStyle='rgba(30,28,26,.9)';g.fill();
+  g.fillStyle='rgba(30,28,26,.92)';g.fill();
   g.strokeStyle=SLJEEP_COLS[j.col%SLJEEP_COLS.length][1];g.lineWidth=3;g.stroke();
  }
- if(d.trunk>38){
+ if(d.trunk>38&&fy<.3){
   const lift=3+Math.min(7,(d.trunk-38)/9)+(spd>60?Math.sin(tm*10+2)*2*Math.min(1,spd/300):0);
-  const p1=pt(-50,-18,21),p2=pt(-22,-18,21+lift),p3=pt(-22,18,21+lift),p4=pt(-50,18,21);
+  const p1=pt(-52,-18,24.4),p2=pt(-44,-18,26+lift),p3=pt(-44,18,26+lift),p4=pt(-52,18,24.4);
   g.beginPath();g.moveTo(p1[0],p1[1]);g.lineTo(p2[0],p2[1]);g.lineTo(p3[0],p3[1]);g.lineTo(p4[0],p4[1]);g.closePath();
-  g.fillStyle='rgba(30,28,26,.85)';g.fill();
+  g.fillStyle='rgba(30,28,26,.88)';g.fill();
   g.strokeStyle=SLJEEP_COLS[j.col%SLJEEP_COLS.length][1];g.lineWidth=3;g.stroke();
  }
  /* rök från motorn vid stor skada */
  if(d.front>48||j.hp<42){
-  const base=pt(40,0,26),amt=Math.min(1,(d.front-40)/55+(42-j.hp)/60);
+  const base=pt(40,0,28),amt=Math.min(1,(d.front-40)/55+(42-j.hp)/60);
   for(let i=0;i<7;i++){
    const ph=(tm*.55+i/7)%1;
    const px=base[0]+Math.sin(tm*2+i*2.1)*7*ph+ph*16;
@@ -948,14 +1113,14 @@ function drawJeep(j){
   g.save();g.globalAlpha=1-p;g.fillStyle=p<.4?'#ffd66a':'#c9b18a';
   g.beginPath();g.arc(s.x+s.vx*p,s.y+s.vy*p+130*p*p,2.4,0,6.29);g.fill();g.restore()}
  if(slInJeep>=0&&SL2.jeeps[slInJeep]===j){
-  g.save();g.fillStyle='rgba(0,0,0,.55)';g.beginPath();g.roundRect(x-40,y-78,80,24,6);g.fill();
+  g.save();g.fillStyle='rgba(0,0,0,.55)';g.beginPath();g.roundRect(x-40,y-92,80,24,6);g.fill();
   g.fillStyle=j.fuel<15?'#ff5a4d':'#ffb03a';
-  g.beginPath();g.roundRect(x-37,y-75,74*Math.max(0,Math.min(100,j.fuel))/100,7,4);g.fill();
+  g.beginPath();g.roundRect(x-37,y-89,74*Math.max(0,Math.min(100,j.fuel))/100,7,4);g.fill();
   g.fillStyle='#fff';g.font='700 9px system-ui';g.textAlign='center';
-  g.fillText('⛽ '+Math.round(j.fuel)+'% · skick '+Math.round(j.hp)+'%',x,y-59);g.restore();
+  g.fillText('⛽ '+Math.round(j.fuel)+'% · skick '+Math.round(j.hp)+'%',x,y-73);g.restore();
  }
 }
-window.SLjeepSprite=slJeepSprite;
+window.SLjeepSprite=slJeepSprite;window.SLdrawJeep=drawJeep;
 try{const _ve=v5Ents;v5Ents=function(ents,vis,tm){_ve.apply(this,arguments);
  try{if(Z&&slOutdoor())for(const j of SL2.jeeps)
   if((j.z||'lindbyn')===Z.z&&vis({x:j.x,y:j.y},140))ents.push({y:j.y+22,d:()=>drawJeep(j)})}catch(e){}}}catch(e){}

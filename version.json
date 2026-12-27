@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 47,
- "version": 47,
- "label": "v47 — Affärens väggar transparenta + gå genom möbler",
- "note": "Robin: affarens vaggar inte transparenta + man ska kunna ga igenom mobler. Rotorsak: lindbyn-ents ritade alla 182 hus, Norrhamnshus pa samma koordinater opaka over interioeren. Fix: bara hus i aktuell zon ritas, egna+grannar tonas 0.05 inne, skola/bibliotek flyttade sa affarsdorren nas, mobler/hyllor/bord/sangar ingen kollision inne (vagg/dorr/barrikad stoppar)."
+ "v": 48,
+ "version": 48,
+ "label": "v48 — Jeepen omgjord i alla 18 vinklar",
+ "note": "Robin: gor om jeepen sa den ser bra ut i alla vinklar. Ny kaross med hojd/sidor/hytt/tak, rutor med reflex, hjul med falg/ekrar som snurrar med kord stracka, reservhjul bak, stotfangare/grill/lampor/speglar/takracke, skugga. Bara ytor mot kameran ritas (stralkastare/reservhjul/rutor syns aldrig genom karossen). Skada syns som forut: bucklor/sprickor/dorr/huv/baklucka/rok, ingen forare, exakt bensin/skada-minne orort."
 }
