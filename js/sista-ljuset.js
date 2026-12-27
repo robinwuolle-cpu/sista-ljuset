@@ -763,6 +763,8 @@ if(!Array.isArray(SL2.jeeps)||!SL2.jeeps.length){
 if(!SL2.jeeps.some(j=>Math.hypot(j.x-START.x*T,j.y-START.y*T)<12*T))
  SL2.jeeps.push({x:39*T,y:174*T,a:0,col:0,fuel:65,hp:100});
 let slInJeep=-1,slJeepV=0,slJeepLat=0,slHandHeld=false; /* v52 sladd: sidofart px/s */
+let slDrift=false,slDriftDir=0; /* v53 bakhjulsdrift: kontrollerad sladd */
+window.SL53={drift:()=>slDrift,dir:()=>slDriftDir,slip:()=>Math.round(Math.atan2(slJeepLat,Math.max(1,slJeepV))*57.3),speed:()=>Math.round(Math.hypot(slJeepV,slJeepLat)),lat:()=>Math.round(slJeepLat)};
 window.SLjeepLat=()=>Math.round(slJeepLat);window.SLhandHeld=()=>slHandHeld;window.SLjeepV=()=>slJeepV;
 window.SLskidSnd=spd=>{try{slNoiseBurst(.38,1700+Math.min(900,spd*2),'bandpass',.11,1100);slCarLog('handbroms-sladd')}catch(e){}};
 window.SLskidNoise=()=>{try{slNoise(520)}catch(e){}};
@@ -1030,11 +1032,15 @@ function drawJeep(j){
     Bortre hjul bakom karossen, närliggande framför med hjulvalv-ring. */
  const wa=-(j.odo||0)/13.5;
  const wheel=(fwd,sd,near)=>{
+  /* v53 bakhjulsdrift: framhjulen styr synligt, bakhjulen spinner */
+  const _sv=fwd>0?(j.steerVis||0)*.42:0;
+  const _fx=fx*Math.cos(_sv)-fy*Math.sin(_sv),_fy=fx*Math.sin(_sv)+fy*Math.cos(_sv);
+  const _wa=fwd<0?wa-(j.spin||0):wa;
   const R=near?13.5:12.2,side=sd*(near?23.5:21);
   const cen=pt(fwd,side,13.5);
   const draw=(off,r,fill,stroke,lw,dash)=>{
    const cc=pt(fwd,side+off,13.5);
-   const rr=R*r;g.save();g.transform(fx*rr,fy*.82*rr,0,-rr,cc[0],cc[1]);
+   const rr=R*r;g.save();g.transform(_fx*rr,_fy*.82*rr,0,-rr,cc[0],cc[1]);
    g.beginPath();g.arc(0,0,1,0,6.29);
    if(fill){g.fillStyle=fill;g.fill()}
    if(stroke){g.strokeStyle=stroke;g.lineWidth=lw||.08;
@@ -1047,16 +1053,16 @@ function drawJeep(j){
   draw(sd*3.4,.93,null,'rgba(90,94,100,.5)',.05,[.16,.13]);     /* mönster */
   g.save(); /* slitbanemönstret roterar med hjulet */
   const cc=pt(fwd,side+sd*3.45,13.5);
-  g.transform(fx*12.4,fy*.82*12.4,0,-12.4,cc[0],cc[1]);
+  g.transform(_fx*12.4,_fy*.82*12.4,0,-12.4,cc[0],cc[1]);
   g.strokeStyle='rgba(120,125,132,.55)';g.lineWidth=.09;g.setLineDash([.14,.12]);
-  g.lineDashOffset=wa;g.beginPath();g.arc(0,0,1,0,6.29);g.stroke();g.setLineDash([]);
+  g.lineDashOffset=_wa;g.beginPath();g.arc(0,0,1,0,6.29);g.stroke();g.setLineDash([]);
   g.restore();
   draw(sd*3.6,.56,near?'#8f959d':'#5c6066','rgba(10,10,12,.7)',.09); /* fälg */
   if(near){ /* ekrar + navmuttrar snurrar synligt */
    const hc=pt(fwd,side+sd*3.9,13.5);
-   g.save();g.transform(fx*7.4,fy*.82*7.4,0,-7.4,hc[0],hc[1]);
+   g.save();g.transform(_fx*7.4,_fy*.82*7.4,0,-7.4,hc[0],hc[1]);
    g.strokeStyle='#4c5057';g.lineWidth=.17;g.lineCap='round';
-   for(let i=0;i<5;i++){const t=wa+i/5*6.283;
+   for(let i=0;i<5;i++){const t=_wa+i/5*6.283;
     g.beginPath();g.moveTo(0,0);g.lineTo(Math.cos(t)*.92,Math.sin(t)*.92);g.stroke()}
    g.fillStyle='#33363c';g.beginPath();g.arc(0,0,.3,0,6.29);g.fill();
    g.fillStyle='#c8ccd2';g.beginPath();g.arc(0,0,.13,0,6.29);g.fill();
@@ -1191,13 +1197,31 @@ let slJeepLastT=0,slJeepSaveT=0,slScrapeT=0;
    if(keys.has('s')||keys.has('arrowdown'))brake=true;
   }
   const dmgMul=j.hp<25?.55:j.hp<45?.78:1; /* skadad motor orkar mindre */
-  /* v52 handbroms: bakhjulen låser, farten sjunker, greppet släpper */
+  /* v53 BAKHJULSDRIFT (Robin): gas+styrning i fart eller handbroms
+     initierar drift, gas trycker ut baken (bakhjulen driver/spinner),
+     motstyrning håller vinkeln, greppet kommer mjukt tillbaka.
+     Handbromsen sladdar mer än v52: mer nosvridning, längre glid. */
   slHandHeld=hand;
-  if(hand&&Math.abs(slJeepV)>2){
-   const dec=255*dt;
+  j.steerVis=steer;
+  const _spd0=Math.hypot(slJeepV,slJeepLat);
+  const _slip0=Math.atan2(slJeepLat,Math.max(1,slJeepV));
+  if(!slDrift&&slJeepV>185&&Math.abs(steer)>.5&&(gas||hand)&&j.fuel>0){
+   slDrift=true;slDriftDir=Math.sign(steer);
+  }
+  if(slDrift&&(_spd0<115||slJeepV<65
+     ||(!gas&&!hand&&Math.abs(_slip0)<.18)
+     ||(brake&&!gas&&_spd0<165))){slDrift=false;slDriftDir=0}
+  if(hand&&gas&&slDrift&&j.fuel>0){
+   /* handbroms initierar, gasen håller driften igång */
+   slJeepV+= (slJeepV<355?150*dmgMul:-70)*dt;
+  }else if(hand&&Math.abs(slJeepV)>2){
+   /* sladda mer: svängande handbroms bromsar mindre (150 mot 255)
+      så glidet blir längre; rakt stopp som förut */
+   const dec=(Math.abs(steer)>.3?128:255)*dt;
    slJeepV=Math.abs(slJeepV)<=dec?0:slJeepV-Math.sign(slJeepV)*dec;
   }else if(gas&&j.fuel>0){
-   slJeepV=Math.min(430,slJeepV+(slJeepV<0?620:315*dmgMul)*dt);
+   if(slDrift)slJeepV=Math.min(388,slJeepV+185*dmgMul*dt);
+   else slJeepV=Math.min(430,slJeepV+(slJeepV<0?620:315*dmgMul)*dt);
   }else if(brake){
    if(slJeepV>8)slJeepV=Math.max(0,slJeepV-680*dt);       /* broms */
    else if(j.fuel>0)slJeepV=Math.max(-150,slJeepV-235*dmgMul*dt); /* back */
@@ -1213,7 +1237,14 @@ let slJeepLastT=0,slJeepSaveT=0,slScrapeT=0;
   }
   /* styrning: svänger bara i rörelse, backning vänder svängen */
   if(Math.abs(slJeepV)>4&&steer){
-   const rate=1.85*Math.min(1,Math.abs(slJeepV)/190+.18)*(hand?1.45:1);
+   let rate=1.85*Math.min(1,Math.abs(slJeepV)/190+.18)*(hand?1.78:1);
+   if(slDrift){
+    const _into=steer*slDriftDir>0;
+    const _slipAbs=Math.abs(Math.atan2(slJeepLat,Math.max(1,slJeepV)));
+    /* nosen vrider sig mindre ju större driftvinkeln redan är
+       (inget snurr), motstyrning biter fullt och håller kurvan */
+    rate*= _into?Math.max(hand&&!gas?.5:.16,1.02-_slipAbs/(hand&&!gas?.95:.62)):1.02;
+   }
    const da=steer*rate*dt*Math.sign(slJeepV);
    j.a+=da;
    /* v52: färdvektorn behålls i världen medan nosen vrider sig —
@@ -1224,11 +1255,36 @@ let slJeepLastT=0,slJeepSaveT=0,slScrapeT=0;
    slJeepLat=-slJeepV*sd+slJeepLat*cd;
    slJeepV=nv;
   }
-  /* grepp: sidofart dör snabbt utan handbroms, mjukt vid släpp */
-  slJeepLat*=Math.exp(-(hand?1.7:6.5)*dt);
-  if(Math.abs(slJeepLat)<1.5)slJeepLat=0;
-  if(hand&&Math.abs(slJeepV)>60&&typeof sl52SkidFx==='function')
+  /* bakhjulsdrift: gas i kurva trycker ut baken — sidofarten
+     växer åt driftens håll, bakhjulen spinner (extra hjulsnurr) */
+  if(slDrift&&gas&&j.fuel>0&&slJeepV>80){
+   const _push=(steer*slDriftDir>.15?210:steer*slDriftDir<-.15?0:45)*dmgMul;
+   slJeepLat-=slDriftDir*_push*dt;
+   j.spin=(j.spin||0)+dt*14;
+  }
+  /* grepp: normalt dör sidofarten snabbt; handbroms låter den leva
+     längre (0,75 mot 1,7 i v52); i drift styr motstyrning greppet */
+  let _grip=hand?.75:6.5;
+  if(slDrift){
+   const _counter=steer*slDriftDir<-.15,_into=steer*slDriftDir>.15;
+   _grip=hand?.5:(!gas?2.3:_counter?1.45:_into?.45:.95);
+  }
+  slJeepLat*=Math.exp(-_grip*dt);
+  /* driftvinkel-tak ~39 grader: över det skrubbas farten mjukt
+     i stället för att bilen snurrar */
+  if(slJeepV>0){
+   const _maxLat=Math.tan(hand&&!gas?.9:.68)*slJeepV;
+   if(Math.abs(slJeepLat)>_maxLat){
+    const _ex=Math.abs(slJeepLat)-_maxLat;
+    slJeepLat=Math.sign(slJeepLat)*(_maxLat+_ex*Math.exp(-3.2*dt));
+    slJeepV*=Math.exp(-.3*dt);
+   }
+  }
+  if(Math.abs(slJeepLat)<1.5&&!slDrift)slJeepLat=0;
+  if((hand||slDrift)&&Math.hypot(slJeepV,slJeepLat)>60
+     &&typeof sl52SkidFx==='function')
    sl52SkidFx(j,steer,dt);
+  if(slDrift&&Math.random()<dt*7)slNoise(950); /* driften hörs långt */
   try{slEngineUpdate(j,slJeepV,gas,brake,steer)}catch(e){}
   if(Math.abs(slJeepV)>2||Math.abs(slJeepLat)>2){
    const nx=j.x+(Math.cos(j.a)*slJeepV-Math.sin(j.a)*slJeepLat)*dt,ny=j.y+(Math.sin(j.a)*slJeepV+Math.cos(j.a)*slJeepLat)*dt;
@@ -14252,7 +14308,7 @@ addEventListener('blur',()=>window.__slHandKey=false);
 /* däckspår + rök + skrik medan bakhjulen är låsta i fart */
 window.sl52SkidFx=function(j,steer,dt){
  const now=Date.now(),spd=Math.hypot(window.SLjeepV(),window.SLjeepLat());
- const sliding=Math.abs(window.SLjeepLat())>22||Math.abs(steer)>.25;
+ const sliding=Math.abs(window.SLjeepLat())>22||Math.abs(steer)>.25||(window.SL53&&window.SL53.drift());
  if(!sliding||spd<70)return;
  const ca=Math.cos(j.a),sa=Math.sin(j.a);
  if(now-lastMark>45){lastMark=now;
@@ -14260,7 +14316,7 @@ window.sl52SkidFx=function(j,steer,dt){
    x:j.x-30*ca-sd*sa,y:j.y-30*sa+sd*ca,a:j.a,
    z:(typeof Z!=='undefined'&&Z)?Z.z:'lindbyn',t:now});
   if(marks.length>260)marks.splice(0,marks.length-260);}
- if(now-lastSmoke>70){lastSmoke=now;
+ if(now-lastSmoke>(window.SL53&&window.SL53.drift()?42:70)){lastSmoke=now;
   for(const sd of[-17,17])smoke.push({
    x:j.x-32*ca-sd*sa,y:j.y-32*sa+sd*ca,
    vx:-ca*30+(Math.random()-.5)*36,vy:-26-Math.random()*30,
@@ -14313,7 +14369,7 @@ setInterval(()=>{
   if(window.SL51&&window.SL51.seat()>0)return;
   if(el.style.display==='none')return;
   const n=window.SLpadNames();
-  const want='🎮 '+n.attack+': Handbroms/sladd · '+n.takeAll+': Gå ur';
+  const want='🎮 '+n.attack+': Handbroms · gas+styr i fart = drift, motstyr håller · '+n.takeAll+': Gå ur';
   if(Math.abs(window.SLjeepV()||0)>60&&el.dataset.txt!==want){
    el.dataset.txt=want;el.textContent=want;el.style.opacity='1';
    el.dataset.since=Date.now();}

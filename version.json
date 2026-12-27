@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 52,
- "version": 52,
- "label": "v52 — Handbroms/sladd + blod på figuren + grafik Sval default mobil",
- "note": "Robin: Fyrkant/X i bilen = handbroms, bilen sladdar (bakhjul låser, sidofart, snabbare nosvridning, däckspår/rök/skrik, släpp = grepp mjukt; bara förare, touch HANDBROMS, Shift/Mellanslag). Blod på kläder/kropp följer gång/smyg/block/attack i 18 vinklar, mer vid sår/lågt liv, droppar/spår under figuren, synkas lk.slBlood. Grafik Sval/Balanserad/Max: mobil startar Sval som default om inget val sparats, valet sparas, prestandamätare kvar."
+ "v": 53,
+ "version": 53,
+ "label": "v53 — Bakhjulsdrift + handbromsen sladdar mer",
+ "note": "Robin: drift pa bilen + handbromsen ska sladda lite mer + bakhjulsdrift. Gas+styrning i fart eller handbroms initierar kontrollerad drift, gas trycker ut baken, bakhjulen spinner med rok/spar/skrik, framhjulen styr synligt, motstyrning haller vinkeln genom kurvan, vinkeltak hindrar snurr, slapp gas = greppet mjukt tillbaka. Handbroms: mer nosvridning, langre glid, mer sidofart. Driften hors langt och lockar zombies. Bara foraren."
 }
