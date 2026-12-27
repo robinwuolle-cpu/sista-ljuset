@@ -1321,10 +1321,10 @@ let slJeepLastT=0,slJeepSaveT=0,slScrapeT=0;
   if(Math.abs(slJeepV)>2||Math.abs(slJeepLat)>2){
    const nx=j.x+(Math.cos(j.a)*slJeepV-Math.sin(j.a)*slJeepLat)*dt,ny=j.y+(Math.sin(j.a)*slJeepV+Math.cos(j.a)*slJeepLat)*dt;
    const ca=Math.cos(j.a),sa=Math.sin(j.a);
-   const corners=[[42,18],[42,-18],[-42,18],[-42,-18]].map(([cx,cy])=>({
+   const corners=[[42,15],[42,-15],[-42,15],[-42,-15]].map(([cx,cy])=>({
     lx:cx,ly:cy,x:nx+cx*ca-cy*sa,y:ny+cx*sa+cy*ca}));
    const hit=corners.find(c=>blocked(c.x,c.y,10)||inWater(c.x,c.y));
-   const curBlocked=[[42,18],[42,-18],[-42,18],[-42,-18]]
+   const curBlocked=[[42,15],[42,-15],[-42,15],[-42,-15]]
     .filter(([cx,cy])=>blocked(j.x+cx*ca-cy*sa,j.y+cx*sa+cy*ca,10)
      ||inWater(j.x+cx*ca-cy*sa,j.y+cx*sa+cy*ca)).length;
    const newBlocked=corners.filter(c=>blocked(c.x,c.y,10)||inWater(c.x,c.y)).length;
@@ -1735,7 +1735,7 @@ function slZomInit(){
 function slZomVoice(m,dist,pan,dark){
  if(!slZomInit()||typeof SETG!=='undefined'&&!SETG.sfx)return 0;
  const t=AC.currentTime+.02,seed=m.slSeed||(m.slSeed=Math.random());
- const base=(58+seed*38)*(dark?.82:1),dur=1.5+Math.random()*1.6;
+ const base=(38+seed*20)*(dark?.85:1),dur=2.3+Math.random()*1.7; /* v70 djupare guttural, längre stön */
  const vol=Math.max(.015,Math.min(.5,(1-dist/950)*.42));
  const out=AC.createGain();out.gain.value=0;
  let dest=out;
@@ -1744,27 +1744,28 @@ function slZomVoice(m,dist,pan,dark){
  dest.connect(slZom.bus);
  /* formantfilter: stönets mun/hals */
  const bp1=AC.createBiquadFilter();bp1.type='bandpass';
- bp1.frequency.setValueAtTime(320+seed*160,t);
- bp1.frequency.linearRampToValueAtTime(210+seed*90,t+dur);bp1.Q.value=2.2;
+ bp1.frequency.setValueAtTime(185+seed*80,t);
+ bp1.frequency.linearRampToValueAtTime(135+seed*55,t+dur);bp1.Q.value=3.2;
  const bp2=AC.createBiquadFilter();bp2.type='bandpass';
- bp2.frequency.setValueAtTime(760+seed*320,t);
- bp2.frequency.linearRampToValueAtTime(480+seed*180,t+dur);bp2.Q.value=3.4;
+ bp2.frequency.setValueAtTime(430+seed*170,t);
+ bp2.frequency.linearRampToValueAtTime(285+seed*110,t+dur);bp2.Q.value=4.2;
  const lp=AC.createBiquadFilter();lp.type='lowpass';
- lp.frequency.value=dark?720:1050;
+ lp.frequency.value=dark?430:560; /* v70 ingen ljus synthton */
  const shaper=AC.createWaveShaper();
  const curve=new Float32Array(256);
- for(let i=0;i<256;i++){const v=i/128-1;curve[i]=Math.tanh(v*2.6)}
+ for(let i=0;i<256;i++){const v=i/128-1;curve[i]=Math.tanh(v*4.2)}
  shaper.curve=curve;
  bp1.connect(shaper);bp2.connect(shaper);shaper.connect(lp);lp.connect(out);
  /* röst: två detunade sågtänder med pitchfall + vibrato/gurgel-AM */
  for(const det of[-7,5]){
   const o=AC.createOscillator();o.type='sawtooth';o.detune.value=det;
-  o.frequency.setValueAtTime(base*(1.12+Math.random()*.14),t);
-  o.frequency.exponentialRampToValueAtTime(base*.72,t+dur*.82);
+  o.frequency.setValueAtTime(base*(1.25+Math.random()*.12),t);
+  o.frequency.exponentialRampToValueAtTime(base*.88,t+dur*.45);
+  o.frequency.exponentialRampToValueAtTime(base*.66,t+dur*.85);
   o.frequency.linearRampToValueAtTime(base*.6,t+dur);
   const og=AC.createGain();og.gain.value=.5;
-  const am=AC.createOscillator();am.frequency.value=8+seed*7;
-  const amg=AC.createGain();amg.gain.value=.22;
+  const am=AC.createOscillator();am.type='square';am.frequency.value=11+seed*7; /* v70 våt gurgling-AM */
+  const amg=AC.createGain();amg.gain.value=.42;
   am.connect(amg);amg.connect(og.gain);
   o.connect(og);og.connect(bp1);og.connect(bp2);
   o.start(t);o.stop(t+dur+.08);am.start(t);am.stop(t+dur+.08)}
@@ -1773,10 +1774,10 @@ function slZomVoice(m,dist,pan,dark){
   src.buffer=(typeof AUD!=='undefined'&&AUD.nz)?AUD.nz:(()=>{const b=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);
    const d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b})();
   src.loop=true;const nf=AC.createBiquadFilter();nf.type='bandpass';
-  nf.frequency.setValueAtTime(520,t);
-  nf.frequency.linearRampToValueAtTime(300,t+dur);nf.Q.value=.9;
+  nf.frequency.setValueAtTime(340,t);
+  nf.frequency.linearRampToValueAtTime(190,t+dur);nf.Q.value=1.4;
   const ng=AC.createGain();ng.gain.setValueAtTime(0,t);
-  ng.gain.linearRampToValueAtTime(.34,t+dur*.4);
+  ng.gain.linearRampToValueAtTime(.62,t+dur*.4); /* v70 hes andning tydligare */
   ng.gain.linearRampToValueAtTime(0,t+dur);
   src.connect(nf);nf.connect(ng);ng.connect(out);
   src.start(t,Math.random());src.stop(t+dur+.05)}catch(e){}
@@ -1784,12 +1785,12 @@ function slZomVoice(m,dist,pan,dark){
  const clicks=2+Math.floor(Math.random()*3);
  for(let i=0;i<clicks;i++){try{const ct=t+.18+Math.random()*(dur-.4);
   const co=AC.createOscillator();co.type='square';
-  co.frequency.setValueAtTime(1500+Math.random()*900,ct);
-  co.frequency.exponentialRampToValueAtTime(420,ct+.035);
+  co.frequency.setValueAtTime(650+Math.random()*350,ct); /* v70 dovt käkklick */
+  co.frequency.exponentialRampToValueAtTime(240,ct+.035);
   const cg=AC.createGain();cg.gain.setValueAtTime(.10,ct);
   cg.gain.exponentialRampToValueAtTime(.001,ct+.045);
   const cf=AC.createBiquadFilter();cf.type='bandpass';
-  cf.frequency.value=1900;cf.Q.value=2.4;
+  cf.frequency.value=820;cf.Q.value=2.4;
   co.connect(cf);cf.connect(cg);cg.connect(out);
   co.start(ct);co.stop(ct+.06)}catch(e){}}
  out.gain.setValueAtTime(0,t);
@@ -13337,8 +13338,8 @@ try{const _lh44=lindHouse;lindHouse=function(i,tm){
    const hi=sl44At(),H=SL44_H[i],c=sl44Center(i);
    const sc=(STYLES[H.kind]||STYLES.villa).sc||1;
    const base=(H.y0+H.h)*T+8,roofTop=base-340*sc;
-   const occludes=P.x>H.x0*T-96&&P.x<(H.x0+H.w)*T+96
-    &&P.y<base&&P.y>roofTop-48; /* v67 marginal = jeeplängd, tonar före hörnträff */
+   const occludes=P.x>H.x0*T-170&&P.x<(H.x0+H.w)*T+170
+    &&P.y<base&&P.y>roofTop-110; /* v70: bredare marginal, tonar även vid hörnen */
    /* v59: fasad genomskinlig inne i egna huset, ute opakt (ingen
       insyn — interiören ritas ändå bara inne/i konen).
       v67 (Robin: osynliga väggar bakom hus med jeepen): bakom huset
@@ -13433,6 +13434,21 @@ function sl44DrawHouse(i,tm){
  g.fillRect(X+Wd-10,Y,10,Hd);
  g.restore(); /* v59: kon-klipp slut */
  } /* reveal slut; fönster/dörr/plankor ritas alltid */
+ /* v70 (Robin: osynlig vägg bakom huset): norr-/sidoväggarna ritades
+    aldrig — bara sydfasaden — så kollisionens nordkant saknade synlig
+    vägg, särskilt när fasaden tonades bakom huset. Nu ritas grundmur/
+    väggkant exakt på fotavtryckets kant mot spelaren (norr/väster/
+    öster), så jeepen alltid stoppas av en synlig vägg. */
+ if(!inside){
+  const wall70=(STYLES[H.kind]||STYLES.villa).wall;
+  const band=(x,y,w,h)=>{g.fillStyle=wall70;g.fillRect(x,y,w,h);
+   g.fillStyle='rgba(0,0,0,.28)';g.fillRect(x,y+h-5,w,5);
+   g.strokeStyle='rgba(20,14,8,.85)';g.lineWidth=2.4;g.strokeRect(x,y,w,h);
+   g.fillStyle='rgba(255,240,210,.5)';g.fillRect(x,y,w,3)};
+  if(P.y<Y+Hd)band(X,Y,Wd,26);              /* norrväggen */
+  if(P.x<X+Wd*.5)band(X,Y,14,Hd);           /* västerväggen */
+  if(P.x>X+Wd*.5)band(X+Wd-14,Y,14,Hd);     /* österväggen */
+ }
  const e=sl27House(i);
  /* v61: fönster/gardin/plankor exakt på fasadens ritade fönster
     (slWinRect i 11-start.js, samma plats/storlek som lindWin) */
@@ -15586,13 +15602,13 @@ function outPan(pan){
 function wetLayer(m,dist,pan){
  if(!ZM.bus||(typeof SETG!=='undefined'&&!SETG.sfx))return 0;
  const t=AC.currentTime+.01,seed=m.slSeed||.5;
- const base=58+seed*38,dur=1.6+Math.random()*1.4;
- const vol=Math.max(.012,Math.min(.4,(1-dist/950)*.34));
+ const base=38+seed*20,dur=2.2+Math.random()*1.5;
+ const vol=Math.max(.02,Math.min(.62,(1-dist/950)*.55)); /* v70 våt botten hörs */
  const out=outPan(pan);
  const sub=AC.createOscillator();sub.type='sine';
  sub.frequency.setValueAtTime(base*.55,t);
  sub.frequency.exponentialRampToValueAtTime(base*.38,t+dur);
- const sg=AC.createGain();sg.gain.value=.55;
+ const sg=AC.createGain();sg.gain.value=.95;
  sub.connect(sg);sg.connect(out);
  sub.start(t);sub.stop(t+dur+.05);
  const src=AC.createBufferSource();src.buffer=noiseBuf();src.loop=true;
@@ -15600,13 +15616,13 @@ function wetLayer(m,dist,pan){
  bp.frequency.setValueAtTime(240+seed*180,t);
  for(let k=1;k<=5;k++)
   bp.frequency.linearRampToValueAtTime(180+Math.random()*420,t+dur*k/5);
- const ng=AC.createGain();ng.gain.value=.10;
+ const ng=AC.createGain();ng.gain.value=.22;
  const am=AC.createOscillator();am.type='square';
- am.frequency.value=6+Math.random()*9;
- const amg=AC.createGain();amg.gain.value=.16;
+ am.frequency.value=9+Math.random()*8;
+ const amg=AC.createGain();amg.gain.value=.34;
  am.connect(amg);amg.connect(ng.gain);
  src.connect(bp);bp.connect(ng);ng.connect(out);
- ng.gain.linearRampToValueAtTime(.20,t+dur*.45);
+ ng.gain.linearRampToValueAtTime(.48,t+dur*.45);
  ng.gain.linearRampToValueAtTime(0,t+dur);
  src.start(t,Math.random());src.stop(t+dur+.05);
  am.start(t);am.stop(t+dur+.05);
@@ -15621,11 +15637,11 @@ function wetLayer(m,dist,pan){
 function stepSound(dist,pan){
  if(!ZM.bus||(typeof SETG!=='undefined'&&!SETG.sfx))return 0;
  const t=AC.currentTime+.01;
- const vol=Math.max(.008,Math.min(.30,(1-dist/620)*.30));
+ const vol=Math.max(.015,Math.min(.48,(1-dist/620)*.48)); /* v70 släpande steg hörs */
  const out=outPan(pan);
  const src=AC.createBufferSource();src.buffer=noiseBuf();src.loop=true;
  const bp=AC.createBiquadFilter();bp.type='bandpass';bp.Q.value=1.1;
- bp.frequency.setValueAtTime(420+Math.random()*160,t);
+ bp.frequency.setValueAtTime(300+Math.random()*120,t);
  bp.frequency.exponentialRampToValueAtTime(150,t+.30);
  const ng=AC.createGain();ng.gain.setValueAtTime(0,t);
  ng.gain.linearRampToValueAtTime(.8,t+.07);
@@ -15675,7 +15691,7 @@ setInterval(()=>{
    if(!m.slNextStep)m.slNextStep=now+Math.random()*900;
    if(now>=m.slNextStep&&moved>6&&played<4){
     if(stepSound(o.d,Math.max(-.85,Math.min(.85,(m.x-P.x)/520))))played++;
-    m.slNextStep=now+850+Math.random()*550;
+    m.slNextStep=now+700+Math.random()*450;
    }
    m.slStepPos={x:m.x,y:m.y};
   }
@@ -15684,3 +15700,5 @@ setInterval(()=>{
 window.SL68={steps:()=>ZM.steps,wet:()=>ZM.wet,
  voices:()=>ZM.voices,made:()=>ZM.made,near:()=>ZM.near};
 })();
+
+window.SL70={audio:()=>({baseHz:'38-58',lpHz:560,wet:window.SL68?SL68.wet():0,steps:window.SL68?SL68.steps():0,made:window.SL68?SL68.made():0})};

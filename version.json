@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 69,
- "version": 69,
- "label": "v69 — Kolonihusen riktiga små hus: fler, mindre, luftigt, tält små",
- "note": "Robin: husen i kolonin ar inte riktiga hus, for stora, trangt, hellre fler lite mindre. 8 riktiga enterbara hus samma system (dorr/fonster/insyn/mobler), halva ytan, talt/kurer sma kvar."
+ "v": 70,
+ "version": 70,
+ "label": "v70 — Synlig norrvägg bakom hus + djupare zombieljud",
+ "note": "Robin: osynlig vägg bakom/norr om huset med jeepen, zombieljudet inte ändrat. Grundmur/väggkant ritas exakt på fotavtryckets norr-/sido-kant, fasad tonar bredare vid hörn, jeepkollision smalare. Zombieröst omgjord: grundton 38-58 Hz, lägre formanter, längre stön, våt gurgling, hes andning, dovare klick, högre våt botten och släpande steg."
 }

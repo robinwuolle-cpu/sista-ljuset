@@ -1,3 +1,12 @@
+## v70 — 2026-12-28 (Muse/Baxter) · SYNLIG NORRVÄGG + DJUPARE ZOMBIELJUD
+- Robin (skärmbild Norrhamn lägenhetshus): osynlig vägg bakom/norr om huset, jeepen stoppas innan synlig vägg. Plus: zombieljudet är inte ändrat.
+- Rotorsak vägg: kollisionen är exakt fotavtrycket (svep alla hus/zoner: 0 blocked-punkter utanför norr/väster/öster), men norr-/sidoväggarna ritades aldrig — bara sydfasaden — och fasadtoningen bakom huset (v67) missade hörnen (marginal 96 px). Nordkanten saknade alltså synlig vägg.
+- Fix: grundmur/väggkant ritas exakt på fotavtryckets kant mot spelaren (norr 26 px band, väster/öster 14 px), fasadtoning bredare (170 px marginal, högre), jeepens kollisionshörn smalare (ly 18→15, bredd 28→25 px mot visuell 23). Jeepnosen stannar ~10 px från den synliga norrväggen.
+- Zombieljud omgjort tydligt: grundton 58-96→38-58 Hz, formanter 320/760→185/430 Hz, lågpass 1050→560 Hz (ingen ljus synthton), längre stön 2,3-4,0 s med pitchfall i två steg, gurgling-AM starkare (0,22→0,42, fyrkant 11-18 Hz), hes andning dubbelt så stark och dovare, käkklick 1500→650 Hz dovt, våt botten och släpande steg klart högre och tätare. Egen syntes, inga samplingar/IP.
+- Test headless mobil 844x390, FAILS [], inga pageerrors: svep lindbyn/vagen/norrhamn ingen kollision utanför fotavtryck (615+77+6208 punkter); jeep söderut mot lägenhetshusets norrvägg stoppas nos 10 px från kanten, fasad alpha 0,32; körning längs norrsidan förbi huset; ljudväg AC running, 7 stön, 7 våta bottnar, 18 släpande steg. Skärmbilder i ~/workspace/sista-ljuset-v71/.
+- Obevisat: Robins iPhone-körning bakom hus och hur ljudet låter i hans högtalare.
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 70), index.html (?v=70), version.json, LOGG.md. Inga nya Firebase-regler, Spark.
+
 ## v69 — 2026-12-27 (Muse/Baxter) · KOLONIHUSEN RIKTIGA SMÅ HUS
 - Robin: husen i kolonin är inte riktiga hus som fungerar som andra hus, för stora, gör trångt, hellre fler lite mindre hus.
 - Rotorsak: v64-husen var egna lådor (STRUCTS) med egen ritning/kollision, inte HOUSES-systemet — ingen riktig dörr/fönster/insyn/möbler, och stora (Sovhus 12x11 + Långhus 20x9 + Verkstad/Förråd 11x11 = 554 rutors fotavtryck).
