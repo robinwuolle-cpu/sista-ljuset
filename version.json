@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 42,
- "version": 42,
- "label": "v42 — Skapa ny karaktär fixad",
- "note": "SKAPA NY KARAKTÄR: rotorsak 1) med 3+ karaktärer fanns ingen skapa-knapp (tomma platser bara upp till 3, #bNew dold av CSS !important) — nu tydlig 'Skapa ny karaktär (n/8)' under listan, max-text vid 8. Rotorsak 2) formulärets startknapp 'Börja i Lindbyn' doldes av Mörkervalv-svepet (lindbyn i förbudslistan, race mot omdöpningen till Älvudden) och låg under vecket i liggande mobilvy — nu alltid synlig 'Börja i Älvudden' utan scroll, namn/utseende (hår/skägg/kön), ingen klass (Överlevare), spawn skogsbrynet Älvudden."
+ "v": 45,
+ "version": 45,
+ "label": "v45 — Alla hus steg 2: plundring/sovande i riktiga huset",
+ "note": "ALLA HUS steg 2: andras bas i riktiga huset - sovande kroppar ligger i huset, kan slas bara plundringstid, barrikad bryts vid forradet, forradet plundras pa plats. Egen sovposition/respawn i riktiga basen. Provhus-markoren bort (alla hus ar sa nu, huset heter Villa igen). Stationsetiketter bara nara, tatare moblering i stora byggnader."
 }
