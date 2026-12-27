@@ -3438,7 +3438,7 @@ setInterval(()=>{
    saveSL();drawHUD();
   }
   slzLastInf=SL2.inf;
- }catch(e){}
+ }catch(e){window.SL46.err=String(e&&e.message||e)}
 },120);
 /* klusterljud: kör av stön + hjärtslag nära (ovanpå vanliga zombieljudet) */
 const slzAudio={voices:0,heart:0,next:[],heartT:0};
@@ -10632,7 +10632,7 @@ setInterval(()=>{
    y=Math.max(64,Math.min(maxY,y));
    ar.style.left=x+'px';ar.style.top=y+'px';
   }
- }catch(e){}
+ }catch(e){window.SL46.err=String(e&&e.message||e)}
 },120);
 window.SL33={carHits:()=>sl33CarHits,banner:()=>sl33BannerShown,
  inCar:()=>typeof slInJeep!=='undefined'&&slInJeep>=0};
@@ -12652,7 +12652,7 @@ setInterval(()=>{
    return tx>SL41.x0&&tx<SL41.x0+SL41.w-1
     &&ty>SL41.y0&&ty<SL41.y0+SL41.h-1});
   if(!anyInside&&typeof slGrabT!=='undefined')slGrabT=0;
- }catch(e){}
+ }catch(e){window.SL46.err=String(e&&e.message||e)}
 },120);
 /* svep: hus på vägar + enterbara, alla zoner */
 function sl41Sweep(){
@@ -13047,15 +13047,14 @@ try{const _fa44=findAct;findAct=function(){
    &&!(typeof slInJeep!=='undefined'&&slInJeep>=0)){
    const hi=sl44At();
    const cand=[];
-   const add=(d,act)=>{if(act)cand.push({d,act})};
+   const add=(d,act)=>{if(act){act.show=1;cand.push({d,act})}};
    /* loot: bara i samma hus som spelaren (eller utomhus-loot ute) */
    const nl=typeof nearLoot==='function'?nearLoot():null;
    if(nl){
     const lh=nl.sl44House!=null?nl.sl44House
      :(String(nl.z).startsWith('lindhus:')?+String(nl.z).slice(8):-1);
     if(lh<0||lh===hi)
-     add(Math.hypot(nl.x*T-P.x,nl.y*T-P.y)
-      -(Math.hypot(nl.x*T-P.x,nl.y*T-P.y)<48?8:0),
+     add((d=>d<44?d-34:d+6)(Math.hypot(nl.x*T-P.x,nl.y*T-P.y)),
       {k:'sl',l:'Sök: '+nl.n.replace(/^Ta |^Plocka |^Fyll /,''),
        f:()=>slLootOpen('loot',{},
         'Loot — '+nl.n.replace(/^Ta |^Plocka |^Fyll /,''))});
@@ -13094,7 +13093,7 @@ try{const _fa44=findAct;findAct=function(){
     for(const win of H.wins){
      const wx=(win.tx+.5)*T,wy=(win.ty+.5)*T;
      const dd=Math.hypot(P.x-wx,P.y-wy);
-     if(dd>=96)continue;
+     if(dd>=72)continue;
      if(!e.curt[win.key]&&(SL2.sheet||0)>=1)
       add(dd+(dd<60?-34:20),{k:'sl',l:'Häng gardin för '+win.label,
        f:()=>sl27Curtain(hi,H.wins.indexOf(win))});
@@ -13120,8 +13119,8 @@ try{const _fa44=findAct;findAct=function(){
     if(!entry&&SL2.baseHouse!==hi){
      const c=sl44Center(hi);
      const dd=Math.hypot(P.x-c.x,P.y-c.y);
-     if(dd<Math.max(H.w,H.h)*T*.62)
-      add(dd-40,{k:'sl',
+     if(dd<76)
+      add(dd+55,{k:'sl',
        l:'Ta över '+H.name+' som bas (lagets enda bas)',
        f:()=>{
         if(typeof sl25Code!=='undefined'&&sl25Code
@@ -13277,7 +13276,7 @@ setInterval(()=>{
   const anyInside=(typeof mobs!=='undefined'?mobs:[]).some(m=>
    m&&!m.dead&&m.t<=1&&sl44At(m.x,m.y)===hi);
   if(!anyInside&&typeof slGrabT!=='undefined')slGrabT=0;
- }catch(e){}
+ }catch(e){window.SL46.err=String(e&&e.message||e)}
 },120);
 /* zombies inne i hus: spawnar när man närmar sig, rensat hus förblir
    lugnt en stund, säkrad bas får inga nya inne */
@@ -13663,3 +13662,74 @@ window.SL43={pos:sl43Pos,dist:sl43Dist,
  label:()=>{const l=(Z&&Z.labels||[]).filter(x=>/Provhus|Villa/.test(x.t)
   &&Math.abs(x.x-(SL43H.x0+SL43H.w/2)*T)<2);return l.map(x=>x.t)}};
 })();
+
+
+
+/* ===== v46: HUSEN FUNGERAR (Robin 2026-12-27 "fungerar inte alls")
+   Rotorsaker reproducerade på mobilstorlek med riktig gång+touch:
+   1) Interact-knappen (#bInteract, Mörkervalv-arena-regel) DOLDES
+      vid zombie-aggro/strid — i centrum/Norrhamn finns nästan alltid
+      en aggro-zombie, så dörr/loot/barrikad gick inte att trycka på
+      (ACT fanns, knappen borta). Fix: hus-acts har show=1.
+   2) "Ta över som bas" hade dd-40 i nästan hela huset och vann över
+      loot/dörr/fönster. Fix: bara nära mitten, lägst prioritet.
+   3) nearLoot tog FÖRSTA loot inom 70px, även genom vägg i grann-
+      huset, och blockerade riktig loot. Fix: närmaste i samma hus.
+   4) Dörren öppnas när man går mot den (obarrikaderad); stäng
+      manuellt med interact. OBS: denna sektion ligger efter huvud-
+      IIFE:n, så bara window.SL44-API:t används här. */
+try{
+ const _nl46=nearLoot;
+ nearLoot=function(){
+  if(!Z)return null;
+  const hi=(window.SL44&&['lindbyn','vagen','norrhamn'].includes(Z.z))
+   ?SL44.at():-1;
+  let best=null,bd=70;
+  for(const l of LOOT){
+   if(l.z!==Z.z||!lootReady(l))continue;
+   const lh=l.sl44House!=null?l.sl44House:-1;
+   if(lh>=0&&lh!==hi)continue;
+   const d=Math.hypot(l.x*T-P.x,l.y*T-P.y);
+   if(d<bd){bd=d;best=l}
+  }
+  return best;
+ };
+}catch(e){}
+try{
+ const _fa46=findAct;
+ findAct=function(){
+  const a=_fa46.apply(this,arguments);
+  if(a&&(a.k==='sl'||/dörren|Sök:|Barrikad|gardin|förråd|Generator|verkstad|Sjukvård|eld|bas/i.test(a.l||'')))
+   a.show=1;
+  return a;
+ };
+}catch(e){}
+let sl46Last={x:0,y:0,t:0,movedAt:0};
+setInterval(()=>{
+ try{
+  if(!hero||!Z||!['lindbyn','vagen','norrhamn'].includes(Z.z)
+   ||P.dead>0||!window.SL44)return;
+  if(window.SLinJeep&&SLinJeep()>=0)return;
+  const now=performance.now();
+  const moved=Math.hypot(P.x-sl46Last.x,P.y-sl46Last.y);
+  if(moved>=2)sl46Last.movedAt=now;
+  sl46Last.x=P.x;sl46Last.y=P.y;sl46Last.t=now;
+  if(now-sl46Last.movedAt>700)return;
+  const[a,b]=Z.z==='lindbyn'?[0,30]:Z.z==='vagen'?[30,34]:[34,182];
+  for(let i=a;i<b;i++){
+   if(SL44.open(i))continue;
+   const st=SL44.state(i);
+   if(st.barr&&st.barr.door>0)continue;
+   const d=SL44.door(i);
+   const dd=Math.hypot(P.x-d.x,P.y-d.y);
+   if(dd>76)continue;
+   const ang=Math.atan2(d.y-P.y,d.x-P.x);
+   let da=Math.abs(ang-P.face);da=Math.min(da,Math.PI*2-da);
+   if(da>0.75)continue;
+   SL44.setOpen(i,true);
+   try{snd('creak')}catch(err){}
+   break;
+  }
+ }catch(e){}
+},120);
+window.SL46={v:46};

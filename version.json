@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 45,
- "version": 45,
- "label": "v45 — Alla hus steg 2: plundring/sovande i riktiga huset",
- "note": "ALLA HUS steg 2: andras bas i riktiga huset - sovande kroppar ligger i huset, kan slas bara plundringstid, barrikad bryts vid forradet, forradet plundras pa plats. Egen sovposition/respawn i riktiga basen. Provhus-markoren bort (alla hus ar sa nu, huset heter Villa igen). Stationsetiketter bara nara, tatare moblering i stora byggnader."
+ "v": 46,
+ "version": 46,
+ "label": "v46 — Husen fungerar: interact syns i strid, loot vinner, dörr öppnas när man går mot den",
+ "note": "HUSFIX: interact-knappen doldes vid zombie-aggro (centrum/Norrhamn: dorr/loot gick inte att trycka pa) - hus-acts syns alltid nu. Ta over som bas vann over loot i hela huset - nu bara nara mitten, lagst prioritet, loot starkast. Loot genom vagg i grannhus blockerade riktig loot - narmaste loot i samma hus. Obarrikaderad dorr oppnas nar man gar mot den, stang manuellt."
 }
