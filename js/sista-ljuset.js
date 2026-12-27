@@ -11923,7 +11923,7 @@ GEN11.norrhamn=(Z,R,carve,P2)=>{
  rect(292,292,368,368,0);
  rect(386,296,446,296,1);rect(386,356,446,356,1);
  rect(386,296,386,356,1);rect(446,296,446,356,1);
- rect(412,356,420,356,0); /* porten */
+ rect(415,356,418,356,0); /* v64 porten smal: muren gar anda fram till porttornen */
  rect(390,300,442,352,0);
  /* byggnader: enterbara + fyllnadskvarter */
  for(const [x0,y0,w,h] of SL37_FILLER)
@@ -15216,4 +15216,289 @@ try{const _dmi63=drawMobIcons;drawMobIcons=function(){
   }
  }catch(e){}
  return r}}catch(e){}
+})();
+
+
+/* ===== v64 · KOLONIMUR + BYGGNADER/TÄLT (Robin skärmbild efter v63)
+   Porten hängde ensam: muren fanns som kollision (M=1 runt
+   386-446/296-356) men ritades aldrig, och portgapet var 9 rutor
+   mot portens ~2,4. Nu synlig palisadmur hela vägen fram till
+   porttornen på båda sidor + runt hela kolonin, portgapet smalt
+   (415-418), facklor/fanor/vaktkurer vid porten.
+   Inne: sovhus + långhus (sängarna), verkstad och förråd som
+   byggnader, sjukstuga/handelsbod/koktält/vaktkurer som tält.
+   Enterbara genom dörröppning söderut, taket tonar när man är
+   inne (som husen), väggar stoppar (fb), kolonisterna använder
+   dem: sover i sovhuset, vakter vid porten, smed i verkstaden. */
+(function(){
+'use strict';
+const STRUCTS=[
+ {x0:392,y0:304,x1:404,y1:314,k:'hus',n:'Sovhus'},
+ {x0:407,y0:304,x1:426,y1:312,k:'hus',n:'Långhus'},
+ {x0:429,y0:309,x1:439,y1:319,k:'hus',n:'Verkstad'},
+ {x0:429,y0:333,x1:439,y1:343,k:'hus',n:'Förråd'},
+ {x0:399,y0:318,x1:407,y1:325,k:'talt',n:'Sjukstuga'},
+ {x0:393,y0:333,x1:403,y1:343,k:'talt',n:'Handelsbod'},
+ {x0:411,y0:336,x1:422,y1:345,k:'talt',n:'Koktält'},
+ {x0:407,y0:346,x1:413,y1:353,k:'kur',n:'Vaktkur'},
+ {x0:420,y0:346,x1:426,y1:353,k:'kur',n:'Vaktkur'}];
+/* väggkollision: perimeter stoppar, dörrgap söder mitten öppet */
+function applyStructCollision(){
+ try{
+  if(typeof Z==='undefined'||!Z||Z.z!=='norrhamn')return;
+  Z.fb=Z.fb||new Set();const N=Z.N;
+  for(const st of STRUCTS){
+   const doorX=Math.floor((st.x0+st.x1)/2);
+   for(let x=st.x0;x<=st.x1;x++){
+    Z.fb.add(st.y0*N+x);
+    if(x!==doorX&&x!==doorX+1)Z.fb.add(st.y1*N+x);
+    else Z.fb.delete(st.y1*N+x);
+   }
+   for(let y=st.y0;y<=st.y1;y++){
+    Z.fb.add(y*N+st.x0);Z.fb.add(y*N+st.x1);
+   }
+  }
+ }catch(e){}
+}
+setInterval(applyStructCollision,900);
+function insideStruct(st){
+ const tx=P.x/T,ty=P.y/T;
+ if(tx>=st.x0&&tx<=st.x1+1&&ty>=st.y0&&ty<=st.y1+1.6)return true;
+ try{ /* kolonist inne (vakt i kur, smed i verkstad) tonar ocksa */
+  if(window.SL39&&SL39.colonists)for(const c of SL39.colonists){
+   const p=SL39.pos(c.id);if(!p)continue;
+   const cx=p.x/T,cy=p.y/T;
+   if(cx>=st.x0&&cx<=st.x1+1&&cy>=st.y0&&cy<=st.y1+1.6)return true;
+  }
+ }catch(e){}
+ return false;
+}
+function drawWallH(x0,x1,ty,tm){
+ const y=(ty+1)*T,X0=x0*T,X1=x1*T;
+ g.save();
+ g.fillStyle='rgba(0,0,0,.3)';g.fillRect(X0,y-6,X1-X0,12);
+ /* stenfot */
+ g.fillStyle='#5d5f58';g.fillRect(X0,y-18,X1-X0,18);
+ g.fillStyle='#6d6f66';
+ for(let x=X0;x<X1;x+=26)g.fillRect(x+2,y-15,20,5);
+ /* palisadstockar med spetsar */
+ for(let x=X0;x<X1;x+=15){
+  const h=64+((x/15|0)%3)*5;
+  g.fillStyle=((x/15|0)%2)?'#6e5234':'#7d5f3c';
+  g.beginPath();g.moveTo(x,y-14);g.lineTo(x,y-14-h+10);
+  g.lineTo(x+7,y-14-h);g.lineTo(x+14,y-14-h+10);g.lineTo(x+14,y-14);
+  g.closePath();g.fill();
+  g.strokeStyle='rgba(30,18,8,.65)';g.lineWidth=1.4;g.stroke();
+ }
+ /* tvärbjälkar */
+ g.fillStyle='#543e26';g.fillRect(X0,y-52,X1-X0,8);
+ g.fillRect(X0,y-30,X1-X0,8);
+ g.strokeStyle='rgba(20,12,5,.7)';g.lineWidth=1.6;
+ g.strokeRect(X0,y-52,X1-X0,8);g.strokeRect(X0,y-30,X1-X0,8);
+ /* facklor + fanor med jämna mellanrum */
+ for(let x=X0+90;x<X1-40;x+=180){
+  g.fillStyle='#3a2a1a';g.fillRect(x-2,y-86,4,20);
+  const fl=1+Math.sin(tm*9+x)*.2;
+  g.fillStyle='#e86a1e';g.beginPath();
+  g.ellipse(x,y-92*fl,6,10*fl,0,0,7);g.fill();
+  g.fillStyle='#ffc93a';g.beginPath();
+  g.ellipse(x,y-90*fl,3,6*fl,0,0,7);g.fill();
+ }
+ for(let x=X0+180;x<X1-60;x+=360){
+  g.fillStyle='#7a2e2e';g.beginPath();
+  g.moveTo(x,y-78);g.lineTo(x+34,y-72);g.lineTo(x,y-60);
+  g.closePath();g.fill();
+  g.strokeStyle='rgba(20,12,5,.7)';g.stroke();
+ }
+ g.restore();
+}
+function drawWallV(tx,y0,y1,tm){
+ const x=tx*T,Y0=y0*T,Y1=(y1+1)*T;
+ g.save();
+ g.fillStyle='rgba(0,0,0,.3)';g.fillRect(x-4,Y0,44,Y1-Y0);
+ g.fillStyle='#5d5f58';g.fillRect(x+2,Y0,34,Y1-Y0);
+ for(let y=Y0;y<Y1;y+=15){
+  g.fillStyle=((y/15|0)%2)?'#6e5234':'#7d5f3c';
+  g.fillRect(x+4,y,30,13);
+  g.strokeStyle='rgba(30,18,8,.65)';g.lineWidth=1.4;
+  g.strokeRect(x+4,y,30,13);
+  g.beginPath();g.moveTo(x+4,y);g.lineTo(x+19,y-9);
+  g.lineTo(x+34,y);g.closePath();g.fill();g.stroke();
+ }
+ g.fillStyle='#543e26';g.fillRect(x+12,Y0,7,Y1-Y0);
+ g.restore();
+}
+function drawTower(cx,ty,tm){
+ const x=cx*T,y=(ty+1)*T;
+ g.save();g.translate(x,y);
+ g.fillStyle='rgba(0,0,0,.32)';g.beginPath();
+ g.ellipse(0,2,44,11,0,0,7);g.fill();
+ g.fillStyle='#5d5f58';g.fillRect(-34,-20,68,20);
+ for(let i=-2;i<=2;i++){
+  g.fillStyle=i%2?'#6e5234':'#7d5f3c';
+  g.fillRect(i*14-7,-104,13,88);
+  g.beginPath();g.moveTo(i*14-7,-104);g.lineTo(i*14,-116);
+  g.lineTo(i*14+6,-104);g.closePath();g.fill();
+ }
+ g.fillStyle='#543e26';g.fillRect(-38,-78,76,9);
+ g.fillRect(-38,-44,76,9);
+ /* plattform + tak */
+ g.fillStyle='#7a6248';g.fillRect(-42,-112,84,10);
+ g.fillStyle='#4a3a2a';g.beginPath();
+ g.moveTo(-48,-112);g.lineTo(0,-148);g.lineTo(48,-112);
+ g.closePath();g.fill();
+ g.strokeStyle='rgba(20,12,5,.8)';g.lineWidth=2;g.stroke();
+ /* fana + fackla: vaktkänsla */
+ g.strokeStyle='#3a2a1a';g.lineWidth=3;
+ g.beginPath();g.moveTo(0,-148);g.lineTo(0,-172);g.stroke();
+ g.fillStyle='#93393a';g.beginPath();
+ g.moveTo(0,-172);g.lineTo(30+Math.sin(tm*4+cx)*3,-165);
+ g.lineTo(0,-156);g.closePath();g.fill();
+ const fl=1+Math.sin(tm*9+cx)*.2;
+ g.fillStyle='#e86a1e';g.beginPath();
+ g.ellipse(-30,-96*fl,6,10*fl,0,0,7);g.fill();
+ g.fillStyle='#ffc93a';g.beginPath();
+ g.ellipse(-30,-94*fl,3,6*fl,0,0,7);g.fill();
+ g.restore();
+}
+function drawStruct(st,tm,part){
+ const X=st.x0*T,Y=st.y0*T,W=(st.x1-st.x0+1)*T,H=(st.y1-st.y0+1)*T;
+ const base=Y+H,inside=insideStruct(st);
+ g.save();
+ /* golv (egen entitet under figurer/sangar) */
+ if(part!=='upper'){
+ g.fillStyle=st.k==='talt'?'rgba(96,84,58,.85)':'#7d6244';
+ g.fillRect(X+6,Y+18,W-12,H-18);
+ g.strokeStyle='rgba(40,26,14,.5)';g.lineWidth=1.4;
+ for(let x=X+6;x<X+W-6;x+=24){
+  g.beginPath();g.moveTo(x,Y+18);g.lineTo(x,base);g.stroke()}
+ }
+ if(part==='floor'){g.restore();return}
+ if(st.k==='talt'||st.k==='kur'){
+  /* tältduk: A-ram, öppen front söderut, tonar när man är inne */
+  g.globalAlpha=inside?.22:.96;
+  const cx=X+W/2,top=Y-58;
+  g.fillStyle=st.k==='kur'?'#5e6a4e':'#8a7a52';
+  g.beginPath();g.moveTo(X-8,base);g.lineTo(cx,top);
+  g.lineTo(X+W+8,base);g.lineTo(X+W-26,base);
+  g.lineTo(cx,top+34);g.lineTo(X+26,base);g.closePath();g.fill();
+  g.strokeStyle='rgba(40,30,16,.8)';g.lineWidth=2.4;g.stroke();
+  g.strokeStyle='rgba(60,48,28,.55)';g.lineWidth=2;
+  for(let i=1;i<4;i++){g.beginPath();
+   g.moveTo(X-8+(W+16)*i/4,base-((W+16)*i/4)*(58+ (base-top-58))/(W/2+8)*0+ (base-top)*0);
+   g.lineTo(cx,top);g.stroke()}
+  /* mörk öppning */
+  g.fillStyle='rgba(16,12,8,.88)';g.beginPath();
+  g.moveTo(cx-34,base);g.lineTo(cx,top+40);g.lineTo(cx+34,base);
+  g.closePath();g.fill();
+  g.globalAlpha=1;
+  /* pålar + rep */
+  g.strokeStyle='#4a3822';g.lineWidth=3;
+  g.beginPath();g.moveTo(cx,top);g.lineTo(cx,top-16);g.stroke();
+ }else{
+  /* byggnad: väggar + sadeltak, taket tonar när man är inne */
+  g.fillStyle='#8a6f4c';g.fillRect(X,Y+6,12,H-6);
+  g.fillRect(X+W-12,Y+6,12,H-6);
+  g.fillStyle='#967a54';g.fillRect(X,Y-26,W,34);
+  g.strokeStyle='rgba(40,26,14,.65)';g.lineWidth=2;
+  g.strokeRect(X,Y-26,W,34);
+  for(let x=X+18;x<X+W-10;x+=30){
+   g.fillStyle='#ffd98a';g.fillRect(x,Y-18,17,20);
+   g.strokeStyle='#5e4630';g.strokeRect(x,Y-18,17,20);
+   g.beginPath();g.moveTo(x+8,Y-18);g.lineTo(x+8,Y+2);g.stroke();
+  }
+  g.globalAlpha=inside?.16:.97;
+  g.fillStyle='#5e4630';g.beginPath();
+  g.moveTo(X-16,Y-22);g.lineTo(X+W/2,Y-86);
+  g.lineTo(X+W+16,Y-22);g.lineTo(X+W-8,Y-8);
+  g.lineTo(X+W/2,Y-62);g.lineTo(X+8,Y-8);g.closePath();g.fill();
+  g.strokeStyle='rgba(24,15,7,.85)';g.lineWidth=2.6;g.stroke();
+  g.strokeStyle='rgba(0,0,0,.3)';g.lineWidth=2;
+  for(let i=1;i<5;i++){const t=i/5;
+   g.beginPath();
+   g.moveTo(X-16+(W/2+16)*t,Y-22-64*t);
+   g.lineTo(X+8+(W/2-8)*t,Y-8-54*t);g.stroke();
+   g.beginPath();
+   g.moveTo(X+W+16-(W/2+16)*t,Y-22-64*t);
+   g.lineTo(X+W-8-(W/2-8)*t,Y-8-54*t);g.stroke()}
+  g.globalAlpha=1;
+  /* söderfasad: vägg med fönster, tonar när man är inne */
+  g.globalAlpha=inside?.16:.97;
+  g.fillStyle='#967a54';g.fillRect(X,base-74,W,74);
+  g.strokeStyle='rgba(40,26,14,.7)';g.lineWidth=2;
+  g.strokeRect(X,base-74,W,74);
+  g.fillStyle='#7d6244';g.fillRect(X,base-74,W,10);
+  for(let x=X+20;x<X+W-24;x+=44){
+   if(Math.abs(x+11-(X+W/2))<40)continue;
+   g.fillStyle='#ffd98a';g.fillRect(x,base-58,22,26);
+   g.strokeStyle='#5e4630';g.strokeRect(x,base-58,22,26);
+   g.beginPath();g.moveTo(x+11,base-58);g.lineTo(x+11,base-32);g.stroke();
+  }
+  g.globalAlpha=1;
+  /* dörröppning söder mitten */
+  const dx=X+W/2;
+  g.fillStyle='rgba(20,14,9,.9)';g.fillRect(dx-24,base-62,48,62);
+  g.strokeStyle='#4a3420';g.lineWidth=3;g.strokeRect(dx-24,base-62,48,62);
+ }
+ /* skylt */
+ g.font='700 12px system-ui';g.textAlign='center';
+ const label=st.n,tw=g.measureText(label).width+16;
+ g.fillStyle='rgba(12,10,7,.82)';
+ g.beginPath();
+ if(g.roundRect)g.roundRect(X+W/2-tw/2,base+4,tw,19,8);
+ else g.rect(X+W/2-tw/2,base+4,tw,19);
+ g.fill();g.fillStyle='#ffe9c4';g.fillText(label,X+W/2,base+17);
+ g.restore();
+}
+try{const _ve64=v6Ents;v6Ents=function(ents,vis,tm){
+ const r=_ve64.apply(this,arguments);
+ try{if(typeof Z!=='undefined'&&Z&&Z.z==='norrhamn'){
+  applyStructCollision();
+  /* grusväg port -> tron */
+  if(vis({x:416.5*T,y:356*T},1100))
+   ents.push({y:290*T,d:()=>{
+    g.save();g.fillStyle='rgba(122,104,76,.75)';
+    g.fillRect(414.6*T,326*T,3.8*T,34*T);
+    g.fillStyle='rgba(90,76,54,.6)';
+    for(let y=328;y<358;y+=3)g.fillRect(415.1*T,y*T,2.8*T,5);
+    g.restore()}});
+  /* muren: bitar för y-sortering + culling, hela vägen till porten */
+  const wallH=(x0,x1,ty)=>{
+   for(let x=x0;x<x1;x+=8){
+    const xe=Math.min(x+8,x1);
+    if(vis({x:(x+xe)/2*T,y:ty*T},1000))
+     ents.push({y:(ty+1)*T+4,d:(()=>{const a=x,b=xe;
+      return()=>drawWallH(a,b,ty,tm)})()});
+   }};
+  const wallV=(tx,y0,y1)=>{
+   for(let y=y0;y<y1;y+=8){
+    const ye=Math.min(y+8,y1);
+    if(vis({x:tx*T,y:(y+ye)/2*T},1000))
+     ents.push({y:(ye+1)*T,d:(()=>{const a=y,b=ye;
+      return()=>drawWallV(tx,a,b,tm)})()});
+   }};
+  wallH(386,414.6,356);          /* söder vänster, fram till porttornet */
+  wallH(418.4,447,356);          /* söder höger, fram till porttornet */
+  wallH(386,447,296);            /* norr */
+  wallV(386,296,356);            /* väster */
+  wallV(446,296,356);            /* öster */
+  if(vis({x:414.6*T,y:356*T},1000))
+   ents.push({y:357*T+6,d:()=>drawTower(414.6,356,tm)});
+  if(vis({x:418.4*T,y:356*T},1000))
+   ents.push({y:357*T+6,d:()=>drawTower(418.4,356,tm)});
+  for(const st of STRUCTS){
+   const cx=(st.x0+st.x1+1)/2*T,base=(st.y1+1)*T;
+   if(vis({x:cx,y:base},1000)){
+    ents.push({y:st.y0*T-400,d:(()=>{const s2=st;
+     return()=>drawStruct(s2,tm,'floor')})()});
+    ents.push({y:base+8,d:(()=>{const s2=st;
+     return()=>drawStruct(s2,tm,'upper')})()});
+   }
+  }
+ }}catch(e){}
+ return r}}catch(e){}
+window.SL64={structs:STRUCTS.map(s=>s.n),
+ wall:{south:[386,414.6,418.4,447],gate:[415,418]},
+ inside:n=>{const st=STRUCTS.find(s=>s.n===n);
+  return st?insideStruct(st):null}};
 })();

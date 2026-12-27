@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 63,
- "version": 63,
- "label": "v63 — Dubbla fönsterkoner, glas tonar bort, pistol-aim, svajigt sikte",
- "note": "Robin: två fönster bredvid varandra ger insyn i båda, fönstret tonar bort vid insyn, pistol siktar/skjuter som pilbåge (R2/L2/Kryss), svårare sikte hungrig/skadad."
+ "v": 64,
+ "version": 64,
+ "label": "v64 — Kolonimur fram till porten + byggnader och tält inne i kolonin",
+ "note": "Robin: porten hängde ensam utan mur. Nu synlig palisadmur hela vägen fram till porttornen båda sidor + runt kolonin, och inne sovhus/långhus/verkstad/förråd + sjukstuga/handelsbod/koktält/vaktkurer som kolonisterna använder."
 }
