@@ -5149,6 +5149,16 @@ function lindWin(x,y,w,h,S,lit){
  for(let k=0;k<5;k++){g.fillStyle='#4a7a3a';g.beginPath();g.arc(x+4+k*(w-8)/4,y+h+2,5,0,7);g.fill();
   g.fillStyle=cols[k%4];g.beginPath();g.arc(x+4+k*(w-8)/4,y+h-1,3,0,7);g.fill()}
 }
+/* v61 (Robin): fasadens markfönster ÄR de logiska fönstren
+   (w1 väster, w0 söder, w2 öster) — samma rektangel används av
+   fasadritningen, insynskonen och gardin/barrikad-overlayn i
+   sista-ljuset.js, så öppningen sitter exakt på ritade fönstret. */
+function slWinRect(x0,y0,w,h,sc,key){
+ const base=(y0+h)*T+8;
+ const wy=base-118*Math.min(sc||1,1.15);
+ const cx=key==='w1'?(x0+.5)*T:key==='w2'?(x0+w-.5)*T:(x0+1.5)*T;
+ return{x:cx-18,y:wy,w:36,h:46};
+}
 function lindHouse(i,tm){
  const H0=LIND_HOUSES[i],S=LIND_STYLE[i];
  const x=H0[0]*T-8,wd=H0[2]*T+16,base=(H0[1]+H0[3])*T+8,sc=S.sc||1,
@@ -5191,8 +5201,9 @@ function lindHouse(i,tm){
   lindWin(x+wd*.80-34,(wy1+wy2)/2,34,42,S,!S.dead)}
  lindWin(x+wd*.14,wy1,34,42,S,!S.dead);
  lindWin(x+wd*.80-34,wy1,34,42,S,!S.dead);
- lindWin(x+wd*.13,wy2,36,46,S,!S.dead);
- lindWin(x+wd*.81-36,wy2,36,46,S,!S.dead);
+ for(const wk of['w1','w0','w2']){
+  const wr=slWinRect(H0[0],H0[1],H0[2],H0[3],sc,wk);
+  lindWin(wr.x,wr.y,wr.w,wr.h,S,!S.dead)}
  const dx=cx-24,dw=48,dh=86,dy=base-dh;
  g.fillStyle='#fff6e0';g.beginPath();g.moveTo(dx-5,base);g.lineTo(dx-5,dy+18);
  g.quadraticCurveTo(cx,dy-16,dx+dw+5,dy+18);g.lineTo(dx+dw+5,base);g.closePath();g.fill();

@@ -1,3 +1,11 @@
+## v61 — 2026-12-27 (Muse/Baxter) · FÖNSTERKONENS ÖPPNING EXAKT PÅ FASADENS RITADE FÖNSTER
+- Robin (skärmbild efter v60): "fönstren som dyker upp matchar ej med faktiska fönstren. Konens öppning ska sitta exakt på det ritade fönstret i fasaden, samma plats/storlek, alla hus/riktningar."
+- Rotorsak: fasaden (lindHouse) ritade dekorativa fönster på egna platser, medan insynskonen/gardin/barrikad-overlayn ritade fönster på tile-positioner (söder/väster/öster) — två olika fönsteruppsättningar på samma hus.
+- Nu en gemensam geometri (slWinRect i 11-start.js): fasadens tre markfönster ÄR de logiska fönstren w1 väster / w0 söder / w2 öster (36x46, markplan), och fasadritning, konens öppning (kanten mot spelaren: underkant söder, vänsterkant väster, högerkant öster), gardin, plankor och krossat glas använder exakt samma rektangel. Konen når ~2 rutor in så skenet stannar på väggen i stället för att klättra över taket, och klipps fortfarande till interiören (v60). Dörr-overlayn (öppen/stängd/plankor) flyttad exakt på fasadens ritade dörr. Nära-kravet (~1 ruta), ingen kon genom dörr, gardin/barrikad blockerar — allt från v60 orört.
+- Test headless mobil 844x390, FAILS [], inga pageerrors: villa söder/väster/öster var för sig = 1 kon, konpolygonens öppningspunkter exakt på fasadfönstrets kant, kon klippt till interiören; långt från fönstret och öppen dörr = 0 koner; svep alla 182 hus = 3 fasadfönster 36x46 var. Skärmbilder villa söder/väster/öster + test i ~/workspace/sista-ljuset-v61/.
+- Obevisat: Robins iPhone-känsla för konens djup/ljus, riktig multiplayer.
+- Filer: js/11-start.js (slWinRect + fasadfönster), js/sista-ljuset.js, js/10-v11.js (BUILD 61), index.html (?v=61), version.json, LOGG.md. Inga nya Firebase-regler, Spark.
+
 ## v60 — 2026-12-27 (Muse/Baxter) · FÖNSTERKON BARA NÄRA, SKENET KLIPPT, INGEN KON GENOM DÖRR
 - Robin (två skärmbilder efter v59): "Man måste stå nära fönstret. Inte som på bild 2" + "Bild 1 'skenet' går utanför huset och det bör den ej göra" + "dörren ska det ej fungera på. Ingen kon genom öppen dörr, bara fönster. Öppen dörr visar bara dörröppningen som vanligt, ingen insynskon."
 - Rotorsaker i v59: konen tilläts på 150 px avstånd (~3 rutor) från fönstret, och konpolygonen förlängdes 900 px utan klippning så det varma skenet/mörkerhålet ritades utanför husets väggar.

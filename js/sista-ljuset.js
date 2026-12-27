@@ -13371,14 +13371,19 @@ function sl44DrawHouse(i,tm){
  g.restore(); /* v59: kon-klipp slut */
  } /* reveal slut; fönster/dörr/plankor ritas alltid */
  const e=sl27House(i);
+ /* v61: fönster/gardin/plankor exakt på fasadens ritade fönster
+    (slWinRect i 11-start.js, samma plats/storlek som lindWin) */
+ const sc61=(STYLES[H.kind]||STYLES.villa).sc||1;
  for(const win of H.wins){
-  const wx=(win.tx+.5)*T,wy=(win.ty+.5)*T;
+  const wr=slWinRect(H.x0,H.y0,H.w,H.h,sc61,win.key);
+  const wx=wr.x+wr.w/2,wy=wr.y+wr.h/2;
   const broken=!!SL2.winBroken44[i+':'+win.key];
   g.fillStyle=broken?'#14100c':'#3a4450';
-  g.fillRect(wx-17,wy-21,34,42);
-  g.strokeStyle='#6b4a2e';g.lineWidth=3;g.strokeRect(wx-17,wy-21,34,42);
-  if(!broken){g.beginPath();g.moveTo(wx,wy-21);
-   g.lineTo(wx,wy+21);g.stroke();
+  g.fillRect(wr.x,wr.y,wr.w,wr.h);
+  g.strokeStyle='#6b4a2e';g.lineWidth=3;g.strokeRect(wr.x,wr.y,wr.w,wr.h);
+  if(!broken){g.beginPath();g.moveTo(wx,wr.y);
+   g.lineTo(wx,wr.y+wr.h);g.stroke();
+   g.beginPath();g.moveTo(wr.x,wy);g.lineTo(wr.x+wr.w,wy);g.stroke();
    g.strokeStyle='rgba(210,235,255,.5)';g.lineWidth=2;
    g.beginPath();g.moveTo(wx-12,wy+14);g.lineTo(wx+4,wy-16);g.stroke()}
   else{g.strokeStyle='rgba(210,235,255,.8)';g.lineWidth=1.6;
@@ -13386,35 +13391,37 @@ function sl44DrawHouse(i,tm){
     g.beginPath();g.moveTo(wx,wy);
     g.lineTo(wx+Math.cos(a)*15,wy+Math.sin(a)*19);g.stroke()}}
   if(e.curt[win.key]){g.fillStyle='rgba(207,196,174,.92)';
-   g.fillRect(wx-16,wy-20,32,40);
+   g.fillRect(wr.x+2,wr.y+2,wr.w-4,wr.h-4);
    g.strokeStyle='rgba(90,80,60,.6)';g.lineWidth=2;
-   for(let k=-1;k<=1;k++){g.beginPath();g.moveTo(wx+k*10,wy-20);
-    g.lineTo(wx+k*10,wy+20);g.stroke()}}
+   for(let k=-1;k<=1;k++){g.beginPath();g.moveTo(wx+k*10,wr.y+2);
+    g.lineTo(wx+k*10,wr.y+wr.h-2);g.stroke()}}
   const pl=e.barr[win.key]|0;
   for(let k=0;k<pl;k++){g.fillStyle='#8a6a44';
-   g.fillRect(wx-22,wy-16+k*13,44,9);
+   g.fillRect(wr.x-5,wr.y+6+k*13,wr.w+10,9);
    g.strokeStyle='rgba(20,11,6,.7)';g.lineWidth=1.4;
-   g.strokeRect(wx-22,wy-16+k*13,44,9)}
+   g.strokeRect(wr.x-5,wr.y+6+k*13,wr.w+10,9)}
  }
- /* dörren */
+ /* dörren: exakt på fasadens ritade dörr (v61, samma plats/storlek) */
+ const dcx=(H.x0+H.w/2)*T,dbase=(H.y0+H.h)*T+8;
+ const ddx=dcx-24,ddy=dbase-86;
  if(sl44Open(i)&&!(e.barr.door>0)){
-  g.fillStyle='#2a1c10';g.fillRect(dp.x-19,dp.y-24,38,48);
-  g.save();g.translate(dp.x-19,dp.y+24);g.rotate(-.9);
+  g.fillStyle='#2a1c10';g.fillRect(ddx,ddy,48,86);
+  g.save();g.translate(ddx,dbase);g.rotate(-.9);
   g.fillStyle=(STYLES[H.kind]||STYLES.villa).door;
-  g.fillRect(0,-48,36,48);g.restore();
+  g.fillRect(0,-86,46,86);g.restore();
  }else{
   g.fillStyle=(STYLES[H.kind]||STYLES.villa).door;
-  g.fillRect(dp.x-19,dp.y-24,38,48);
+  g.fillRect(ddx,ddy,48,86);
   g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=2;
-  for(let k=1;k<3;k++){g.beginPath();g.moveTo(dp.x-19+k*13,dp.y-24);
-   g.lineTo(dp.x-19+k*13,dp.y+24);g.stroke()}
+  for(let k=1;k<4;k++){g.beginPath();g.moveTo(ddx+k*12,ddy);
+   g.lineTo(ddx+k*12,dbase);g.stroke()}
   g.fillStyle='#ffd34d';g.beginPath();
-  g.arc(dp.x+12,dp.y,3.5,0,7);g.fill();
+  g.arc(ddx+38,dbase-42,4,0,7);g.fill();
  }
  for(let k=0;k<(e.barr.door|0);k++){g.fillStyle='#8a6a44';
-  g.fillRect(dp.x-24,dp.y-17+k*14,48,9);
+  g.fillRect(ddx-4,ddy+12+k*22,56,10);
   g.strokeStyle='rgba(20,11,6,.7)';g.lineWidth=1.4;
-  g.strokeRect(dp.x-24,dp.y-17+k*14,48,9)}
+  g.strokeRect(ddx-4,ddy+12+k*22,56,10)}
  /* förrådslådan vid norrväggen i baser (v59: bara inne/i konen) */
  try{
   if(!inside&&!sl59PointVisible(sl44Stations(i).store.x*T,sl44Stations(i).store.y*T))throw 0;
@@ -13843,7 +13850,10 @@ function sl59Openings(i){
   if(e.curt[win.key])continue;              /* gardin blockerar */
   if((e.barr[win.key]|0)>0)continue;        /* barrikad blockerar */
   const side=win.key==='w1'?'vast':win.key==='w2'?'ost':'soder';
-  out.push({x:(win.tx+.5)*T,y:(win.ty+.5)*T,side,key:win.key,half:17});
+  const sc=(STYLES[H.kind]||STYLES.villa).sc||1;
+  const rect=typeof slWinRect==='function'
+   ?slWinRect(H.x0,H.y0,H.w,H.h,sc,win.key):null;
+  out.push({x:(win.tx+.5)*T,y:(win.ty+.5)*T,side,key:win.key,half:17,rect});
  }
  /* v60 (Robin): dörren ger INGEN insynskon, bara fönster.
     Öppen dörr visar bara dörröppningen som vanligt. */
@@ -13885,13 +13895,24 @@ function sl59Cones(i){
    if(o.side==='soder'&&P.y<o.y+6)continue;
    if(o.side==='vast'&&P.x>o.x-6)continue;
    if(o.side==='ost'&&P.x<o.x+6)continue;
-   /* öppningens kanter vinkelrätt mot väggen */
-   const ex=o.side==='soder'?o.half:0,ey=o.side==='soder'?0:o.half;
-   const a={x:o.x-ex,y:o.y-ey},b={x:o.x+ex,y:o.y+ey};
+   /* v61: konens öppning exakt på fasadens ritade fönster —
+      kanten mot spelaren (söder=underkant, väster=vänsterkant,
+      öster=högerkant), samma plats/storlek som lindWin ritar */
+   let a,b;
+   if(o.rect){const r=o.rect;
+    if(o.side==='soder'){a={x:r.x,y:r.y+r.h};b={x:r.x+r.w,y:r.y+r.h}}
+    else if(o.side==='vast'){a={x:r.x,y:r.y};b={x:r.x,y:r.y+r.h}}
+    else{a={x:r.x+r.w,y:r.y};b={x:r.x+r.w,y:r.y+r.h}}
+   }else{
+    const ex=o.side==='soder'?o.half:0,ey=o.side==='soder'?0:o.half;
+    a={x:o.x-ex,y:o.y-ey};b={x:o.x+ex,y:o.y+ey};
+   }
    /* strålar spelare->kant förlängda långt in i huset */
+   /* v61: konen når ~2 rutor in, så skenet stannar på väggen
+      och klättrar inte upp över taket i fasadvyn */
    const ext=pt=>{
     const vx=pt.x-P.x,vy=pt.y-P.y,L=Math.hypot(vx,vy)||1;
-    return{x:pt.x+vx/L*900,y:pt.y+vy/L*900}};
+    return{x:pt.x+vx/L*2*T,y:pt.y+vy/L*2*T}};
    /* v60: skenet/konen klipps till husets interiör, aldrig utanför väggarna */
    const clipped=sl59ClipRect([a,b,ext(b),ext(a)],
     H.x0*T,H.y0*T,(H.x0+H.w)*T,(H.y0+H.h)*T);
@@ -13921,7 +13942,8 @@ function sl59PointVisible(x,y){
 }
 window.SL59={cones:i=>sl59Cones(i).length,polys:i=>sl59Cones(i),
  visible:(x,y)=>sl59PointVisible(x,y),
- openings:i=>sl59Openings(i).map(o=>o.key)};
+ openings:i=>sl59Openings(i).map(o=>o.key),
+ rects:i=>sl59Openings(i).map(o=>({key:o.key,rect:o.rect}))};
 try{const _dc59=slzDrawCorpse;slzDrawCorpse=function(c,now){
  if(c&&!sl59PointVisible(c.x,c.y))return;
  return _dc59.apply(this,arguments)}}catch(e){}
