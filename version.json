@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 67,
- "version": 67,
- "label": "v67 — Inga osynliga väggar bakom hus: fasaden tonar när jeepen är bakom",
- "note": "Robin körde in i osynliga väggar bakom hus med jeepen. Fasaden/taket gömde jeepen och norrväggen — nu tonar huset när man är bakom så man ser jeepen och exakt var väggen är."
+ "v": 68,
+ "version": 68,
+ "label": "v68 — Zombieljud i Walking Dead-stil: gutturala stön, gurgel, släpande steg, kör",
+ "note": "Robin: zombie ljud liknande Walking Dead. Egen proceduralsyntes, inga samplingar: våt guttural botten under stönen + släpande steg, ovanpå stön/andning/käkklick/kör/positionsljud."
 }

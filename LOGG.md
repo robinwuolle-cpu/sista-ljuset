@@ -1,3 +1,11 @@
+## v68 — 2026-12-27 (Muse/Baxter) · ZOMBIELJUD WALKING DEAD-STIL (EGEN SYNTES)
+- Robin: zombie ljud liknande Walking Dead. Egen proceduralsyntes i den stilen, inga samplingar/IP.
+- Fanns sedan v15: låga stön (två detunade sågtänder, formantfilter, distortion, pitchfall), hes andning (filtrerat brus), käkklick, kör (fler zombies = fler röster i lager, mörkare), hjärtslag omringad, positionsljud pan/avstånd, mastertak mot klippning, SETG.sfx + iOS-tryck respekteras.
+- Nytt i v68: våt guttural botten under varje stön — sub-muller en oktav under (bröstkorg) + gurglingsbrus genom vandrande smalt bandpass med hackad AM (bubblor i halsen), samma pan/avstånd som rösten, följer stönens made-räknare. Släpande steg: hasande brus-svep neråt + dov fotduns från rörliga zombies inom 620 px, takt 0,85-1,4 s per zombie, pan/avstånd, tak 4 samtidiga så kören inte blir gröt.
+- Test headless mobil 844x390 ljudväg, FAILS [], inga pageerrors: 6 aggro-zombies runt spelaren 6 s — AC running efter tryck, 12 stön (kör), 12 våta bottnar, 3 släpande steg, 6 samtidiga röster, mastervolym 0,91. Skärmbild + test i ~/workspace/sista-ljuset-v68/.
+- Obevisat: hur det låter i Robins iPhone-högtalare/hörlurar — volym/balans stön mot steg är hans öra som avgör.
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 68), index.html (?v=68), version.json, LOGG.md. Inga nya Firebase-regler, Spark.
+
 ## v67 — 2026-12-27 (Muse/Baxter) · INGA OSYNLIGA VÄGGAR BAKOM HUS (FASAD TONAR BAKOM)
 - Robin: ibland bakom hus kör man in i osynliga väggar med jeepen.
 - Rotorsak: kollisionen i sig är exakt husets fotavtryck (svep alla 182 hus: 0 blocked-punkter strax utanför fotavtrycket N/S/V/Ö), men fasaden/taket ritas 340*sc px uppåt från basen och var opak ute sedan v59 — bakom huset gömdes jeepen helt av fasaden och norrväggens kant (fotavtryckets norrkant) syntes inte alls, så träff mot husets hörn/sida kändes som osynlig vägg. occludes-räkningen fanns kvar men användes inte.

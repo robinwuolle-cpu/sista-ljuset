@@ -15543,3 +15543,133 @@ window.SL64={structs:STRUCTS.map(s=>s.n),
  inside:n=>{const st=STRUCTS.find(s=>s.n===n);
   return st?insideStruct(st):null}};
 })();
+
+/* ===== v68 · ZOMBIELJUD I WALKING DEAD-STIL (Robin, egen syntes,
+   inga samplingar/IP): låga gutturala stön, hesa andningar,
+   gurgling, käkklick (v15), kör vid kluster, positionsljud
+   avstånd/riktning — plus det som saknades: släpande steg och
+   våt guttural botten under stönet. Allt proceduralt WebAudio.
+   OBS: slZom/slZomVoice är scoped i v15-sektionen; här används
+   window.SLzomAudio (bus/made) och våta lagret schemaläggs på
+   made-räknaren så det följer varje stön. */
+(function(){
+'use strict';
+const ZM=window.SLzomAudio||{};
+ZM.steps=0;ZM.wet=0;
+function noiseBuf(){
+ if(typeof AUD!=='undefined'&&AUD.nz)return AUD.nz;
+ const b=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);
+ const d=b.getChannelData(0);
+ for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+ return b;
+}
+function outPan(pan){
+ const out=AC.createGain();out.gain.value=0;
+ let dest=out;
+ if(AC.createStereoPanner){const pn=AC.createStereoPanner();
+  pn.pan.value=Math.max(-.85,Math.min(.85,pan));out.connect(pn);dest=pn}
+ dest.connect(ZM.bus);
+ return out;
+}
+/* våt botten under ett stön: sub-muller + gurglingsbrus */
+function wetLayer(m,dist,pan){
+ if(!ZM.bus||(typeof SETG!=='undefined'&&!SETG.sfx))return 0;
+ const t=AC.currentTime+.01,seed=m.slSeed||.5;
+ const base=58+seed*38,dur=1.6+Math.random()*1.4;
+ const vol=Math.max(.012,Math.min(.4,(1-dist/950)*.34));
+ const out=outPan(pan);
+ const sub=AC.createOscillator();sub.type='sine';
+ sub.frequency.setValueAtTime(base*.55,t);
+ sub.frequency.exponentialRampToValueAtTime(base*.38,t+dur);
+ const sg=AC.createGain();sg.gain.value=.55;
+ sub.connect(sg);sg.connect(out);
+ sub.start(t);sub.stop(t+dur+.05);
+ const src=AC.createBufferSource();src.buffer=noiseBuf();src.loop=true;
+ const bp=AC.createBiquadFilter();bp.type='bandpass';bp.Q.value=6;
+ bp.frequency.setValueAtTime(240+seed*180,t);
+ for(let k=1;k<=5;k++)
+  bp.frequency.linearRampToValueAtTime(180+Math.random()*420,t+dur*k/5);
+ const ng=AC.createGain();ng.gain.value=.10;
+ const am=AC.createOscillator();am.type='square';
+ am.frequency.value=6+Math.random()*9;
+ const amg=AC.createGain();amg.gain.value=.16;
+ am.connect(amg);amg.connect(ng.gain);
+ src.connect(bp);bp.connect(ng);ng.connect(out);
+ ng.gain.linearRampToValueAtTime(.20,t+dur*.45);
+ ng.gain.linearRampToValueAtTime(0,t+dur);
+ src.start(t,Math.random());src.stop(t+dur+.05);
+ am.start(t);am.stop(t+dur+.05);
+ out.gain.setValueAtTime(0,t);
+ out.gain.linearRampToValueAtTime(vol,t+dur*.3);
+ out.gain.setValueAtTime(vol,t+dur*.6);
+ out.gain.exponentialRampToValueAtTime(.001,t+dur);
+ ZM.wet++;
+ return 1;
+}
+/* släpande steg: hasande brus-svep + dov duns */
+function stepSound(dist,pan){
+ if(!ZM.bus||(typeof SETG!=='undefined'&&!SETG.sfx))return 0;
+ const t=AC.currentTime+.01;
+ const vol=Math.max(.008,Math.min(.30,(1-dist/620)*.30));
+ const out=outPan(pan);
+ const src=AC.createBufferSource();src.buffer=noiseBuf();src.loop=true;
+ const bp=AC.createBiquadFilter();bp.type='bandpass';bp.Q.value=1.1;
+ bp.frequency.setValueAtTime(420+Math.random()*160,t);
+ bp.frequency.exponentialRampToValueAtTime(150,t+.30);
+ const ng=AC.createGain();ng.gain.setValueAtTime(0,t);
+ ng.gain.linearRampToValueAtTime(.8,t+.07);
+ ng.gain.linearRampToValueAtTime(.25,t+.22);
+ ng.gain.linearRampToValueAtTime(0,t+.34);
+ src.connect(bp);bp.connect(ng);ng.connect(out);
+ src.start(t,Math.random());src.stop(t+.4);
+ const th=AC.createOscillator();th.type='sine';
+ th.frequency.setValueAtTime(72,t);
+ th.frequency.exponentialRampToValueAtTime(40,t+.14);
+ const tg=AC.createGain();tg.gain.setValueAtTime(.5,t);
+ tg.gain.exponentialRampToValueAtTime(.001,t+.16);
+ th.connect(tg);tg.connect(out);
+ th.start(t);th.stop(t+.2);
+ out.gain.setValueAtTime(vol,t);
+ out.gain.setValueAtTime(vol,t+.3);
+ out.gain.exponentialRampToValueAtTime(.001,t+.38);
+ ZM.steps++;
+ return 1;
+}
+let lastMade=0;
+setInterval(()=>{
+ try{
+  if(typeof hero==='undefined'||!hero||typeof P==='undefined'||!P
+   ||P.dead>0||!document.body.classList.contains('playing')
+   ||typeof mobs==='undefined'||typeof AC==='undefined'||!AC
+   ||AC.state==='suspended'||!ZM.bus
+   ||(typeof SETG!=='undefined'&&!SETG.sfx))return;
+  const now=Date.now();
+  const near=mobs.filter(m=>!m.dead&&m.t<=1)
+   .map(m=>({m,d:Math.hypot(m.x-P.x,m.y-P.y)}))
+   .filter(o=>o.d<950).sort((a,b)=>a.d-b.d);
+  /* våt botten följer varje nytt stön (made-räknaren) */
+  if(ZM.made>lastMade&&near.length){
+   const n=Math.min(3,ZM.made-lastMade);
+   for(let k=0;k<n&&k<near.length;k++){
+    const o=near[k];
+    wetLayer(o.m,o.d,Math.max(-.85,Math.min(.85,(o.m.x-P.x)/520)));
+   }
+  }
+  lastMade=ZM.made;
+  /* släpande steg från rörliga zombies inom 620 px */
+  let played=0;
+  for(const o of near.filter(o=>o.d<620).slice(0,10)){
+   const m=o.m;
+   const moved=m.slStepPos?Math.hypot(m.x-m.slStepPos.x,m.y-m.slStepPos.y):0;
+   if(!m.slNextStep)m.slNextStep=now+Math.random()*900;
+   if(now>=m.slNextStep&&moved>6&&played<4){
+    if(stepSound(o.d,Math.max(-.85,Math.min(.85,(m.x-P.x)/520))))played++;
+    m.slNextStep=now+850+Math.random()*550;
+   }
+   m.slStepPos={x:m.x,y:m.y};
+  }
+ }catch(e){}
+},240);
+window.SL68={steps:()=>ZM.steps,wet:()=>ZM.wet,
+ voices:()=>ZM.voices,made:()=>ZM.made,near:()=>ZM.near};
+})();
