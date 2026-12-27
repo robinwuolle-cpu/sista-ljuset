@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 35,
- "version": 35,
- "label": "v35 — ren mitten, text uppe vänster",
- "note": "REN MITTEN (Robin: for mycket text mitt pa skarmen). Meddelanden/inbrott/plundring = liten halvtransparent rad uppe vanster under staplarna, kort text (max ~96 tecken), max ~1,7 s, en i taget, upprepningar tysta i 9 s. Bara grepp/block (kort: Tryck BLOCK!) och dod syns centralt. Skadesiffror sma vid traff (~12 px, kritisk ~15) och tonar snabbt; ord-popupar (KAKEN LOSSNADE/MISS/Knuff/loot) bort. Eget namn/klan over huvudet bort, andras namn och varldsskyltar mindre. Interact-knappen vid attackknappen nere hoger, tyst-avslut-hint liten vid attackknappen, tutorial/vaska-hint ur mitten, chatten diskretare."
+ "v": 36,
+ "version": 36,
+ "label": "v36 — smyg med joystick + droppa saker",
+ "note": "SMYG MED JOYSTICK (Robin 2026-12-27): dra inte hela vagen = hukad smyggang (touch + handkontroll spak analogt), fullt drag = normal gang, PC hall Shift = smyg. Smygknappen/L3/C bort. Analog fart/ljud mellan smyg och gang, hukad figur + liten synradie i smygzonen, tyst avslut bakifran kvar. DROPPA SAKER: Slapp i vaskan lagger saken pa marken, synlig for alla spelare (event/sl36_drops, befintliga regler), vem som helst plockar upp med interact, ligger kvar 2 timmar. Vapen slapps med skick."
 }

@@ -8746,7 +8746,7 @@ function sl28BagCss(){
   +'opacity:.75;text-align:center}';
  document.head.appendChild(st);
 }
-function sl28Row(list,iconEl,title,sub,btnLabel,btnFn,btnAlt,btnDisabled){
+function sl28Row(list,iconEl,title,sub,btnLabel,btnFn,btnAlt,btnDisabled,dropFn){
  const row=document.createElement('div');row.className='sl28Row';
  if(iconEl)row.append(iconEl);
  const tx=document.createElement('div');tx.className='tx';
@@ -8761,6 +8761,13 @@ function sl28Row(list,iconEl,title,sub,btnLabel,btnFn,btnAlt,btnDisabled){
    setTimeout(()=>{if(typeof pnlK!=='undefined'&&pnlK==='inv')renderPnl()},80)};
   row.append(btn);
  }
+ if(dropFn){ /* v36: släpp på marken, synlig för alla */
+  const db=document.createElement('button');db.type='button';
+  db.className='alt';db.textContent='⬇️ Släpp';
+  db.onclick=e=>{e.stopPropagation();dropFn();
+   setTimeout(()=>{if(typeof pnlK!=='undefined'&&pnlK==='inv')renderPnl()},80)};
+  row.append(db);
+ }
  list.append(row);return row;
 }
 function sl28ItemRow(list,k){
@@ -8771,7 +8778,8 @@ function sl28ItemRow(list,k){
  if(k==='cloth')sub+=' · lager '+(SL2.cloth||0)+'/3'+(SL2.clothOn===0?' · av':' · på');
  if(k==='backpack')sub+=' · '+(SL2.backpackOn===0?'av':'på');
  sl28Row(list,slItemIconEl(k,cnt,42),def.n+' ×'+cnt,sub,
-  def.use||null,def.use?()=>slUseItem(k):null);
+  def.use||null,def.use?()=>slUseItem(k):null,false,false,
+  ()=>sl36DropItem(k));
 }
 function sl28BagBuild(){
  sl28BagCss();
@@ -8800,7 +8808,7 @@ function sl28BagBuild(){
  const list=document.createElement('div');list.id='sl28List';
  wrap.append(list);
  const foot=document.createElement('div');foot.id='sl28BagFoot';
- foot.textContent='Flikar: tryck · L1/R1 kontroll · Q/E tangentbord — D-pad + A/X väljer, B/Cirkel stänger';
+ foot.textContent='Flikar: tryck · L1/R1 kontroll · Q/E tangentbord — D-pad + A/X väljer, B/Cirkel stänger · ⬇️ Släpp = på marken för alla';
  wrap.append(foot);
  const empty=t=>{const d=document.createElement('div');
   d.className='sl28Empty';d.textContent=t;list.append(d)};
@@ -8815,7 +8823,8 @@ function sl28BagBuild(){
      it.n+(eq?' · equipad i handen':''),
      'Skick '+Math.round(it.dur==null?100:it.dur)+'% · '+SLWEAPONS[it.slW].d
       +' · slag kostar '+(SL28_COST[it.slW]||10)+' ork',
-     eq?'Av-equipa':'Equip',()=>slEquipWeapon(it.id),eq);
+     eq?'Av-equipa':'Equip',()=>slEquipWeapon(it.id),eq,false,
+     ()=>sl36DropWeapon(it.id));
    }
    for(const k of SL28_CAT.vapenItems)sl28ItemRow(list,k);
   }else if(sl28BagTab==='mat'||sl28BagTab==='medicin'
@@ -10972,5 +10981,318 @@ try{const _tag35=tag;tag=function(x,y,name,col,hp,font){
  return _tag35(x,y,name,col,hp,font);
 }}catch(e){}
 window.SL35={short:sl35Short,hint:sl35Hint};
+
+
+
+/* ===== v36: SMYG MED JOYSTICK + DROPPA SAKER (Robin 2026-12-27) =====
+   1) Smyga styrs av draglängden: drar man INTE joysticken hela
+      vägen (touch + handkontrollens spak, analogt) smyger man
+      hukad; fullt drag = normal gång. PC: håll Shift = smyg.
+      Smygknappen (v34) och L3/C-togglarna är BORTA — farten styr
+      ljudet, som i Zomboid. Analogt: fart och ljud mellan smyg
+      och gång följer draglängden mjukt (ingen tröskel-snap i
+      farten), hukad figur + liten synradie (v34) gäller i
+      smygzonen. Står man stilla hukar man inte.
+   2) Droppa saker: "Släpp" i väskan lägger saken på marken där
+      man står. Synlig för ALLA spelare (event/sl36_drops, samma
+      befintliga Firebase-regler som baser/jeepar — ingen ny
+      publicering, Spark), vem som helst plockar upp med interact
+      (touch + kontroll + tangentbord via findAct). Ligger kvar
+      2 timmar, sedan försvinner den. Vapen släpps med skick. */
+
+/* --- 1. analog smyg --- */
+let sl36Mag=0,sl36Shift=false,sl36SneakAmt=0;
+const SL36_SNEAK_MAX=.62;      /* drag <= 62% = smygzon */
+function sl36InputMag(){
+ /* samma inmatning som motorns update: joy (touch/pad/mus) + tangenter */
+ let mx=0,my=0;
+ try{if(typeof joy!=='undefined'&&joy){mx=joy.dx/56;my=joy.dy/56}}catch(e){}
+ try{
+  if(keys.has('a')||keys.has('arrowleft'))mx-=1;
+  if(keys.has('d')||keys.has('arrowright'))mx+=1;
+  if(keys.has('w')||keys.has('arrowup'))my-=1;
+  if(keys.has('s')||keys.has('arrowdown'))my+=1;
+ }catch(e){}
+ return Math.min(1,Math.hypot(mx,my));
+}
+addEventListener('keydown',e=>{
+ if(e.key==='Shift')sl36Shift=true;
+},true);
+addEventListener('keyup',e=>{
+ if(e.key==='Shift')sl36Shift=false;
+},true);
+addEventListener('blur',()=>{sl36Shift=false});
+/* varje frame före motorns update: sätt smyg-läget från draget.
+   sl34Sneak driver hukad figur, synradie, tyst avslut och
+   ljudgolv (v34) — nu analogt styrd i stället för knapp. */
+try{const _upd36=update;update=function(dt,now){
+ try{
+  const playing=document.body.classList.contains('playing');
+  const inJeep=typeof slInJeep!=='undefined'&&slInJeep>=0;
+  const panel=typeof pnlK!=='undefined'&&!!pnlK;
+  sl36Mag=playing&&!inJeep&&!panel?sl36InputMag():0;
+  const moving=sl36Mag>.12;
+  const sneak=playing&&!inJeep&&P&&P.dead<=0&&moving
+   &&(sl36Shift||sl36Mag<=SL36_SNEAK_MAX);
+  if(sneak!==sl34Sneak){
+   sl34Sneak=sneak;
+   if(sneak&&!sl36Hinted36){sl36Hinted36=1;
+    msg('🤫 Du smyger — dra joysticken fullt för normal gång.')}
+  }
+  /* analog smygstyrka 0..1 för fart/ljud (mjuk övergång) */
+  const target=sneak
+   ?Math.max(.25,Math.min(1,(SL36_SNEAK_MAX-sl36Mag)/.5+.55)):0;
+  sl36SneakAmt+=(target-sl36SneakAmt)*Math.min(1,dt*7);
+  if(Math.abs(target-sl36SneakAmt)<.02)sl36SneakAmt=target;
+ }catch(e){}
+ return _upd36.apply(this,arguments)}}catch(e){}
+let sl36Hinted36=0;
+/* fart: v34:s fasta ×0,42 ersätts av analog kurva. Motorn rör
+   sig med draglängd × 185 × SLmoveMul; i smygzonen kompenserar
+   vi så farten går mjukt ~30→80 px/s genom zonen och vidare
+   upp till 185 vid fullt drag — ingen snap vid gränsen. */
+try{const _ss36=slSurvivalState;slSurvivalState=function(){
+ const warn=_ss36.apply(this,arguments);
+ try{
+  if(sl34Sneak&&!(typeof slInJeep!=='undefined'&&slInJeep>=0)){
+   const mag=Math.max(.13,sl36Mag);
+   /* önskad fartfaktor av 185: smygzonen toppar ~0,43 (80 px/s) */
+   const want=sl36Shift?.42:Math.min(.43,.16+.44*mag);
+   window.SLmoveMul=Math.min(window.SLmoveMul||1,
+    Math.max(.2,want/mag));
+  }
+ }catch(e){}
+ return warn};window.SLsurvival=slSurvivalState}catch(e){}
+/* ljudet följer farten redan (v18-mätaren); i smygzonen hålls
+   golvet nära noll analogt: djupare smyg = tystare */
+setInterval(()=>{
+ try{
+  if(!sl34Sneak)return;
+  const floor=Math.round(16-9*sl36SneakAmt)
+   *(typeof sl34Quality==='function'&&sl34Quality()>1?1.8:1);
+  if(slNoiseBase>floor)slNoiseBase=floor;
+  if(slNoiseLvl>floor&&Date.now()-slNoisePeakT>700)slNoiseLvl=floor;
+ }catch(e){}
+},90);
+/* smygknappen + L3/C bort: knappen döljs för alltid, togglarna
+   neutraliseras (sl34Toggle används internt för avbrott) */
+try{
+ const st36=document.createElement('style');st36.id='sl36Css';
+ st36.textContent='#sl34Sneak{display:none!important}'
+   +'#sl28List .sl28Row button{padding:0 10px}'
+   +'#sl28List .sl28Row{gap:7px}'
+   +'#sl28Bag>#sl28List{min-height:118px!important}';
+ document.head.append(st36);
+ const el=document.getElementById('sl34Sneak');
+ if(el)el.remove();
+}catch(e){}
+try{const _tg36=sl34Toggle;sl34Toggle=function(force){
+ /* bara internt avbrott (slag/skott/jeep/död) får stänga av;
+    påslag sker enbart via joystick/Shift i update-loopen */
+ if(force===false){sl34Sneak=false;return false}
+ return sl34Sneak}}catch(e){}
+
+/* --- 2. droppa saker på marken, synliga för alla --- */
+const SL36_DROP_TTL=2*60*60*1000;   /* ligger kvar 2 timmar */
+let sl36Drops={},sl36DropsUnsub=null,sl36DropsRev=0;
+function sl36DropName(d){
+ if(d.w&&SLWEAPONS[d.w])return SLWEAPONS[d.w].n;
+ const def=SLITEMS[d.k];
+ return def?def.n:d.k;
+}
+function sl36CleanDrops(map){
+ const out={},now=Date.now();
+ for(const id in (map||{})){
+  const d=map[id];if(!d||typeof d!=='object')continue;
+  if(!d.w&&!SLITEM_COUNTER[d.k])continue;
+  if(d.w&&!SLWEAPONS[d.w])continue;
+  if(now-(+d.t||0)>SL36_DROP_TTL)continue;      /* för gammal */
+  out[id]={k:String(d.k||''),w:d.w?String(d.w):'',
+   amt:Math.max(1,Math.min(999,d.amt|0||1)),
+   dur:Math.max(1,Math.min(100,+d.dur||100)),
+   x:+d.x||0,y:+d.y||0,z:String(d.z||'lindbyn').slice(0,24),
+   t:+d.t||now,by:String(d.by||'').slice(0,16)};
+ }
+ /* tak: behåll de 120 nyaste så dokumentet inte växer obegränsat */
+ const ids=Object.keys(out).sort((a,b)=>out[b].t-out[a].t);
+ for(const id of ids.slice(120))delete out[id];
+ return out;
+}
+async function sl36PushDrops(){
+ const d=typeof sl25Db==='function'?sl25Db():null;
+ sl36Drops=sl36CleanDrops(sl36Drops);
+ if(!d){ /* offline/gäst utan db: spara lokalt, syns ändå för en själv */
+  try{SL2.drops36=sl36Drops;saveSL()}catch(e){}
+  return false}
+ try{
+  /* set(), inte update(): bryggans update deep-mergar objekt,
+     så bortplockade drops skulle aldrig försvinna ur dokumentet */
+  const rev=Date.now();sl36DropsRev=Math.max(sl36DropsRev,rev);
+  await d.doc('event/sl36_drops')
+   .set({drops:sl36Drops,by:uid,rev});
+  return true;
+ }catch(e){return false}
+}
+function sl36SubscribeDrops(){
+ const d=typeof sl25Db==='function'?sl25Db():null;
+ if(!d){
+  try{if(SL2.drops36&&!Object.keys(sl36Drops).length)
+   sl36Drops=sl36CleanDrops(SL2.drops36)}catch(e){}
+  return;
+ }
+ if(sl36DropsUnsub)return;
+ sl36DropsUnsub=d.doc('event/sl36_drops').onSnapshot(s=>{
+  const data=s&&s.exists?s.data()||{}:{};
+  if(data.rev&&data.rev<sl36DropsRev)return;
+  if(data.rev)sl36DropsRev=data.rev;
+  sl36Drops=sl36CleanDrops(data.drops||{});
+ },()=>{});
+}
+setInterval(()=>{try{sl36SubscribeDrops()}catch(e){}},2500);
+function sl36DropPos(){
+ /* framför fötterna, lite åt sidan så den inte göms under figuren */
+ const a=(P&&P.face)||0;
+ return{x:Math.round(P.x+Math.cos(a)*30+(Math.random()-.5)*14),
+        y:Math.round(P.y+Math.sin(a)*22+10+(Math.random()-.5)*10),
+        z:(typeof Z!=='undefined'&&Z&&Z.z)||'lindbyn'};
+}
+function sl36AddDrop(d){
+ const id='d'+Date.now().toString(36)
+  +Math.random().toString(36).slice(2,8);
+ sl36Drops[id]=Object.assign(sl36DropPos(),
+  {t:Date.now(),by:typeof sl25Name==='function'?sl25Name():''},d);
+ sl36PushDrops();
+ return id;
+}
+/* släpp en sak-sort ur väskan (en i taget; stapeln minskar) */
+function sl36DropItem(k){
+ const c=SLITEM_COUNTER[k];if(!c)return false;
+ if((SL2[c]|0)<=0)return false;
+ if(typeof slInJeep!=='undefined'&&slInJeep>=0){
+  msg('🚙 Gå ur jeepen först för att släppa saker.');return false}
+ SL2[c]--;
+ if(k==='cloth'&&(SL2.cloth|0)<=0)SL2.clothOn=0;
+ if(k==='backpack'&&(SL2.backpack|0)<=0)SL2.backpackOn=0;
+ sl36AddDrop({k,amt:1});
+ try{snd('coin')}catch(e){}
+ msg('⬇️ '+sl36DropName({k})+' släppt på marken — alla kan se och plocka upp den.');
+ try{slItemSync()}catch(e){}
+ saveSL();drawHUD();
+ return true;
+}
+/* släpp ett vapen ur väskan (med skick; equipat släpps ur handen) */
+function sl36DropWeapon(id){
+ let it=(hero.bag||[]).find(x=>x.id===id&&x.slW);
+ const equipped=hero.eq&&hero.eq.vapen&&hero.eq.vapen.id===id;
+ if(!it&&equipped)it=hero.eq.vapen;
+ if(!it)return false;
+ if(typeof slInJeep!=='undefined'&&slInJeep>=0){
+  msg('🚙 Gå ur jeepen först för att släppa saker.');return false}
+ if(equipped){hero.eq.vapen=null;SL2.eqW=null;
+  SL2.weapon={k:'hander',dur:100}}
+ hero.bag=(hero.bag||[]).filter(x=>x.id!==id);
+ SL2.weapons=(SL2.weapons||[]).filter(w=>w.id!==id);
+ sl36AddDrop({k:'',w:it.slW,amt:1,
+  dur:Math.round(it.dur==null?100:it.dur)});
+ try{snd('coin')}catch(e){}
+ msg('⬇️ '+it.n+' släppt på marken — alla kan se och plocka upp den.');
+ dirty=1;try{save()}catch(e){}
+ saveSL();drawHUD();try{slAtkBtnSync()}catch(e){}
+ return true;
+}
+/* plocka upp: vem som helst, interact */
+function sl36Pickup(id){
+ const d=sl36Drops[id];if(!d)return false;
+ if(d.w){
+  if(hero.bag.length>=(typeof BAG!=='undefined'?BAG:24)){
+   msg('Väskan är full — vapnet ligger kvar.');return false}
+  const it=slWepItem(d.w,d.dur);
+  hero.bag.push(it);
+  SL2.weapons=SL2.weapons||[];
+  SL2.weapons.push({id:it.id,k:it.slW,dur:it.dur});
+  msg('⬆️ '+it.n+' plockat upp ('+Math.round(d.dur)+'% skick).');
+  dirty=1;try{save()}catch(e){}
+ }else{
+  const c=SLITEM_COUNTER[d.k];if(!c)return false;
+  SL2[c]=(SL2[c]|0)+(d.amt||1);
+  if(d.k==='cloth')SL2.clothOn=1;
+  if(d.k==='backpack')SL2.backpackOn=1;
+  msg('⬆️ '+sl36DropName(d)+' plockat upp.');
+ }
+ delete sl36Drops[id];
+ sl36PushDrops();
+ try{snd('coin')}catch(e){}
+ try{slItemSync()}catch(e){}
+ saveSL();drawHUD();
+ return true;
+}
+try{const _fa36=findAct;findAct=function(){
+ try{
+  if(hero&&P.dead<=0&&!(typeof slInJeep!=='undefined'&&slInJeep>=0)
+     &&typeof Z!=='undefined'&&Z){
+   let best=null,bd=86;
+   for(const id in sl36Drops){
+    const d=sl36Drops[id];
+    if(d.z!==Z.z)continue;
+    const dist=Math.hypot(d.x-P.x,d.y-P.y);
+    if(dist<bd){bd=dist;best=id}
+   }
+   if(best){
+    const d=sl36Drops[best];
+    return{k:'sl',l:'Plocka upp '+sl36DropName(d)
+      +(d.amt>1?' ×'+d.amt:''),f:()=>sl36Pickup(best)};
+   }
+  }
+ }catch(e){}
+ return _fa36.apply(this,arguments)}}catch(e){}
+/* rita droppade saker på marken (under figurer, samma stil som loot) */
+function sl36DrawDrops(){
+ try{
+  if(typeof Z==='undefined'||!Z||typeof P==='undefined'||!P)return;
+  const tm=performance.now()/1000;
+  for(const id in sl36Drops){
+   const d=sl36Drops[id];
+   if(d.z!==Z.z)continue;
+   if(Math.abs(d.x-P.x)>780||Math.abs(d.y-P.y)>580)continue;
+   const near=Math.hypot(d.x-P.x,d.y-P.y)<150;
+   g.save();g.translate(d.x,d.y);
+   g.fillStyle='rgba(0,0,0,.38)';
+   g.beginPath();g.ellipse(0,11,22,7,0,0,7);g.fill();
+   if(near){
+    g.strokeStyle='rgba(255,217,122,'+(.55+.35*Math.sin(tm*5))+')';
+    g.lineWidth=2.6;
+    g.beginPath();g.ellipse(0,9,29,10,0,0,7);g.stroke();
+   }
+   if(d.w){
+    g.save();g.translate(0,-6);g.rotate(-.55);g.scale(.95,.95);
+    if(['pistol','hagel','gevar'].includes(d.w))slGunDraw(g,d.w);
+    else if(typeof h2weapon==='function')
+     h2weapon(SLW_BASE[d.w]||'Klubba',0,{},tm,null,null);
+    g.restore();
+   }else{
+    g.save();g.translate(0,-4);g.scale(.9,.9);
+    slDrawThing(g,d.k);g.restore();
+   }
+   if(near){
+    g.font='800 12px system-ui';g.textAlign='center';
+    g.strokeStyle='rgba(0,0,0,.8)';g.lineWidth=4;
+    const label=sl36DropName(d)+(d.amt>1?' ×'+d.amt:'');
+    g.strokeText(label,0,-44);
+    g.fillStyle='#ffe9c4';g.fillText(label,0,-44);
+   }
+   g.restore();
+  }
+ }catch(e){}
+}
+try{const _dmi36=drawMobIcons;drawMobIcons=function(){
+ const r=_dmi36.apply(this,arguments);
+ sl36DrawDrops();
+ return r}}catch(e){}
+window.SL36={mag:()=>Math.round(sl36Mag*100)/100,
+ sneak:()=>sl34Sneak,amt:()=>Math.round(sl36SneakAmt*100)/100,
+ drops:()=>JSON.parse(JSON.stringify(sl36Drops)),
+ dropItem:sl36DropItem,dropWeapon:sl36DropWeapon,
+ pickup:sl36Pickup,subscribe:sl36SubscribeDrops};
+
 
 })();
