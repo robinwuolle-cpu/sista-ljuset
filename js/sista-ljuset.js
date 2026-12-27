@@ -210,7 +210,8 @@ function slSavePos(){
  try{if(!hero||!P||P.dead>0||!Z||!document.body.classList.contains('playing'))return;
   if(!slOutdoor()&&inHouse()<0)return;
   SL2.pos={z:Z.z,x:Math.round(P.x),y:Math.round(P.y),t:Date.now(),
-   jeep:(typeof slInJeep!=='undefined'?slInJeep:-1)};
+   jeep:(typeof slInJeep!=='undefined'?slInJeep:-1),
+   seat:(typeof sl51Seat!=='undefined'?sl51Seat:-1)};
   hero.loc={z:Z.z,x:Math.round(P.x),y:Math.round(P.y)};dirty=1;saveSL();
  }catch(e){}}
 window.SLsavePos=slSavePos;
@@ -229,6 +230,7 @@ try{const _bg=begin;begin=function(h){
    if(saved.jeep>=0&&SL2.jeeps&&SL2.jeeps[saved.jeep]&&
       Math.hypot(SL2.jeeps[saved.jeep].x-P.x,SL2.jeeps[saved.jeep].y-P.y)<160)
     slInJeep=saved.jeep;
+   if(typeof sl51Seat!=='undefined')sl51Seat=(saved.seat>=0?saved.seat:0);
    h.loc={z:saved.z,x:saved.x,y:saved.y};
    msg('Välkommen tillbaka, '+h.name+' — du vaknar där du loggade ut.');
   }else if(fresh||(h&&Z&&Z.z==='lindbyn'&&Math.hypot(P.x/T-105.5,P.y/T-109.5)<3)){
@@ -1156,6 +1158,7 @@ let slJeepLastT=0,slJeepSaveT=0,slScrapeT=0;
  const dt=Math.min(.05,Math.max(.001,((ts||0)-slJeepLastT)/1000||.016));slJeepLastT=ts||0;
  try{
   if(slInJeep<0||!hero||!P||P.dead>0||!Z||!slOutdoor())return;
+  if(typeof sl51Seat!=='undefined'&&sl51Seat>0)return; /* v51 passagerare kör inte */
   const j=SL2.jeeps[slInJeep];if(!j){slInJeep=-1;return}
   slJeepDmg(j);
   /* v19 körning (Robin): vänster joystick styr (sväng), X/A gasar,
@@ -6048,18 +6051,25 @@ function sl25JeepJson(remote){
   if(r&&r.driver&&r.driver!==uid&&Date.now()-(r.t||0)<6000&&
      !(typeof slInJeep!=='undefined'&&slInJeep===i))return null;
   const c=sl25CleanJeep(j,i,remote||[]);
-  return[c.x,c.y,c.fuel,c.hp,c.col]}));
+  return[c.x,c.y,c.fuel,c.hp,c.col,c.z,c.driver,
+   (c.seats||[]).map(x=>x.uid+':'+x.seat).join(',')]}));
 }
 function sl25CleanJeep(j,i,remote){
  const r=(remote&&remote[i])||{};
  const mine=typeof slInJeep!=='undefined'&&slInJeep===i;
+ const mySeat=mine?(typeof sl51Seat!=='undefined'?sl51Seat:0):-1;
+ const seats=((r.seats||[]).filter(x=>x&&x.uid&&x.uid!==uid
+   &&Date.now()-(x.t||0)<15000&&x.seat!==mySeat));
+ if(mine)seats.push({uid,n:(typeof hero!=='undefined'&&hero&&hero.name)||'Överlevare',
+   seat:mySeat,t:Date.now()});
  return{x:Math.round(j.x),y:Math.round(j.y),a:+j.a||0,col:j.col|0,
+  z:j.z||r.z||'lindbyn',seats,
   fuel:Math.max(0,Math.min(100,+j.fuel||0)),
   hp:Math.max(0,Math.min(100,+j.hp==null?100:+j.hp)),
   dmg:j.dmg?JSON.parse(JSON.stringify(j.dmg)):
    Object.fromEntries(['front','rear','left','right','glass','door',
     'hood','trunk'].map(k=>[k,Math.max(0,100-(+j.hp==null?100:+j.hp))])),
-  driver:mine?uid:((r.driver&&Date.now()-(r.t||0)<6000)?r.driver:''),
+  driver:(mine&&mySeat===0)?uid:((r.driver&&Date.now()-(r.t||0)<6000)?r.driver:''),
   t:Date.now()};
 }
 async function sl25PushJeeps(){
@@ -6084,8 +6094,10 @@ function sl25ApplyJeeps(remote){
  if(!Array.isArray(SL2.jeeps))SL2.jeeps=[];
  remote.forEach((rj,i)=>{
   if(!rj)return;
-  if(typeof slInJeep!=='undefined'&&slInJeep===i)return;
+  if(typeof slInJeep!=='undefined'&&slInJeep===i
+     &&(typeof sl51Seat==='undefined'||sl51Seat===0))return;
   const j=SL2.jeeps[i]||(SL2.jeeps[i]={});
+  if(rj.z)j.z=rj.z;if(rj.seats)j.seats=rj.seats;
   j.x=+rj.x||j.x||0;j.y=+rj.y||j.y||0;j.a=+rj.a||0;j.col=rj.col|0;
   j.fuel=Math.max(0,Math.min(100,+rj.fuel||0));
   j.hp=Math.max(0,Math.min(100,rj.hp==null?100:+rj.hp));
@@ -6149,8 +6161,9 @@ try{const _lk25=lkFull;lkFull=function(){
   if(sl25Code)o.slTeam=sl25Code;else delete o.slTeam;
   o.slBase=SL2.baseHouse;
   o.slInBase=(inHouse()>=0&&inHouse()===SL2.baseHouse)?1:0;
-  if(typeof slInJeep!=='undefined'&&slInJeep>=0)o.slCarJeep=slInJeep;
-  else delete o.slCarJeep;
+  if(typeof slInJeep!=='undefined'&&slInJeep>=0){o.slCarJeep=slInJeep;
+   o.slSeat=(typeof sl51Seat!=='undefined'?sl51Seat:0)}
+  else{delete o.slCarJeep;delete o.slSeat}
  }}catch(e){}
  return o}}catch(e){}
 try{const _fl25=fixLook;fixLook=function(l){
@@ -6160,6 +6173,7 @@ try{const _fl25=fixLook;fixLook=function(l){
   if(typeof l.slBase==='number')o.slBase=l.slBase|0;
   if(l.slInBase)o.slInBase=1;
   if(typeof l.slCarJeep==='number')o.slCarJeep=l.slCarJeep|0;
+  if(typeof l.slSeat==='number')o.slSeat=l.slSeat|0;
  }}catch(e){}
  return o}}catch(e){}
 /* ---- PvP-skydd: lagkamrater + bas utanför plundringstid ---- */
@@ -13755,6 +13769,210 @@ window.SL45={sleepSpot:sl45SleepSpot,
   return (typeof sl25Sleepers==='function'?sl25Sleepers(hi):[])
    .map((s,idx)=>sl45MapSleeper(hi,s,idx))}};
 
+/* ===== v51 · PASSAGERARE I JEEPN (Robin godkände 2026-12-27) =====
+   Förare + 3 passagerare = hela laget (max 4). Första i jeepen
+   kör (plats 0), nästa tar ledig passagerarplats 1-3, femte får
+   "Jeepen är full (4/4)". I/ur med interact (pil upp/touch),
+   Triangel/Y och touch Gå ur — samma vägar som förut, alla går
+   genom sl51Enter/sl51Exit. Bara föraren styr/gasar/bromsar;
+   passagerare ser Gå ur men inga GAS/BROMS. Ingen strid i bil
+   för någon (attack/block/aim av, knappar dolda som förut).
+   Zombies når ingen inne (v33-skyddet gäller alla platser,
+   slagen landar på plåten). Ingen förare/passagerare syns i
+   hytten (lk.slCar döljer alla figurer), namn visas över jeepen.
+   Platser delas via lk.slSeat/slCarJeep + jeep-dokumentets
+   seats[] (event/sl25_jeeps, Spark, inga nya regler). Passagerare
+   följer jeepens läge och zonbyten Älvudden<->vägen<->Norrhamn
+   automatiskt. Gå ur bara under låg fart, alla platser. */
+let sl51Seat=-1,sl51LastPos=null,sl51Speed=0,sl51MsgT=0;
+function sl51Occupants(idx){
+ const out=[];
+ try{
+  if(typeof slInJeep!=='undefined'&&slInJeep===idx)
+   out.push({uid:(typeof uid!=='undefined'?uid:''),
+    n:(hero&&hero.name)||'Du',seat:sl51Seat<0?0:sl51Seat,me:1});
+  if(typeof peers!=='undefined')for(const q of peers.values()){
+   if(!q||!q.lk||q.lk.slCarJeep!==idx)continue;
+   if(performance.now()-(q.seenAt||0)>20000)continue;
+   out.push({uid:q.by||'',n:q.n||'Överlevare',
+    seat:typeof q.lk.slSeat==='number'?q.lk.slSeat:1});
+  }
+  const j=SL2.jeeps&&SL2.jeeps[idx];
+  for(const x of (j&&j.seats)||[]){
+   if(!x||Date.now()-(x.t||0)>15000)continue;
+   if(out.some(o=>o.uid&&o.uid===x.uid))continue;
+   if(out.some(o=>o.seat===x.seat))continue;
+   out.push({uid:x.uid,n:x.n||'Överlevare',seat:x.seat});
+  }
+ }catch(e){}
+ return out.sort((a,b)=>a.seat-b.seat);
+}
+function sl51FreeSeat(idx){
+ const taken=new Set(sl51Occupants(idx).map(o=>o.seat));
+ for(let s=0;s<4;s++)if(!taken.has(s))return s;
+ return -1;
+}
+function sl51NearJeep(){
+ try{
+  if(!hero||P.dead>0||!Z||!slOutdoor())return -1;
+  let best=-1,bd=1e9;
+  SL2.jeeps.forEach((j,i)=>{if((j.z||'lindbyn')!==Z.z)return;
+   const d=Math.hypot(j.x-P.x,j.y-P.y);if(d<bd){bd=d;best=i}});
+  return bd<95?best:-1;
+ }catch(e){return -1}
+}
+function sl51Enter(idx){
+ const j=SL2.jeeps&&SL2.jeeps[idx];if(!j)return false;
+ const seat=sl51FreeSeat(idx);
+ if(seat<0){msg('🚙 Jeepen är full (4/4) — förare + 3 passagerare. '
+   +'Någon måste gå ur först.');return true}
+ slInJeep=idx;sl51Seat=seat;slJeepV=0;P.x=j.x;P.y=j.y;P.face=j.a;
+ sl51LastPos={x:j.x,y:j.y,t:Date.now()};sl51Speed=0;
+ const occ=sl51Occupants(idx);
+ if(seat===0){
+  const n=typeof slPadNames==='function'?slPadNames():null;
+  msg(j.fuel>0?'🚙 Du kör jeepen ('+occ.length+'/4 i bilen) — '
+    +'vänster spak styr, '+(n?n.confirm+' gasar, '+n.brake+' bromsar/backar, '+n.takeAll+' går ur':'GAS/BROMS på touch')
+    +'. Laget kan sitta med som passagerare. Den låter mycket, zombies hör den!'
+   :'Tanken är tom! Hämta en bensindunk i verkstad/industri/hamn/bondgård eller vid macken.');
+ }else{
+  const driver=occ.find(o=>o.seat===0);
+  msg('🚙 Du sitter som passagerare (plats '+(seat+1)+'/4, '
+   +occ.length+'/4 i jeepen)'
+   +(driver?' — '+driver.n+' kör.':' — väntar på förare.')
+   +' Ingen strid i bilen, zombies når dig inte här inne. '
+   +'Gå ur med interact/Triangel/Gå ur när bilen står stilla.');
+ }
+ try{if(typeof sl25PushJeeps==='function')sl25PushJeeps()}catch(e){}
+ try{sl25RefreshLook()}catch(e){}
+ saveSL();drawHUD();return true;
+}
+function sl51Exit(force){
+ if(typeof slInJeep==='undefined'||slInJeep<0)return false;
+ const j=SL2.jeeps[slInJeep];if(!j){slInJeep=-1;sl51Seat=-1;return true}
+ const spd=sl51Seat===0?Math.abs(slJeepV||0):sl51Speed;
+ if(!force&&spd>60){
+  if(Date.now()-sl51MsgT>1500){sl51MsgT=Date.now();
+   msg('Bromsa först — du kan inte gå ur i fart.')}
+  return true;
+ }
+ const seat=sl51Seat<0?0:sl51Seat;
+ const off=[[0,54],[0,-54],[-54,54],[-54,-54]][seat]||[0,54];
+ const ca=Math.cos(j.a),sa=Math.sin(j.a);
+ P.x=j.x+off[0]*ca-off[1]*sa;P.y=j.y+off[0]*sa+off[1]*ca;
+ slInJeep=-1;sl51Seat=-1;slJeepV=0;sl51Speed=0;
+ msg('Du gick ur jeepen'+(seat>0?' (passagerare)':'')
+  +'. Den står kvar här med '+Math.round(j.fuel)
+  +'% bensin · skick '+Math.round(j.hp)+'%.');
+ try{if(typeof sl25PushJeeps==='function')sl25PushJeeps()}catch(e){}
+ try{sl25RefreshLook()}catch(e){}
+ saveSL();drawHUD();return true;
+}
+window.SL51={seat:()=>sl51Seat,enter:sl51Enter,exit:sl51Exit,
+ occupants:sl51Occupants,freeSeat:sl51FreeSeat,near:sl51NearJeep,
+ speed:()=>Math.round(sl51Seat===0?Math.abs(slJeepV||0):sl51Speed)};
+/* interact: i/ur jeep med platsinfo (bensindunk-fyllning behåller
+   företräde som förut när den erbjuds) */
+try{const _fa51=findAct;findAct=function(){
+ try{
+  if(hero&&P&&P.dead<=0&&Z&&slOutdoor()){
+   if(typeof slInJeep!=='undefined'&&slInJeep>=0){
+    const j=SL2.jeeps[slInJeep],occ=sl51Occupants(slInJeep);
+    return{k:'sl',show:1,
+     l:'Gå ur jeepen ('+(sl51Seat===0?'förare':'passagerare plats '
+       +(sl51Seat+1))+', '+occ.length+'/4) · ⛽ '+Math.round(j.fuel)+'%',
+     f:()=>sl51Exit()};
+   }
+   const best=sl51NearJeep();
+   if(best>=0){
+    const j=SL2.jeeps[best];
+    if(!((SL2.fuelCan||0)>0&&j.fuel<85)){
+     const occ=sl51Occupants(best),free=sl51FreeSeat(best);
+     return{k:'sl',show:1,
+      l:free<0?'🚙 Jeepen är full (4/4)'
+       :free===0?'Sätt dig i jeepen och kör ('+SLJEEP_COLS[j.col][0]
+         +', '+occ.length+'/4) · ⛽ '+Math.round(j.fuel)+'%'
+       :'Sitt med som passagerare ('+occ.length+'/4 i jeepen) · ⛽ '
+         +Math.round(j.fuel)+'%',
+      f:()=>sl51Enter(best)};
+    }
+   }
+  }
+ }catch(e){}
+ return _fa51.apply(this,arguments)}}catch(e){}
+/* Triangel/Y samma väg */
+try{const _tg51=slCarToggle20;slCarToggle20=function(){
+ const lootOpen=typeof slLootEl!=='undefined'&&!!slLootEl;
+ const bagOpen=typeof pnlK!=='undefined'&&pnlK==='inv';
+ if(lootOpen||bagOpen)return false;
+ if(typeof slInJeep!=='undefined'&&slInJeep>=0)return sl51Exit();
+ const best=sl51NearJeep();if(best<0)return false;
+ return sl51Enter(best);
+};window.SLcarToggle20=slCarToggle20}catch(e){}
+/* ingen strid i bil, alla platser */
+try{const _atk51=attack;attack=function(){
+ if(typeof slInJeep!=='undefined'&&slInJeep>=0)return;
+ return _atk51.apply(this,arguments)}}catch(e){}
+/* passagerare följer jeepen + zonbyten; död = platsen släpps;
+   GAS/BROMS bara för föraren */
+setInterval(()=>{
+ try{
+  const inCar=typeof slInJeep!=='undefined'&&slInJeep>=0;
+  const gas=document.getElementById('slGasBtn');
+  const brake=document.getElementById('slBrakeBtn');
+  if(gas)gas.style.display=(inCar&&sl51Seat>0)?'none':'';
+  if(brake)brake.style.display=(inCar&&sl51Seat>0)?'none':'';
+  if(!inCar||!hero||!P||!Z)return;
+  if(P.dead>0){slInJeep=-1;sl51Seat=-1;return}
+  const j=SL2.jeeps[slInJeep];if(!j)return;
+  /* förarens peer-position driver jeepen lokalt även för passagerare */
+  try{if(sl51Seat>0&&typeof peers!=='undefined')
+   for(const q of peers.values()){
+    if(q&&q.lk&&q.lk.slCarJeep===slInJeep&&q.lk.slSeat===0
+       &&['lindbyn','vagen','norrhamn'].includes(q.z)){
+     j.x=q.x;j.y=q.y;if(q.z)j.z=q.z;
+    }
+   }}catch(e){}
+  const now=Date.now();
+  if(sl51LastPos){
+   const dt=Math.max(.05,(now-sl51LastPos.t)/1000);
+   const v=Math.hypot(j.x-sl51LastPos.x,j.y-sl51LastPos.y)/dt;
+   if((j.z||Z.z)===Z.z)sl51Speed=sl51Speed*.6+v*.4;
+  }
+  sl51LastPos={x:j.x,y:j.y,t:now};
+  if(sl51Seat>0){
+   if(j.z&&j.z!==Z.z&&['lindbyn','vagen','norrhamn'].includes(j.z)){
+    travel(j.z,{x:j.x,y:j.y});
+    sl51LastPos={x:j.x,y:j.y,t:Date.now()};sl51Speed=0;
+    msg('🚙 Du åkte med jeepen till '
+     +({lindbyn:'Älvudden',vagen:'vägen mot Norrhamn',
+        norrhamn:'Norrhamn'}[j.z]||j.z)+'.');
+   }
+   P.x=j.x;P.y=j.y;P.face=j.a;P.px=P.x;P.py=P.y;
+  }
+ }catch(e){}
+},120);
+/* namn över jeepen, ingen figur i hytten */
+try{const _dj51=drawJeep;drawJeep=function(j){
+ const r=_dj51.apply(this,arguments);
+ try{
+  const idx=SL2.jeeps.indexOf(j);if(idx<0)return r;
+  const occ=sl51Occupants(idx);if(!occ.length)return r;
+  const x=Math.round(j.x),y=Math.round(j.y); /* världskoordinater som drawJeep */
+  g.save();g.font='700 10px system-ui';g.textAlign='center';
+  occ.forEach((o,i)=>{
+   const label=(o.seat===0?'🚙 ':'')+o.n;
+   const w=g.measureText(label).width+10;
+   const yy=y-134-i*14;
+   g.fillStyle='rgba(10,12,10,.55)';
+   g.beginPath();g.roundRect(x-w/2,yy-9,w,13,6);g.fill();
+   g.fillStyle=o.me?'#ffd66a':'#fff';
+   g.fillText(label,x,yy+1);
+  });
+  g.restore();
+ }catch(e){}
+ return r}}catch(e){}
+
 })();
 
 /* v42 (Robin bugg 2026-12-27: "Jag kan inte skapa en ny karaktör"):
@@ -13987,3 +14205,4 @@ window.SL49={per100Tiles:1.5,fullTiles:100/.015,
    Snickeri + pil-crafting växer, bok snabbar. Pilar som förut. */
 window.SL50={bowBag:{stick:4,mat:1,dur:85},
  bowWorkshop:{stick:3,mat:1,dur:100}};
+

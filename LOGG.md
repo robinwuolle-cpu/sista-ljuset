@@ -1,3 +1,12 @@
+## v51 — 2026-12-27 (Muse/Baxter) · PASSAGERARE I JEEPN
+- Robin godkände: förare + 3 passagerare (hela laget max 4). Första i jeepen kör (plats 0), nästa tar ledig passagerarplats 1-3, femte får "Jeepen är full (4/4)". Interact-etiketten säger "Sätt dig i jeepen och kör (0/4)" respektive "Sitt med som passagerare (1/4 i jeepen)".
+- I/ur med interact (pil upp/touch), Triangel/Y och touch Gå ur — alla genom sl51Enter/sl51Exit. Bara föraren styr/gasar/bromsar (passagerare ser Gå ur men inga GAS/BROMS, passagerarens klient kör aldrig jeepfysiken). Gå ur bara under låg fart på alla platser ("Bromsa först"), varje plats går ur på sin sida av jeepen.
+- Ingen strid i bil för någon (attack/block/aim av, knappar dolda), zombies når ingen inne (v33-skyddet gäller alla platser, slagen landar på plåten), ingen synlig förare/passagerare i hytten, namn visas över jeepen (föraren med 🚙). Platser delas via lk.slSeat/slCarJeep + jeep-dokumentets seats[] (event/sl25_jeeps, Spark, inga nya regler); plats sparas i positionen så omladdning i bilen behåller platsen.
+- Passagerare följer jeepens läge och zonbyten Älvudden<->vägen<->Norrhamn automatiskt med liten rad uppe vänster. Död släpper platsen.
+- Test tvåklient-mock headless mobil 844x390, FAILS [], inga pageerrors: förare plats 0 via interact, passagerare ser föraren i occupants + "Sitt med som passagerare", plats 1, föraren ser båda; passagerare inga GAS/BROMS, zombie-slag 25 = 0 skada, attack i bil skjuter ingen pil/skadar ingen zombie; föraren kör österut och passageraren följer med (inom ~30 px), zonbyte till vägen följer passageraren med plats 1 kvar; passageraren går ur via Triangel-vägen, föraren kvar; full jeep 4/4 ger ingen ledig plats. Skärmbilder/test i ~/workspace/sista-ljuset-v51/.
+- Obevisat: riktig multiplayer två enheter/iPhone (touch-känsla, namn över jeepen i fart), 4 riktiga spelare samtidigt.
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 51), index.html (?v=51), version.json, LOGG.md. Inga nya Firebase-regler, Spark. Bensinräckvidd v49 + pilbåge v50 kvar.
+
 ## v50 — 2026-12-27 (Muse/Baxter) · CRAFTA PILBÅGE
 - Robin tillägg: crafta pilbåge (pilar craftades redan 1 pinne + 1 sten, oförändrat).
 - Väskans Crafting-flik: pilbåge för hand 4 pinnar + 1 material (materialet blir sträng/snöre), skick 85%. Vapenverkstaden i basen och kolonins verkstad: 3 pinnar + 1 material, skick 100% (kolonin gratis för styrande lag som övrig verkstadscraft). Pinnar vid träd (+2), material i verkstad/industri/lager. Utan material vägras craften utan att något dras; full väska vägras också.
