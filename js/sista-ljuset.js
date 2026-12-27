@@ -10749,6 +10749,24 @@ function sl31DrawDarkness(){
    if(fire&&SL2.fire&&SL2.fire.house===SL2.baseHouse&&door)
     hole(door.x,door.y-40,150,.6);
   }
+  /* v59: insynskonen genom fönster/dörr lyser genom mörkret */
+  try{
+   if(hi<0&&typeof sl59Cones==='function'&&slOutdoor()){
+    const[a59,b59]=sl44Range(Z.z);
+    q.globalCompositeOperation='destination-out';
+    q.fillStyle='rgba(0,0,0,.90)';
+    for(let i59=a59;i59<b59;i59++){
+     const c59=sl44Center(i59);
+     if(Math.hypot(P.x-c59.x,P.y-c59.y)>700)continue;
+     for(const poly of sl59Cones(i59)){
+      q.beginPath();
+      poly.forEach((pt,k)=>k?q.lineTo(pt.x-camX,pt.y-camY)
+       :q.moveTo(pt.x-camX,pt.y-camY));
+      q.closePath();q.fill();
+     }
+    }
+   }
+  }catch(e){}
   g.drawImage(cv,0,0,W,H);
   /* varmt sken i konen/elden ovanpå mörkret */
   g.save();g.globalCompositeOperation='lighter';
@@ -13265,9 +13283,7 @@ try{const _lh44=lindHouse;lindHouse=function(i,tm){
    const base=(H.y0+H.h)*T+8,roofTop=base-340*sc;
    const occludes=P.x>H.x0*T-24&&P.x<(H.x0+H.w)*T+24
     &&P.y<base&&P.y>roofTop;
-   const neighbour=hi>=0&&hi!==i
-    &&Math.hypot(P.x-c.x,P.y-c.y)<980;
-   const target=(hi===i||neighbour||occludes)?0.05:1; /* v47: stora hus fasad/tak nastan osynlig inne */
+   const target=(hi===i)?0.05:1; /* v59: fasad genomskinlig BARA inne i egna huset; ute opakt, ingen insyn */
    const cur=sl44Alpha[i]==null?1:sl44Alpha[i];
    sl44Alpha[i]=cur+(target-cur)*0.18;
    if(sl44Alpha[i]<0.98){
@@ -13284,8 +13300,22 @@ function sl44DrawHouse(i,tm){
  const H=SL44_H[i],X=H.x0*T,Y=H.y0*T,Wd=H.w*T,Hd=H.h*T;
  const inside=sl44At()===i;
  const dp=sl44DoorPx(i);
- const reveal=inside||(sl44Open(i)
-  &&Math.hypot(P.x-dp.x,P.y-dp.y)<240);
+ /* v59 (Robin): ute ser man INTE in. Interiören ritas bara inne,
+    eller i konformat synfält genom fönster/öppen dörr man står vid
+    (gardin/barrikad = ingen insyn genom den öppningen). */
+ const cones=inside?[]:sl59Cones(i);
+ const reveal=inside||cones.length>0;
+ if(!reveal)return;
+ g.save();
+ if(cones.length){
+  g.beginPath();
+  for(const poly of cones){
+   g.moveTo(poly[0].x,poly[0].y);
+   for(let k=1;k<poly.length;k++)g.lineTo(poly[k].x,poly[k].y);
+   g.closePath();
+  }
+  g.clip();
+ }
  /* golv: trä i bostäder, betong/kakel i specialbyggnader */
  const concrete=['mat','med','sjukhus','polis','industri','lager',
   'kopcentrum','hoghus','lagenhet','affar','verkstad','mack'].includes(H.kind);
@@ -13296,7 +13326,6 @@ function sl44DrawHouse(i,tm){
   g.lineTo(X+Wd,Y+k*T/2);g.stroke()}
  for(let k=1;k<H.w;k++){g.beginPath();g.moveTo(X+k*T,Y);
   g.lineTo(X+k*T,Y+Hd);g.stroke()}
- if(!reveal)return;
  /* matta i bostäder */
  if(!concrete){
   g.fillStyle='#7a3a34';
@@ -13337,6 +13366,7 @@ function sl44DrawHouse(i,tm){
  g.fillStyle='rgba(232,220,192,.26)';
  g.fillRect(X,Y+Hd-10,Wd,10);g.fillRect(X,Y,10,Hd);
  g.fillRect(X+Wd-10,Y,10,Hd);
+ g.restore(); /* v59: kon-klipp slut; fönster/dörr/plankor ritas alltid */
  const e=sl27House(i);
  for(const win of H.wins){
   const wx=(win.tx+.5)*T,wy=(win.ty+.5)*T;
@@ -13382,8 +13412,9 @@ function sl44DrawHouse(i,tm){
   g.fillRect(dp.x-24,dp.y-17+k*14,48,9);
   g.strokeStyle='rgba(20,11,6,.7)';g.lineWidth=1.4;
   g.strokeRect(dp.x-24,dp.y-17+k*14,48,9)}
- /* förrådslådan vid norrväggen i baser (alla ser den) */
+ /* förrådslådan vid norrväggen i baser (v59: bara inne/i konen) */
  try{
+  if(!inside&&!sl59PointVisible(sl44Stations(i).store.x*T,sl44Stations(i).store.y*T))throw 0;
   const entry=typeof sl25HouseBase==='function'?sl25HouseBase(i):null;
   if(entry||SL2.baseHouse===i){
    const s=sl44Stations(i).store,sx=s.x*T,sy=s.y*T;
@@ -13794,6 +13825,141 @@ window.SL44={houses:()=>HOUSES.length,at:()=>sl44At(),
   barr:i>=0?sl27House(i).barr:null,
   curt:i>=0?sl27House(i).curt:null,
   knock:sl44Knock}}};
+
+/* ===== v59 · INGEN INSYN UTIFRÅN + TITTA GENOM FÖNSTER (Robin
+   2026-12-27 skärmbild: interiören syntes utifrån) =====
+   Ute: fasaden opakt, golv/möbler/loot/zombies/spelare inne dolda.
+   Står man vid ett fönster (eller öppen dörr) ser man in i ett
+   konformat synfält genom öppningen — bara konen, resten dolt.
+   Gardin eller barrikad på öppningen = ingen insyn alls genom den.
+   Inne: fasaden genomskinlig som förut (v44/v47). */
+function sl59Openings(i){
+ const H=SL44_H[i],e=sl27House(i),out=[];
+ for(const win of H.wins){
+  if(e.curt[win.key])continue;              /* gardin blockerar */
+  if((e.barr[win.key]|0)>0)continue;        /* barrikad blockerar */
+  const side=win.key==='w1'?'vast':win.key==='w2'?'ost':'soder';
+  out.push({x:(win.tx+.5)*T,y:(win.ty+.5)*T,side,key:win.key,half:17});
+ }
+ if(sl44Open(i)&&!((e.barr.door|0)>0)){    /* öppen, obarrikaderad dörr */
+  const d=sl44DoorPx(i);
+  out.push({x:d.x,y:d.y,side:'soder',key:'door',half:19});
+ }
+ return out;
+}
+/* koner (polygoner) från spelaren genom öppningar han står vid */
+function sl59Cones(i){
+ try{
+  if(!Z||!slOutdoor()||!P||sl44At()>=0)return[];
+  const H=SL44_H[i];if(!H||H.zone!==Z.z)return[];
+  const cones=[];
+  for(const o of sl59Openings(i)){
+   const dx=P.x-o.x,dy=P.y-o.y,d=Math.hypot(dx,dy);
+   if(d>150)continue;                        /* måste stå vid öppningen */
+   /* spelaren på utsidan av väggen */
+   if(o.side==='soder'&&P.y<o.y+6)continue;
+   if(o.side==='vast'&&P.x>o.x-6)continue;
+   if(o.side==='ost'&&P.x<o.x+6)continue;
+   /* öppningens kanter vinkelrätt mot väggen */
+   const ex=o.side==='soder'?o.half:0,ey=o.side==='soder'?0:o.half;
+   const a={x:o.x-ex,y:o.y-ey},b={x:o.x+ex,y:o.y+ey};
+   /* strålar spelare->kant förlängda långt in i huset */
+   const ext=pt=>{
+    const vx=pt.x-P.x,vy=pt.y-P.y,L=Math.hypot(vx,vy)||1;
+    return{x:pt.x+vx/L*900,y:pt.y+vy/L*900}};
+   cones.push([a,b,ext(b),ext(a)]);
+  }
+  return cones;
+ }catch(e){return[]}
+}
+function sl59InPoly(x,y,poly){
+ let inside=false;
+ for(let a=0,b=poly.length-1;a<poly.length;b=a++){
+  const xi=poly[a].x,yi=poly[a].y,xj=poly[b].x,yj=poly[b].y;
+  if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))inside=!inside;
+ }
+ return inside;
+}
+/* syns punkten för spelaren? Ute i det fria: ja. Inne i hus:
+   bara om spelaren är i samma hus eller punkten ligger i en kon. */
+function sl59PointVisible(x,y){
+ try{
+  if(!Z||!slOutdoor())return true;
+  const hi=sl44At(x,y);
+  if(hi<0)return true;
+  if(sl44At()===hi)return true;
+  return sl59Cones(hi).some(poly=>sl59InPoly(x,y,poly));
+ }catch(e){return true}
+}
+window.SL59={cones:i=>sl59Cones(i).length,polys:i=>sl59Cones(i),
+ visible:(x,y)=>sl59PointVisible(x,y),
+ openings:i=>sl59Openings(i).map(o=>o.key)};
+try{const _dc59=slzDrawCorpse;slzDrawCorpse=function(c,now){
+ if(c&&!sl59PointVisible(c.x,c.y))return;
+ return _dc59.apply(this,arguments)}}catch(e){}
+/* interiörkonen + det som syns i den ritas EFTER fasaden (drawMobIcons
+   körs i over-lagret), annars täcker den opaka fasaden konen. */
+try{const _dmi59=drawMobIcons;drawMobIcons=function(){
+ const r=_dmi59.apply(this,arguments);
+ try{
+  if(Z&&slOutdoor()&&P&&sl44At()<0){
+   const[a,b]=sl44Range(Z.z),tm=performance.now()/1000;
+   for(let i=a;i<b;i++){
+    const c=sl44Center(i);
+    if(Math.hypot(P.x-c.x,P.y-c.y)>700)continue;
+    if(!sl59Cones(i).length)continue;
+    sl44DrawHouse(i,tm); /* klippt till konen inuti */
+    /* varm ljuskon sa insynen syns tydligt aven pa natten */
+    g.save();
+    for(const poly of sl59Cones(i)){
+     g.beginPath();g.moveTo(poly[0].x,poly[0].y);
+     for(let k=1;k<poly.length;k++)g.lineTo(poly[k].x,poly[k].y);
+     g.closePath();
+     g.fillStyle='rgba(255,214,140,.30)';g.fill();
+     g.strokeStyle='rgba(255,224,160,.65)';g.lineWidth=2;g.stroke();
+    }
+    g.restore();
+    /* zombies/spelare som står i konen syns genom fönstret */
+    for(const m of (typeof mobs!=='undefined'?mobs:[]))
+     if(m&&!m.dead&&sl44At(m.x,m.y)===i&&sl59PointVisible(m.x,m.y))
+      drawMob(m,tm);
+    if(typeof peers!=='undefined'&&typeof drawPeerHero==='function')
+     for(const q of peers.values())
+      if(q&&q.z===Z.z&&sl44At(q.x,q.y)===i&&sl59PointVisible(q.x,q.y))
+       drawPeerHero(q,tm);
+   }
+  }
+ }catch(e){}
+ return r}}catch(e){}
+/* loot/droppade saker inne dolda utifrån (utom i konen) */
+try{const _lp59=slDrawLootPoint;slDrawLootPoint=function(l,tm){
+ if(l&&!sl59PointVisible(l.x*T,l.y*T))return;
+ return _lp59.apply(this,arguments)}}catch(e){}
+try{const _dd59=sl36DrawDrops;sl36DrawDrops=function(){
+ /* filtrera bort droppar inne i hus man inte ser in i */
+ const keep={};
+ for(const id in sl36Drops){
+  const d=sl36Drops[id];
+  if(d&&d.z===Z.z&&!sl59PointVisible(d.x,d.y))continue;
+  keep[id]=d;
+ }
+ const all=Object.assign({},sl36Drops);
+ for(const id in sl36Drops)delete sl36Drops[id];
+ Object.assign(sl36Drops,keep);
+ try{return _dd59.apply(this,arguments)}
+ finally{
+  for(const id in sl36Drops)delete sl36Drops[id];
+  Object.assign(sl36Drops,all);
+ }
+}}catch(e){}
+/* zombies/spelare inne dolda utifrån (fasaden täcker dem i ents-
+   lagret, men namn/health bar/ikoner ritas i over-lagret) */
+try{const _dm59=drawMob;drawMob=function(m,tm){
+ if(m&&!sl59PointVisible(m.x,m.y))return;
+ return _dm59.apply(this,arguments)}}catch(e){}
+try{const _dp59=drawPeerHero;drawPeerHero=function(q,tm){
+ if(q&&!sl59PointVisible(q.x,q.y))return;
+ return _dp59.apply(this,arguments)}}catch(e){}
 
 /* ===== v45 · ALLA HUS steg 2: plundring/sovande/respawn i riktiga
    huset + polish (Robin godkände provhuset, alla hus så) =====
@@ -14859,6 +15025,7 @@ try{const _ve=v5Ents;v5Ents=function(ents,vis,tm){
    g.restore();}});
  }catch(e){}
 }}catch(e){}
+
 })();
 
 /* ===== v52c · GRAFIKINSTÄLLNINGAR (Robin godkände 2026-12-27) =====
@@ -14908,6 +15075,7 @@ setInterval(()=>{
  }catch(e){}
 },30);
 window.SL55fire=()=>sl55FirePrev;
+
 
 })();
 

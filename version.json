@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 58,
- "version": 58,
- "label": "v58 — Träpilar av bara pinnar (55% skada), stenpilar med sten (100%)",
- "note": "Robin: skapa pilar räcker med pinnar, ökad damage med sten. Träpilar används först, headshot dödar oavsett piltyp."
+ "v": 59,
+ "version": 59,
+ "label": "v59 — Ingen insyn utifrån, titta genom fönster i kon",
+ "note": "Robin: står man utanför huset ska man ej kunna se in. Vid fönster/öppen dörr ser man in i konformat synfält; gardin/barrikad blockerar insyn helt."
 }
