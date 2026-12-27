@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 33,
- "version": 33,
- "label": "v33 — jeepen skyddar föraren, en banner i taget",
- "note": "BUGGAR FRAN ROBINS VIDEO 2026-12-27. 1) I jeep greppar/kloser zombies spelaren genom bilen med rivsar och TRYCK BLOCK: rotorsak v19:s hurtP-wrapper var en no-op och grepp-intervallet saknade bil-koll (bett-infektion satts fore hurtP). Nu landar zombie-slag pa jeepen (platskada, bilen vaggar, ljud) med 0 skada/rivsar/grepp/infektion pa foraren; PvP oforandrat. 2) ZOMBIE-rutan uppe (namn/niva/health) var motorns malram #tgtF — borttagen helt, lilla baren over zombien 4 s efter traff kvar. 3) Banners staplas inte: en i taget i samma lilla slot (grepp > inbrott > plundring > meddelande), kropp-pilen klams sa den aldrig tacker Ga ur/BROMS/GAS. 4) Metatext i varlden bort (omkull/reser sig om X s, Din kropp bag). 5) Blodpolar krympta och oregelbundna under figurer. 6) Farttak stramat 62 till 50 px/s (kluster 38), benen gar i takt med verklig stracka — ingen rusning, ingen cirkling runt jeep/grupp."
+ "v": 34,
+ "version": 34,
+ "label": "v34 — smyga hukad, tyst avslut bakifrån",
+ "note": "SMYGA (Robin godkande 2026-12-27). Hukad smyggang: touch-knapp Smyg nere vanster, L3 pa handkontroll, C pa tangentbord. Langsammare gang (x0,42), hukad figur i 18 vinklar synlig for andra (lk.slSneak), ljudmataren nara noll. Zombies synradie mot smygande: framfor ansiktet nara upptacks man (90-120 px), sidan ~68 px dag, bakifran bara ~42 px, morker/dimma krymper ytterligare, tand ficklampa avslöjar. Panik och tung vaska forsamrar smygandet. Tyst avslut: attack bakom omedveten zombie (ej kluster) med narstridsvapen = dod direkt, lite ljud under gransen, blod, smygandet fortsatter. Vanligt slag/skott bryter smygandet. Smyga forbi grupp gar med avstand bakom/sidan."
 }

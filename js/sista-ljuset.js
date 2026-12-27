@@ -10608,4 +10608,223 @@ setInterval(()=>{
 window.SL33={carHits:()=>sl33CarHits,banner:()=>sl33BannerShown,
  inCar:()=>typeof slInJeep!=='undefined'&&slInJeep>=0};
 
+
+
+/* ================= v34: SMYGA (Robin godkände 2026-12-27) =================
+   Hukad smyggång: touch-knapp 🧎 Smyg nere vänster (ovanför
+   ficklampan), L3 på handkontroll, C på tangentbord. Långsammare
+   gång (×0,42 ≈ 78 px/s), hukad figur i alla 18 vinklar (syns för
+   andra via lk.slSneak), ljudmätaren nära noll. Zombies synradie
+   mot smygande spelare: framför ansiktet ~90–120 px (upptäcks
+   nära), från sidan ~68 px dag, bakifrån bara ~42 px (i princip
+   beröring) — mörker/dimma krymper ytterligare, tänd ficklampa
+   avslöjar som förut. Panik och tung väska försämrar smygandet
+   (större synradie, högre ljudgolv). Tyst avslut: attack bakom
+   omedveten zombie (ej kluster) med närstridsvapen = död direkt,
+   lite ljud (under gränsen), blod, smygandet fortsätter. Vanligt
+   slag/skott bryter smygandet. Smyga förbi en grupp går om man
+   håller avstånd bakom/sidan. */
+let sl34Sneak=false,sl34HintT=0,sl34PadPrev=false;
+function sl34Quality(){ /* >1 = sämre smygande */
+ let q=1;
+ try{if(sl28Panic())q*=1.45}catch(e){}
+ try{if(sl26Heavy())q*=1.35}catch(e){}
+ return q;
+}
+function sl34Facing(m){
+ /* ansiktet vänder trögt (v32 slFace) — vandringsriktningen wa
+    kan flippa direkt och ska inte avgöra upptäckt */
+ if(typeof m.slFace==='number'&&isFinite(m.slFace)
+    &&Math.abs(m.slFace)>.01&&m.slFace!==1)return m.slFace;
+ if(typeof m.wa==='number'&&isFinite(m.wa))return m.wa;
+ if(m.hx!=null&&(m.hx!==m.x||m.hy!==m.y))return Math.atan2(m.hy-m.y,m.hx-m.x);
+ return 0;
+}
+function sl34DetectR(m){
+ const base=sl31ZombieSight();
+ if(!sl34Sneak)return base;
+ const a=Math.atan2(P.y-m.y,P.x-m.x);
+ const diff=Math.abs(angDiff(a,sl34Facing(m)));
+ let r;
+ if(diff>2.2)r=42;                    /* bakifrån: bara beröring */
+ else if(diff>1.2)r=base*.22;         /* sidan */
+ else r=Math.max(90,base*.38);        /* framför ansiktet: nära = sedd */
+ try{if(sl31Dark()>.55||sl31Weather()==='dimma')r*=.78}catch(e){}
+ r*=sl34Quality();                    /* panik/tung väska avslöjar */
+ return Math.min(base,Math.max(36,r));
+}
+function sl34Toggle(force){
+ const want=force!=null?!!force:!sl34Sneak;
+ if(want){
+  if(!document.body.classList.contains('playing'))return false;
+  if(typeof slInJeep!=='undefined'&&slInJeep>=0){
+   msg('🧎 Du kan inte smyga i jeepen — gå ur först.');return false}
+  if(P&&P.dead>0)return false;
+ }
+ if(want===sl34Sneak)return sl34Sneak;
+ sl34Sneak=want;
+ if(sl34Sneak)msg('🤫 Du smyger hukad — långsamt och tyst. Bakifrån ser de dig knappt, framför ansiktet upptäcks du nära. Attack bakom en omedveten zombie = tyst avslut.');
+ sl34Btn();
+ return sl34Sneak;
+}
+/* långsammare gång medan man smyger */
+try{const _ss34=slSurvivalState;slSurvivalState=function(){
+ const warn=_ss34.apply(this,arguments);
+ try{if(sl34Sneak&&!(typeof slInJeep!=='undefined'&&slInJeep>=0))
+  window.SLmoveMul=Math.min(window.SLmoveMul||1,.42)}catch(e){}
+ return warn};window.SLsurvival=slSurvivalState}catch(e){}
+/* ljudmätaren nära noll (panik/tung väska höjer golvet lite) */
+setInterval(()=>{
+ try{
+  if(!sl34Sneak)return;
+  if(typeof slInJeep!=='undefined'&&slInJeep>=0){sl34Toggle(false);return}
+  if(P&&P.dead>0){sl34Toggle(false);return}
+  const floor=sl34Quality()>1?16:7;
+  if(slNoiseBase>floor)slNoiseBase=floor;
+  if(slNoiseLvl>floor&&Date.now()-slNoisePeakT>700)slNoiseLvl=floor;
+  sl34Btn();
+  /* hint när tyst avslut är möjligt */
+  if(Date.now()-sl34HintT>2600&&typeof mobs!=='undefined'&&P){
+   const w=SLWEAPONS[SL2.weapon.k]||SLWEAPONS.hander;
+   if(!w.ammo){
+    const t=mobs.find(m=>!m.dead&&m.t<=1&&!m.aggro&&!m.slCluster
+     &&Math.hypot(m.x-P.x,m.y-P.y)<w.rng+26
+     &&Math.abs(angDiff(Math.atan2(P.y-m.y,P.x-m.x),sl34Facing(m)))>2.0);
+    if(t){sl34HintT=Date.now();
+     pop(t.x,t.y-92,'🤫 Attack = tyst avslut','#cfe8ff',1)}
+   }
+  }
+ }catch(e){}
+},90);
+/* synradie: ny aggro mot smygande spelare utanför radien släpps
+   direkt (inkl. grupp-drag), minnet av spelaren rensas */
+try{const _ai34=mobAI;mobAI=function(m,dt){
+ if(!sl34Sneak||!m||m.t>1||m.dead||typeof P==='undefined'||!P)
+  return _ai34.apply(this,arguments);
+ const before=new Set();
+ try{for(const o of mobs)if(o.aggro)before.add(o)}catch(e){}
+ /* oupptäckt: inre AI (v31-sikt + motorns 310-aggro) får aldrig
+    se spelaren den ticken, annars hinner zombien jaga ett steg
+    innan aggro rensas. Spelaren flyttas tillfälligt långt bort
+    under just det synkrona AI-anropet och återställs direkt. */
+ let hide=false;
+ try{
+  const d0=Math.hypot(P.x-m.x,P.y-m.y);
+  if(!m.aggro&&d0>sl34DetectR(m))hide=true;
+ }catch(e){}
+ let r;
+ if(hide){
+  const px=P.x,py=P.y;P.x+=100000;P.y+=100000;
+  try{r=_ai34.apply(this,arguments)}finally{P.x=px;P.y=py}
+ }else r=_ai34.apply(this,arguments);
+ try{
+  for(const o of mobs){
+   if(o.dead||o.t>1||!o.aggro||before.has(o))continue;
+   const d=Math.hypot(P.x-o.x,P.y-o.y);
+   if(d>sl34DetectR(o)){
+    o.aggro=0;
+    if(o.slMem&&Math.hypot(o.slMem.x-P.x,o.slMem.y-P.y)<90)o.slMem=null;
+    o.hx=o.x;o.hy=o.y;
+   }
+  }
+ }catch(e){}
+ return r}}catch(e){}
+/* hukad figur i alla 18 vinklar, synlig för andra via lk.slSneak */
+try{const _dh34=drawHero;drawHero=function(x,y,cls,race,lk,f,wk,sw,spin,hurt,dead,tm,ref){
+ const crouch=!dead&&(ref===P?sl34Sneak:(lk&&lk.slSneak));
+ if(!crouch)return _dh34.apply(this,arguments);
+ g.save();
+ g.translate(x,y+2);g.scale(1,.72);g.translate(-x,-y);
+ const r=_dh34.apply(this,arguments);
+ g.restore();
+ return r}}catch(e){}
+try{const _lk34=lkFull;lkFull=function(){
+ const o=_lk34.apply(this,arguments);
+ try{if(o){if(sl34Sneak&&P&&P.dead<=0)o.slSneak=1;else delete o.slSneak}}catch(e){}
+ return o}}catch(e){}
+try{const _fl34=fixLook;fixLook=function(l){
+ const o=_fl34.apply(this,arguments);
+ try{if(l&&l.slSneak)o.slSneak=1}catch(e){}
+ return o}}catch(e){}
+/* tyst avslut bakifrån; vanligt slag/skott bryter smygandet */
+try{const _atk34=attack;attack=function(tg){
+ try{
+  if(sl34Sneak&&hero&&Z&&(Z.z==='lindbyn'||inHouse()>=0)
+     &&P.cd<=0&&P.dead<=0){
+   const w=SLWEAPONS[SL2.weapon.k]||SLWEAPONS.hander;
+   if(!w.ammo){
+    let best=null,bd=1e9;
+    for(const m of sphMobs(P.x,P.y,w.rng+40)){
+     if(m.dead||m.t>1||m.aggro||m.slCluster)continue;
+     const d=Math.hypot(m.x-P.x,m.y-P.y);
+     if(d>=w.rng+m.r+14||d>=bd)continue;
+     const behind=Math.abs(angDiff(
+      Math.atan2(P.y-m.y,P.x-m.x),sl34Facing(m)))>2.0;
+     if(behind&&losClear(P.x,P.y,m.x,m.y)){best=m;bd=d}
+    }
+    if(best){
+     P.face=Math.atan2(best.y-P.y,best.x-P.x);
+     P.cd=w.cd;P.swing=.25;P.swc++;actBreak();
+     sl28LastSwing=Date.now();
+     hitMob(best,9999,{nocrit:1},'smyg'); /* src = ingen ljudspik */
+     try{sl28Blood(best,P.face,22,true)}catch(e){}
+     slWear(w);
+     slNoiseSpike(18,false);               /* lite ljud, under gränsen */
+     pop(best.x,best.y-96,'🤫 Tyst avslut','#cfe8ff');
+     msg('🤫 Tyst avslut — zombien märkte aldrig något.');
+     saveSL();drawHUD();
+     return;                               /* smygandet fortsätter */
+    }
+   }
+   sl34Toggle(false);                      /* vanligt slag/skott = sedd */
+  }
+ }catch(e){window.SL34err=String(e&&e.stack||e)}
+ return _atk34.apply(this,arguments)}}catch(e){}
+/* liten touch-knapp nere vänster ovanför ficklampan */
+function sl34Btn(){
+ let el=document.getElementById('sl34Sneak');
+ if(!el){
+  el=document.createElement('button');el.id='sl34Sneak';
+  el.style.cssText='position:fixed;left:10px;bottom:168px;z-index:60;'
+   +'min-width:52px;height:40px;border-radius:14px;'
+   +'border:1px solid rgba(190,220,255,.4);'
+   +'background:rgba(14,18,22,.55);color:#dceeff;'
+   +'font:800 14px system-ui;padding:2px 8px;cursor:pointer;'
+   +'touch-action:manipulation;-webkit-tap-highlight-color:transparent';
+  el.addEventListener('click',e=>{e.stopPropagation();sl34Toggle()});
+  document.body.append(el);
+ }
+ const show=document.body.classList.contains('playing')
+  &&!(typeof slInJeep!=='undefined'&&slInJeep>=0);
+ el.style.display=show?'block':'none';
+ if(show){
+  el.textContent=sl34Sneak?'🤫 Smyger':'🧎 Smyg';
+  el.style.opacity=sl34Sneak?'1':'.78';
+  el.style.borderColor=sl34Sneak?'rgba(140,255,170,.85)'
+   :'rgba(190,220,255,.4)';
+  el.style.background=sl34Sneak?'rgba(16,34,20,.72)'
+   :'rgba(14,18,22,.55)';
+ }
+}
+setInterval(()=>{try{sl34Btn()}catch(e){}},400);
+document.addEventListener('keydown',e=>{
+ if((e.key==='c'||e.key==='C')
+    &&document.body.classList.contains('playing')
+    &&!(typeof pnlK!=='undefined'&&pnlK))sl34Toggle();
+});
+/* handkontroll: L3 (knapp 10) smyg på/av */
+setInterval(()=>{
+ try{
+  const gp=navigator.getGamepads?[...navigator.getGamepads()]
+   .find(g=>g&&g.connected):null;
+  const on=!!(gp&&gp.buttons&&gp.buttons[10]&&gp.buttons[10].pressed);
+  if(on&&!sl34PadPrev&&document.body.classList.contains('playing'))
+   sl34Toggle();
+  sl34PadPrev=on;
+ }catch(e){}
+},80);
+window.SL34={sneak:()=>sl34Sneak,toggle:sl34Toggle,
+ detectR:m=>Math.round(sl34DetectR(m)),quality:sl34Quality,
+ facing:sl34Facing};
+
 })();
