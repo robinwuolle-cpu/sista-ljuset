@@ -6087,50 +6087,72 @@ function sl25GenCode(){
  for(let i=0;i<6;i++)c+=abc[Math.floor(Math.random()*abc.length)];
  return c;
 }
+/* v65: status/fel INNE i panelen (Robin kunde ej skapa lag och såg
+   inget fel: msg() är liten rad uppe vänster bakom panelen och
+   create-fel svaldes tyst i 8 försök). */
+let sl25StatusTxt='',sl25StatusErr=0,sl25Busy=0;
+function sl25Status(t,err){sl25StatusTxt=t||'';sl25StatusErr=err?1:0;
+ try{const ae=document.activeElement;
+  if(ae&&ae.tagName==='INPUT'&&sl25PanelEl&&sl25PanelEl.contains(ae))ae.blur();
+  sl25RenderPanel()}catch(e){}}
+function sl25ErrText(e){
+ const c=String((e&&e.code)||'');
+ if(c.includes('permission'))return 'Firebase nekade (permission-denied) — du är nog inte inloggad, eller reglerna saknas. Logga in igen och försök.';
+ if(c.includes('unavailable')||c.includes('network')||c.includes('offline'))return 'Ingen kontakt med Firebase (offline/nätverk). Kolla uppkopplingen och försök igen.';
+ if(c.includes('timeout'))return 'Firebase svarade inte i tid. Kolla uppkopplingen och försök igen.';
+ return 'Firebase-fel'+(c?' ('+c+')':'')+': '+String((e&&e.message)||e||'okänt').slice(0,120);
+}
+function sl25Timeout(p,ms){return Promise.race([p,new Promise((_,rej)=>
+ setTimeout(()=>{const e=new Error('timeout');e.code='timeout';rej(e)},ms))])}
 async function sl25CreateTeam(name){
  const d=sl25Db();
- if(!d){msg('Lag kräver inloggning/online.');return null}
- if(sl25Code){msg('Du är redan i ett lag — lämna det först.');return null}
+ if(sl25Busy)return null;
+ if(!d){sl25Status('⚠️ Lag kräver inloggning/online — du verkar inte vara inloggad. Logga in (gäst räcker) och försök igen.',1);return null}
+ if(sl25Code){sl25Status('Du är redan i ett lag ('+sl25Code+') — lämna det först.',1);return null}
+ sl25Busy=1;sl25Status('Skapar lag…');
  name=String(name||'').trim().slice(0,24)||(sl25Name()+'s lag');
  for(let tries=0;tries<8;tries++){
   const code=sl25GenCode();
   try{
-   const snap=await d.doc(sl25TeamPath(code)).get();
+   const snap=await sl25Timeout(d.doc(sl25TeamPath(code)).get(),12000);
    if(snap&&snap.exists)continue;
-   await d.doc(sl25TeamPath(code)).set({o:uid,n:name,sl:1,code,
+   await sl25Timeout(d.doc(sl25TeamPath(code)).set({o:uid,n:name,sl:1,code,
     created:Date.now(),
     members:{[uid]:{n:sl25Name(),lastSeen:Date.now(),offline:0,
      dead:0,sleep:sl25SleepObj()}},
-    base:Object.assign({},sl25LocalBase(),{rev:Date.now(),by:uid})});
+    base:Object.assign({},sl25LocalBase(),{rev:Date.now(),by:uid})}),12000);
    sl25Code=code;SL2.teamCode=code;SL2.teamName=name;saveSL();
    sl25SubscribeTeam();sl25PushBase();
-   msg('👥 Laget "'+name+'" skapat! Bjud in med koden: '+code+
-    ' (max 4 spelare). Basen och förrådet delas nu.');
+   sl25Busy=0;
+   sl25Status('✅ Laget "'+name+'" skapat! Inbjudningskod: '+code+' — dela den med kompisarna (max 4).');
+   msg('👥 Laget "'+name+'" skapat! Kod: '+code);
    sl25RenderPanel();sl25RefreshLook();
    return code;
-  }catch(e){}
+  }catch(e){sl25Busy=0;sl25Status('⚠️ Kunde inte skapa lag. '+sl25ErrText(e),1);return null}
  }
- msg('Kunde inte skapa lag — försök igen.');
+ sl25Busy=0;sl25Status('⚠️ Kunde inte skapa lag — alla koder krockade, försök igen.',1);
  return null;
 }
 async function sl25JoinTeam(codeIn){
  const d=sl25Db();
- if(!d){msg('Lag kräver inloggning/online.');return false}
+ if(sl25Busy)return false;
+ if(!d){sl25Status('⚠️ Lag kräver inloggning/online — du verkar inte vara inloggad. Logga in (gäst räcker) och försök igen.',1);return false}
  const code=String(codeIn||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
- if(code.length<4){msg('Skriv lagkoden du fått (6 tecken).');return false}
- if(sl25Code===code){msg('Du är redan i det laget.');return true}
- if(sl25Code){msg('Lämna ditt nuvarande lag först.');return false}
+ if(code.length<4){sl25Status('⚠️ Skriv lagkoden du fått (6 tecken) i fältet ovan.',1);return false}
+ if(sl25Code===code){sl25Status('Du är redan i det laget.');return true}
+ if(sl25Code){sl25Status('⚠️ Lämna ditt nuvarande lag ('+sl25Code+') först.',1);return false}
+ sl25Busy=1;sl25Status('Går med i laget…');
  try{
-  const snap=await d.doc(sl25TeamPath(code)).get();
-  if(!snap||!snap.exists){msg('Inget lag med koden '+code+'.');return false}
+  const snap=await sl25Timeout(d.doc(sl25TeamPath(code)).get(),12000);
+  if(!snap||!snap.exists){sl25Busy=0;sl25Status('⚠️ Inget lag med koden '+code+' — kolla att koden är rätt (6 tecken).',1);return false}
   const team=snap.data()||{};
   const mem=sl25Members(team);
   if(mem.length>=4&&!mem.some(m=>m.uid===uid)){
-   msg('Laget är fullt (max 4 spelare).');return false}
+   sl25Busy=0;sl25Status('⚠️ Laget är fullt (max 4 spelare).',1);return false}
   /* egen solo-bas överges när man går med (lagets bas gäller) */
   const soloHouse=SL2.baseHouse;
-  await d.doc(sl25TeamPath(code)).update({members:{[uid]:
-   {n:sl25Name(),lastSeen:Date.now(),offline:0,dead:0,sleep:null,left:0}}});
+  await sl25Timeout(d.doc(sl25TeamPath(code)).update({members:{[uid]:
+   {n:sl25Name(),lastSeen:Date.now(),offline:0,dead:0,sleep:null,left:0}}}),12000);
   sl25Code=code;SL2.teamCode=code;SL2.teamName=String(team.n||'Lag');
   sl25ForceBase=1;saveSL();
   if(soloHouse>=0&&(!team.base||team.base.house!==soloHouse)){
@@ -6138,11 +6160,12 @@ async function sl25JoinTeam(codeIn){
     {bases:{[soloHouse]:{gone:1,t:Date.now()}}})}catch(e){}
   }
   sl25SubscribeTeam();
-  msg('👥 Du gick med i laget "'+SL2.teamName+'"! Bas, förråd, '+
-   'barrikader och generator delas med laget.');
+  sl25Busy=0;
+  sl25Status('✅ Du gick med i laget "'+SL2.teamName+'" ('+code+')!');
+  msg('👥 Du gick med i laget "'+SL2.teamName+'"!');
   sl25RenderPanel();sl25RefreshLook();
   return true;
- }catch(e){msg('Kunde inte gå med — kolla koden och uppkopplingen.');return false}
+ }catch(e){sl25Busy=0;sl25Status('⚠️ Kunde inte gå med. '+sl25ErrText(e),1);return false}
 }
 async function sl25LeaveTeam(){
  const d=sl25Db();if(!sl25Code)return false;
@@ -6626,7 +6649,7 @@ function sl25EnsureHud(){
  if(sl25BtnEl)return;
  const st=document.createElement('style');
  st.textContent=
-  '#slTeamBtn{position:fixed;top:calc(max(6px,env(safe-area-inset-top)) + 29px);left:50%;transform:translateX(-50%);z-index:5;pointer-events:auto;cursor:pointer;border:1px solid rgba(255,210,120,.4);background:rgba(10,14,10,.55);color:#ffe9c4;border-radius:999px;padding:2px 10px;font:600 11px system-ui;white-space:nowrap}'
+  '#slTeamBtn{position:fixed;top:calc(max(6px,env(safe-area-inset-top)) + 29px);left:50%;transform:translateX(-50%);z-index:5;pointer-events:auto;cursor:pointer;border:1px solid rgba(255,210,120,.4);background:rgba(10,14,10,.55);color:#ffe9c4;border-radius:999px;padding:7px 16px;min-height:34px;font:700 13px system-ui;white-space:nowrap}'
   +'#slRaidWarn{position:fixed;top:calc(max(6px,env(safe-area-inset-top)) + 54px);left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;border:1px solid #ff5a4d;background:rgba(60,8,8,.72);color:#ffd9d2;border-radius:999px;padding:3px 11px;font:800 11.5px system-ui;white-space:nowrap}'
   +'.slTeamRow{display:block;width:100%;min-height:44px;padding:7px 10px;margin:4px 0;border:1px solid rgba(255,210,120,.35);border-radius:12px;background:rgba(255,240,210,.07);color:#ffe9c4;text-align:left;font:600 14px system-ui;box-sizing:border-box}'
   +'button.slTeamRow{cursor:pointer}'
@@ -6719,6 +6742,14 @@ function sl25RenderPanel(){
   '🎮 D-pad/spak: välj · A/✕: bekräfta · B/◯: stäng':
   'Max 4 spelare. Bas, förråd, barrikader och generator delas.';
  body.append(sub);
+ if(sl25StatusTxt){
+  const st=sl25Row(sl25StatusTxt);
+  st.id='slTeamStatus';
+  st.style.borderColor=sl25StatusErr?'rgba(255,90,77,.85)':'rgba(122,208,106,.8)';
+  st.style.background=sl25StatusErr?'rgba(120,20,14,.45)':'rgba(24,70,24,.45)';
+  st.style.fontWeight='800';
+  body.append(st);
+ }
  if(!sl25Db()){
   body.append(sl25Row('Lag kräver inloggning/online.'));
  }
@@ -6812,7 +6843,7 @@ try{const _pp25=padPoll;padPoll=function(){
   sl25StickNext=now+(sl25StickNext?170:300)}
  if(edge(15)||edge(9))sl25Move(1);
  if(edge(12)||edge(8))sl25Move(-1);
- if(edge(10))sl25Confirm(); /* A/✕ bekräftar */
+ if(edge(0)||edge(10))sl25Confirm(); /* Kryss/A (intern 0) eller Fyrkant/X (intern 10) bekräftar — v65: förut bara 10, Kryss gjorde inget */
  if(edge(1)){sl25PadPrev=
   Array.prototype.map.call(BT,x=>!!(x&&x.pressed));
   sl25ClosePanel();return} /* B/◯ stänger */

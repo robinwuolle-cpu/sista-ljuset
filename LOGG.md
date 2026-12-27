@@ -1,3 +1,11 @@
+## v65 — 2026-12-27 (Muse/Baxter) · LAGSKAPANDE FIXAT (FEL SYNS I PANELEN, KRYSS BEKRÄFTAR)
+- Robin: kunde ej skapa lag.
+- Reproduktion mobil touch + kontroll, två mock-klienter: skapa/gå med fungerade i mock, men tre fel hittades: (1) alla fel (Firebase nekade/offline/fel kod/fullt/ej inloggad) visades bara som liten msg-rad uppe vänster bakom panelen och create-fel svaldes tyst i 8 försök — i panelen syntes ingenting, det såg ut som knappen inte gjorde något. (2) Kontroll: lagpanelen bekräftade bara på intern knapp 10 = Fyrkant/X; Kryss/A (intern 0) gjorde ingenting. (3) Lag-knappen var 58x21 px, svår att träffa på mobil.
+- Fix: status/fel-rad inne i lagpanelen (grön vid klart med inbjudningskoden, röd vid fel) med tydlig orsak på svenska: permission-denied = ej inloggad/regler, offline/nätverk, timeout (12 s), fel kod, fullt lag, redan i lag med kod. Busy-spärr mot dubbeltryck. Kryss/A och Fyrkant/X bekräftar båda. Lag-knappen minst 34 px hög, större text.
+- Test headless mobil 844x390 riktiga touch-tryck, FAILS [], inga pageerrors: A trycker Lag -> skriver Vargarna -> Skapa lag -> kod i panelen; B skriver koden (gemener) -> Gå med -> samma lag, A ser 2 medlemmar; fel kod ZZZZZZ -> fel i panelen; injicerat Firebase-fel -> "Kunde inte skapa lag. Ingen kontakt med Firebase..." i panelen; fejkad handkontroll Kryss -> lag skapat. Skärmbilder panel/skapat/gått med/fel/kontroll i ~/workspace/sista-ljuset-v65/.
+- Obevisat: Robins riktiga Firebase/iPhone — om skapa ändå felar står nu orsaken i panelen, skicka den texten.
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 65), index.html (?v=65), version.json, LOGG.md. Inga nya Firebase-regler, Spark.
+
 ## v64 — 2026-12-27 (Muse/Baxter) · KOLONIMUR FRAM TILL PORTEN + BYGGNADER/TÄLT I KOLONIN
 - Robin (skärmbild): koloniporten saknade mur som går mot porten, porten hängde ensam. Inne i kolonin lite byggnader och tält som kolonisterna använder.
 - Rotorsak: muren fanns bara som kollision (M=1 runt 386-446/296-356) men ritades aldrig, och portgapet var 9 rutor mot portens ~2,4 rutor — därför hängde porten ensam i tomma luften.
