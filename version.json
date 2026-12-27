@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 40,
- "version": 40,
- "label": "v40 — Norrhamn steg 4: maktkampen + smygfigur",
- "note": "NORRHAMN STEG 4: maktkampen om kolonin — inflytande hela veckan (uppdrag/handel/förråd/medicin) + stor final söndag 20:00-21:00 vid tronen, max 3 veckor i rad. Styrande lag får porten (öppna/stänga/vilka som släpps in), 10% skatt på handeln, bästa sovplatserna och gratis verkstad. Andra förhandlar med material eller vinner finalen. Delat via Firebase, ingen kostnad. Smygfiguren omgjord: hukad människa med synliga stegande ben, samma huvud/proportioner, alla 18 vinklar."
+ "v": 41,
+ "version": 41,
+ "label": "v41 — Provhus utan egen zon + inga hus på vägar",
+ "note": "PROVHUS: Villa i villaområdet byggs om som prov — inomhus är inte egen zon, gå in genom dörren i världen, tak och väggar mot kameran blir genomskinliga när man är inne, rum/möbler/loot på plats, zombies utanför syns vid knackning och slår sönder barrikader, barrikader/gardiner på riktiga dörr/fönster. Robin godkänner provhuset innan alla hus byggs om. INGA HUS PÅ BILVÄGAR: Norrhamns hus står i kvarter mellan avenyerna (asfalt ritas nu), Älvuddens centrumhus flyttade ur korsvägen, jaktstugan ur skogsvägen. ALLA HUS ENTERBARA: Norrhamns fyllnadskvarter är nu riktiga hus med dörr och loot."
 }

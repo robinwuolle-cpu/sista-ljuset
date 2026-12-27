@@ -5270,7 +5270,7 @@ function lindRoads(){
  path([[76*T,C],[134*T,C]],120);
  g.strokeStyle='#a8906a';g.lineWidth=156;g.beginPath();g.arc(C,C,2.7*T,0,7);g.stroke();
  g.strokeStyle='#d8c096';g.lineWidth=126;g.beginPath();g.arc(C,C,2.7*T,0,7);g.stroke();
- for(const [x0,y0,w,h] of LIND_HOUSES){
+ for(const [x0,y0,w,h] of LIND_HOUSES.slice(0,30)){
   const dx=(x0+Math.floor(w/2)+.5)*T,dy=(y0+h)*T+16;
   const mx=Math.abs(dx-C)<Math.abs(dy-C)?dx:C,my=mx===dx?C:dy;
   path([[dx,dy],[mx,my]],78)}

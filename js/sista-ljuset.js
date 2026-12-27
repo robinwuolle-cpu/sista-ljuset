@@ -27,10 +27,10 @@ const HOUSES=[
  [52,52,7,5,'Villa','villa'],[64,50,7,5,'Villa','villa'],[76,52,7,5,'Villa','villa'],
  [52,64,7,5,'Villa','villa'],[64,66,7,5,'Villa','villa'],[76,64,7,5,'Villa','villa'],
  [58,78,7,5,'Villa','villa'],[72,78,7,5,'Villa','villa'],
- [88,88,12,7,'Mataffären','mat'],[104,88,9,6,'Apoteket','med'],
- [88,102,11,7,'Skolan','skola'],[103,101,10,6,'Biblioteket','bok'],
- [88,116,10,6,'Polisstationen','polis'],[102,114,11,6,'Centrumhuset','villa'],
- [92,128,8,5,'Villa','villa'],[104,128,8,5,'Villa','villa'],
+ [88,88,12,7,'Mataffären','mat'],[108,88,9,6,'Apoteket','med'],
+ [88,96,11,7,'Skolan','skola'],[108,96,10,6,'Biblioteket','bok'],
+ [88,116,10,6,'Polisstationen','polis'],[108,114,11,6,'Centrumhuset','villa'],
+ [92,128,8,5,'Villa','villa'],[108,128,8,5,'Villa','villa'],
  [146,62,14,8,'Sjukhuset','sjukhus'],[166,66,10,6,'Vårdcentralen','med'],
  [148,92,13,7,'Verkstaden','verkstad'],[166,92,12,7,'Industrihallen','industri'],
  [148,112,12,6,'Lagret','lager'],[166,112,11,6,'Hamnhuset','hamn'],
@@ -2460,7 +2460,9 @@ function slDrawLootPoint(l,tm){
    h2weapon(SLW_BASE[l.w]||'Klubba',0,{},tm,null,null);
   g.restore()}
  else thing('mat',0,-4,.9);
- if(near){g.font='800 13px system-ui';g.textAlign='center';
+ if(Math.hypot(x-P.x,y-P.y)<85&&LOOT.every(o=>o===l||o.z!==Z.z
+   ||!lootReady(o)||Math.hypot(o.x*T-P.x,o.y*T-P.y)>=Math.hypot(x-P.x,y-P.y))){
+  g.font='800 13px system-ui';g.textAlign='center';
   g.strokeStyle='rgba(0,0,0,.8)';g.lineWidth=4;
   const label=l.k==='weapon'?SLWEAPONS[l.w].n:
    (SLITEMS[l.k==='fuel'?'fuel':l.k]||{}).n||l.k;
@@ -11332,35 +11334,35 @@ window.SL36={mag:()=>Math.round(sl36Mag*100)/100,
    Spawn aldrig i staden: ny hjälte/död vaknar i Älvudden/basen. */
 const SL37_VAGEN_HOUSES=[
  [112,96,11,6,'Bensinmacken','mack'],[88,140,8,5,'Öde hus','villa'],
- [114,52,8,5,'Jaktstugan','jakt'],[86,168,8,5,'Öde hus','villa']];
+ [120,52,8,5,'Jaktstugan','jakt'],[86,168,8,5,'Öde hus','villa']];
 const SL37_SPECIALS=[
- [452,120,20,12,'Sjukhuset Norrhamn','sjukhus'],
- [300,196,16,10,'Polisstationen Norrhamn','polis'],
- [196,300,24,14,'Köpcentrumet','kopcentrum'],
- [452,452,16,10,'Polisstationen Hamnen','polis'],
- [120,452,18,11,'Jaktbutiken','jakt'],
- [76,196,16,10,'Hamnhuset','hamn'],
- [516,300,18,11,'Lagret','lager'],
- [300,516,18,11,'Verkstaden','verkstad'],
- [196,120,14,9,'Apoteket','med'],
- [516,120,16,10,'Mataffären','mat']];
+ [452,116,20,12,'Sjukhuset Norrhamn','sjukhus'],
+ [292,204,16,10,'Polisstationen Norrhamn','polis'],
+ [204,292,24,14,'Köpcentrumet','kopcentrum'],
+ [452,444,16,10,'Polisstationen Hamnen','polis'],
+ [112,444,18,11,'Jaktbutiken','jakt'],
+ [84,204,16,10,'Hamnhuset','hamn'],
+ [516,292,18,11,'Lagret','lager'],
+ [292,516,18,11,'Verkstaden','verkstad'],
+ [204,116,14,9,'Apoteket','med'],
+ [516,116,16,10,'Mataffären','mat']];
 const SL37_FILLER=[];
 const SL37_NH_HOUSES=SL37_SPECIALS.slice();
 try{
  const R37=rng(37037);
  const blocked37=(x,y,w,h)=>{
   const rects=[[286,286,88,88],[382,292,68,68],[317,350,26,310],
-   [0,0,72,660],[440,108,44,36],[288,184,40,34],[184,288,52,38],
-   [440,440,40,34],[108,440,40,34],[64,184,40,34],[504,288,42,35],
-   [288,504,42,35],[184,108,38,33],[504,108,40,34]];
+   [0,0,72,660],[440,104,44,36],[280,192,40,34],[192,280,52,38],
+   [440,432,40,34],[100,432,40,34],[72,192,40,34],[504,280,42,35],
+   [280,504,42,35],[192,104,38,33],[504,104,40,34]];
   return rects.some(([rx,ry,rw,rh])=>x<rx+rw&&x+w>rx&&y<ry+rh&&y+h>ry)};
- for(let by=36;by<612;by+=60)for(let bx=76;bx<612;bx+=60){
-  const spots=[[bx+3,by+4],[bx+29,by+30]];
+ for(let by=76;by<612;by+=60)for(let bx=76;bx<612;bx+=60){
+  const spots=[[bx+8,by+8],[bx+32,by+34]];
   for(const [hx,hy] of spots){
    const w=16+(R37()*5|0),h=10+(R37()*4|0);
    if(blocked37(hx,hy,w,h))continue;
    const dc=Math.hypot(hx-330,hy-330);
-   if(SL37_NH_HOUSES.length<104&&R37()<.82){
+   if(true){ /* v41: alla hus enterbara, inga fyllnadsblock */
     const roll=R37();
     const kind=dc<190?(roll<.45?'hoghus':roll<.7?'lagenhet':roll<.85?'affar':'mat')
      :(roll<.4?'hoghus':roll<.65?'lagenhet':roll<.8?'verkstad':roll<.9?'lager':'affar');
@@ -12336,5 +12338,348 @@ window.SL40={week:sl40WeekKey,standings:sl40Standings,
  crown:sl40Crown,checkCrown:sl40CheckCrown,
  state:()=>({ruler:sl38Get().ruler,standings:sl40Standings(),
   final:sl40FinalActive(),me:sl40Identity(),ruling:sl40Ruling()})};
+
+
+/* ===== v41 · HUS PÅ VÄGAR + PROVHUS UTAN EGEN ZON (Robin 2026-12-27) =====
+   1) Inga hus på bilvägar: Norrhamns hus står i kvarter mellan avenyerna
+      (aveny var 60:e ruta, husplatserna flyttade in i kvarteren, special-
+      byggnaderna flyttade av avenyerna), Älvuddens centrumhus flyttade ur
+      korsvägen, jaktstugan på vägen flyttad ur skogsvägen, lindRoads ritar
+      inte längre uppfarter till Norrhamnshus tvärs över Älvudden.
+      Avenyerna i Norrhamn + skogsvägen ritas nu som asfalt så vägarna syns.
+   2) Alla hus enterbara: Norrhamns fyllnadskvarter (förut oenterbara
+      block) är nu riktiga hus med dörr + loot. Svep i SL41.sweep().
+   3) PROVHUS (Villa, hus 0 i villaområdet): inomhus är INTE egen zon.
+      Gå in genom dörren i världen; tak + väggar mot kameran blir
+      genomskinliga när man är inne, rum/möbler/loot på plats i huset,
+      zombies utanför syns vid knackning och slår på barrikaderna,
+      barrikader/gardiner på riktiga dörr/fönster. Robin godkänner
+      provhuset innan alla hus byggs om. Mitten ren som förut. */
+const SL41_HOUSE=0;
+const SL41=(()=>{const h=HOUSES[SL41_HOUSE];
+ return{x0:h[0],y0:h[1],w:h[2],h:h[3],
+  door:{tx:h[0]+Math.floor(h[2]/2),ty:h[1]+h[3]-1},
+  wins:[{tx:h[0]+1,ty:h[1]+h[3]-1,key:'w0',label:'söderfönstret'},
+        {tx:h[0],ty:h[1]+2,key:'w1',label:'västerfönstret'},
+        {tx:h[0]+h[2]-1,ty:h[1]+2,key:'w2',label:'österfönstret'}],
+  open:1,alpha:1,knock:0,knockAt:0}})();
+const sl41Inside=(x,y)=>{const tx=Math.floor((x==null?P.x:x)/T),
+ ty=Math.floor((y==null?P.y:y)/T);
+ return Z&&Z.z==='lindbyn'&&tx>=SL41.x0&&tx<SL41.x0+SL41.w
+  &&ty>=SL41.y0&&ty<SL41.y0+SL41.h};
+const sl41DoorPx=()=>({x:(SL41.door.tx+.5)*T,y:(SL41.door.ty+.5)*T});
+function sl41ApplyTiles(Zn){
+ const N=Zn.N;Zn.fb=Zn.fb||new Set();
+ for(let y=SL41.y0;y<SL41.y0+SL41.h;y++)
+  for(let x=SL41.x0;x<SL41.x0+SL41.w;x++){
+   Zn.M[y*N+x]=0;
+   const edge=x===SL41.x0||y===SL41.y0
+    ||x===SL41.x0+SL41.w-1||y===SL41.y0+SL41.h-1;
+   const isDoor=x===SL41.door.tx&&y===SL41.door.ty;
+   if(edge&&!isDoor)Zn.fb.add(y*N+x);else Zn.fb.delete(y*N+x);
+  }
+ /* möbler blockerar som i interiören */
+ for(const [tx,ty] of [[53,53],[57,53],[53,55]])
+  Zn.fb.add(ty*N+tx);
+ if(!SL41.open||sl27House(SL41_HOUSE).barr.door>0)
+  Zn.fb.add(SL41.door.ty*N+SL41.door.tx);
+ Zn.doors=(Zn.doors||[]).filter(d=>d.i!==SL41_HOUSE);
+ Zn.labels.push({x:(SL41.x0+SL41.w/2)*T,y:SL41.y0*T-26,
+  t:'Provhus'});
+}
+try{const _gen41=GEN11.lindbyn;GEN11.lindbyn=function(Zn,R,carve,P2){
+ const r=_gen41.apply(this,arguments);
+ try{sl41ApplyTiles(Zn)}catch(e){}
+ return r}}catch(e){}
+/* loot på plats i provhuset (samma id som interiör-looten = samma sak) */
+try{
+ const spots={food:[53.4,54.6],weapon:[56.6,54.4],med:[57.6,53.4],
+  mat:[57.6,55.4],cloth:[54.4,55.5],sheet:[53.4,53.4],
+  torch:[55.5,53.4],battery:[55.5,55.5]};
+ for(const l of LOOT.filter(l=>l.z==='lindhus:'+SL41_HOUSE)){
+  const sp=spots[l.k]||[55.5,54.5];
+  LOOT.push(Object.assign({},l,{z:'lindbyn',x:sp[0],y:sp[1]}));
+ }
+}catch(e){}
+/* fasaden genomskinlig när spelaren är inne */
+try{const _lh41=lindHouse;lindHouse=function(i,tm){
+ if(i===SL41_HOUSE&&Z&&Z.z==='lindbyn'){
+  const target=sl41Inside()?0.16:1;
+  SL41.alpha+=(target-SL41.alpha)*0.18;
+  if(SL41.alpha<0.98){
+   g.save();g.globalAlpha=SL41.alpha;
+   const r=_lh41.apply(this,arguments);g.restore();return r;
+  }
+ }
+ return _lh41.apply(this,arguments)}}catch(e){}
+/* interiör + vägar ritas på golvet */
+function sl41DrawInterior(tm){
+ const{x0,y0,w,h}=SL41,X=x0*T,Y=y0*T,Wd=w*T,Hd=h*T;
+ /* trägolv */
+ g.fillStyle='#8a6a48';g.fillRect(X,Y,Wd,Hd);
+ g.strokeStyle='rgba(46,30,18,.55)';g.lineWidth=1.5;
+ for(let k=1;k<h*2;k++){g.beginPath();g.moveTo(X,Y+k*T/2);
+  g.lineTo(X+Wd,Y+k*T/2);g.stroke()}
+ /* matta */
+ g.fillStyle='#7a3a34';g.fillRect(X+2.2*T,Y+2.4*T,2.6*T,1.7*T);
+ g.strokeStyle='#c9a86a';g.strokeRect(X+2.2*T,Y+2.4*T,2.6*T,1.7*T);
+ const inside=sl41Inside();
+ if(!inside&&!(SL41.open&&Math.hypot(P.x-sl41DoorPx().x,
+   P.y-sl41DoorPx().y)<220))return;
+ /* möbler: säng, bord, hylla, låda */
+ const furn=(tx,ty,ww,hh,col,top)=>{g.fillStyle='rgba(0,0,0,.3)';
+   g.fillRect(tx*T+3,ty*T+hh*T-4,ww*T,7);
+   g.fillStyle=col;g.fillRect(tx*T,ty*T,ww*T,hh*T);
+   g.fillStyle=top;g.fillRect(tx*T,ty*T,ww*T,7);
+   g.strokeStyle='rgba(20,11,6,.7)';g.lineWidth=1.6;
+   g.strokeRect(tx*T,ty*T,ww*T,hh*T)};
+ furn(52.15,52.15,1.7,.8,'#5a6e8a','#e8e2d2'); /* säng */
+ furn(56.15,52.15,1.7,.8,'#6e5234','#8a6a44'); /* hylla */
+ furn(52.15,54.15,.8,.8,'#7a5a38','#96754c');  /* låda */
+ furn(54.6,53.4,1.8,.7,'#6e5234','#96754c');   /* bord */
+ g.fillStyle='#f2ead8';g.fillRect(52.25*T,52.25*T,.55*T,.6*T); /* kudde */
+ g.fillStyle='#8a4a3a';g.fillRect(52.9*T,52.2*T,.85*T,.7*T); /* filt */
+ for(let k=0;k<6;k++){g.fillStyle=['#a83a2e','#3a6a8a','#c9a03a','#5a7a3a','#7a4a8a','#b8b0a0'][k];
+  g.fillRect((56.3+k*.24)*T,52.35*T,.18*T,.5*T)} /* böcker i hyllan */
+ /* nordväggen solid, övriga väggar genomskinliga mot kameran */
+ g.fillStyle='#e8dcc0';g.fillRect(X,Y-14,Wd,14);
+ g.fillStyle='rgba(107,74,46,.9)';g.fillRect(X,Y-14,Wd,4);
+ g.fillStyle='rgba(232,220,192,.28)';
+ g.fillRect(X,Y+Hd-10,Wd,10);g.fillRect(X,Y,10,Hd);
+ g.fillRect(X+Wd-10,Y,10,Hd);
+ /* fönster med gardin/barrikad på riktiga väggen */
+ const e=sl27House(SL41_HOUSE);
+ for(const win of SL41.wins){
+  const wx=(win.tx+.5)*T,wy=(win.ty+.5)*T;
+  g.fillStyle='#3a4450';g.fillRect(wx-17,wy-21,34,42);
+  g.strokeStyle='#6b4a2e';g.lineWidth=3;g.strokeRect(wx-17,wy-21,34,42);
+  g.beginPath();g.moveTo(wx,wy-21);g.lineTo(wx,wy+21);g.stroke();
+  if(e.curt[win.key]){g.fillStyle='rgba(207,196,174,.92)';
+   g.fillRect(wx-16,wy-20,32,40);
+   g.strokeStyle='rgba(90,80,60,.6)';g.lineWidth=2;
+   for(let k=-1;k<=1;k++){g.beginPath();g.moveTo(wx+k*10,wy-20);
+    g.lineTo(wx+k*10,wy+20);g.stroke()}}
+  const pl=e.barr[win.key]|0;
+  for(let k=0;k<pl;k++){g.fillStyle='#8a6a44';
+   g.fillRect(wx-22,wy-16+k*13,44,9);
+   g.strokeStyle='rgba(20,11,6,.7)';g.lineWidth=1.4;
+   g.strokeRect(wx-22,wy-16+k*13,44,9)}
+ }
+ /* dörren: öppen/stängd + plankor */
+ const dp=sl41DoorPx();
+ if(SL41.open&&!(e.barr.door>0)){
+  g.fillStyle='#2a1c10';g.fillRect(dp.x-19,dp.y-24,38,48);
+  g.save();g.translate(dp.x-19,dp.y+24);g.rotate(-.9);
+  g.fillStyle='#5a3a26';g.fillRect(0,-48,36,48);g.restore();
+ }else{
+  g.fillStyle='#5a3a26';g.fillRect(dp.x-19,dp.y-24,38,48);
+  g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=2;
+  for(let k=1;k<3;k++){g.beginPath();g.moveTo(dp.x-19+k*13,dp.y-24);
+   g.lineTo(dp.x-19+k*13,dp.y+24);g.stroke()}
+  g.fillStyle='#ffd34d';g.beginPath();
+  g.arc(dp.x+12,dp.y,3.5,0,7);g.fill();
+ }
+ for(let k=0;k<(e.barr.door|0);k++){g.fillStyle='#8a6a44';
+  g.fillRect(dp.x-24,dp.y-17+k*14,48,9);
+  g.strokeStyle='rgba(20,11,6,.7)';g.lineWidth=1.4;
+  g.strokeRect(dp.x-24,dp.y-17+k*14,48,9)}
+ /* knackning syns vid öppningen */
+ if(SL41.knock>0&&performance.now()-SL41.knockAt<700){
+  g.font='800 20px system-ui';g.textAlign='center';
+  g.strokeStyle='rgba(0,0,0,.8)';g.lineWidth=4;
+  g.strokeText('💥',SL41.knockX,SL41.knockY-34);
+  g.fillStyle='#fff';g.fillText('💥',SL41.knockX,SL41.knockY-34);
+ }
+}
+function sl41DrawRoads(){
+ if(!Z)return;
+ if(Z.z==='norrhamn'){
+  g.fillStyle='#3c3f3d';
+  for(let a=76;a<660;a+=60){
+   g.fillRect((a-5)*T,0,10*T,660*T);
+   g.fillRect(44*T,(a-5)*T,616*T,10*T);
+  }
+  g.strokeStyle='rgba(230,220,180,.5)';g.lineWidth=3;
+  g.setLineDash([26,30]);
+  for(let a=76;a<660;a+=60){
+   g.beginPath();g.moveTo(a*T,0);g.lineTo(a*T,660*T);g.stroke();
+   g.beginPath();g.moveTo(44*T,a*T);g.lineTo(660*T,a*T);g.stroke();
+  }
+  g.setLineDash([]);
+ }else if(Z.z==='vagen'){
+  const roadX=y=>105+Math.round(Math.sin(y/23)*9);
+  g.strokeStyle='#4a4238';g.lineWidth=9*T;g.lineCap='round';
+  g.beginPath();
+  for(let y=2;y<208;y+=4){const px=(roadX(y)+.5)*T,py=y*T;
+   y===2?g.moveTo(px,py):g.lineTo(px,py)}
+  g.stroke();
+  g.strokeStyle='rgba(230,220,180,.45)';g.lineWidth=3;
+  g.setLineDash([24,28]);g.beginPath();
+  for(let y=2;y<208;y+=4){const px=(roadX(y)+.5)*T,py=y*T;
+   y===2?g.moveTo(px,py):g.lineTo(px,py)}
+  g.stroke();g.setLineDash([]);
+ }
+}
+try{const _vf41=v5Floor;v5Floor=function(){
+ const r=_vf41.apply(this,arguments);
+ try{
+  sl41DrawRoads();
+  if(Z&&Z.z==='lindbyn'
+   &&Math.hypot(P.x-(SL41.x0+3.5)*T,P.y-(SL41.y0+2.5)*T)<900)
+   sl41DrawInterior(performance.now()/1000);
+ }catch(e){}
+ return r}}catch(e){}
+/* interact: dörr + barrikad/gardin på riktiga öppningar */
+try{const _fa41=findAct;findAct=function(){
+ try{
+  if(hero&&P.dead<=0&&Z&&Z.z==='lindbyn'){
+   const e=sl27House(SL41_HOUSE),dp=sl41DoorPx();
+   const nl=typeof nearLoot==='function'?nearLoot():null;
+   const dLoot=nl?Math.hypot(nl.x*T-P.x,nl.y*T-P.y):1e9;
+   const dOpen=Math.min(Math.hypot(P.x-dp.x,P.y-dp.y),
+    ...SL41.wins.map(w=>Math.hypot(P.x-(w.tx+.5)*T,P.y-(w.ty+.5)*T)));
+   if(nl&&dLoot<58&&dLoot<dOpen-12)
+    return _fa41.apply(this,arguments);
+   const dDoor=Math.hypot(P.x-dp.x,P.y-dp.y);
+   if(dDoor<92){
+    if(e.barr.door>0)return{k:'sl',
+     l:'Ta bort dörrplanka ('+e.barr.door+'/3)',f:()=>{
+      e.barr.door--;sl41ApplyTiles(Z);
+      msg('🪵 Dörrplanka borttagen ('+e.barr.door+'/3 kvar).');
+      sl27Changed(SL41_HOUSE)}};
+    if(sl41Inside()&&SL41.open
+     &&((SL2.mat||0)>=1||(SL2.stick||0)>=2))
+     return{k:'sl',l:'Barrikadera dörren (planka)',f:()=>{
+      if(sl27BuildPlank(SL41_HOUSE,'door','dörren'))sl41ApplyTiles(Z)}};
+    return{k:'sl',l:(SL41.open?'Stäng':'Öppna')+' dörren · Provhuset',
+     f:()=>{SL41.open=SL41.open?0:1;sl41ApplyTiles(Z);
+      try{snd('creak')}catch(err){}
+      msg(SL41.open?'Dörren är öppen.':'Dörren är stängd.')}};
+   }
+   if(sl41Inside()){
+    for(const win of SL41.wins){
+     const wx=(win.tx+.5)*T,wy=(win.ty+.5)*T;
+     if(Math.hypot(P.x-wx,P.y-wy)<92){
+      if(!e.curt[win.key]&&(SL2.sheet||0)>=1)
+       return{k:'sl',l:'Häng gardin för '+win.label,f:()=>{
+        sl27Curtain(SL41_HOUSE,SL41.wins.indexOf(win))}};
+      if((e.barr[win.key]|0)<3
+       &&((SL2.mat||0)>=1||(SL2.stick||0)>=2))
+       return{k:'sl',l:'Barrikadera '+win.label+' (planka)',f:()=>{
+        sl27BuildPlank(SL41_HOUSE,win.key,win.label)}};
+      if(e.curt[win.key])
+       return{k:'sl',l:'Ta ner gardinen · '+win.label,f:()=>{
+        sl27Curtain(SL41_HOUSE,SL41.wins.indexOf(win))}};
+     }
+    }
+   }
+  }
+ }catch(e){}
+ return _fa41.apply(this,arguments)}}catch(e){}
+/* zombies knackar/slår på provhusets öppningar; gardiner + stängd dörr
+   och tystnad = de tappar intresset. Jeep kör inte in i huset. */
+setInterval(()=>{
+ try{
+  if(!Z||Z.z!=='lindbyn'||!hero||P.dead>0)return;
+  if(typeof slInJeep!=='undefined'&&slInJeep>=0&&sl41Inside()){
+   const dp=sl41DoorPx();P.x=dp.x;P.y=dp.y+2.2*T;
+   msg('Jeepen får inte plats i huset.');return;
+  }
+  if(!sl41Inside())return;
+  const e=sl27House(SL41_HOUSE);
+  const curtained=SL41.wins.every(w=>e.curt[w.key]);
+  const quiet=(typeof slNoiseLvl==='undefined'||slNoiseLvl<42);
+  const openings=[{x:sl41DoorPx().x,y:sl41DoorPx().y,key:'door',
+    label:'dörren'}].concat(SL41.wins.map(w=>({
+    x:(w.tx+.5)*T,y:(w.ty+.5)*T,key:w.key,label:w.label})));
+  for(const m of (typeof mobs!=='undefined'?mobs:[])){
+   if(!m||m.dead||m.t>1)continue;
+   if(sl41Inside(m.x,m.y))continue;
+   const near=openings.find(o=>Math.hypot(m.x-o.x,m.y-o.y)<95);
+   if(!near)continue;
+   if(curtained&&!SL41.open&&quiet){m.aggro=0;continue}
+   if(!m.aggro)continue;
+   const now=performance.now();
+   if(now-(m.sl41Hit||0)<1400)continue;
+   m.sl41Hit=now;
+   SL41.knock=1;SL41.knockAt=now;
+   SL41.knockX=near.x;SL41.knockY=near.y;
+   try{snd('thud')}catch(err){}
+   if(now-(SL41.knockMsg||0)>6000){SL41.knockMsg=now;
+    msg('🧟 Zombie slår på '+near.label+' utanför!')}
+   const pl=e.barr[near.key]|0;
+   if(pl>0){
+    m.sl41Plank=(m.sl41Plank||0)+1;
+    if(m.sl41Plank>=6){m.sl41Plank=0;e.barr[near.key]=pl-1;
+     sl41ApplyTiles(Z);sl27Changed(SL41_HOUSE);
+     msg('🪵 En planka för '+near.label+' gick sönder ('
+      +e.barr[near.key]+'/3 kvar)!')}
+   }else if(near.key==='door'&&!SL41.open){
+    m.sl41Door=(m.sl41Door||0)+1;
+    if(m.sl41Door>=6){m.sl41Door=0;SL41.open=1;sl41ApplyTiles(Z);
+     msg('🚪 Zombien bröt upp dörren!')}
+   }else if(near.key!=='door'){
+    m.sl41Win=(m.sl41Win||0)+1;
+    if(m.sl41Win>=6){m.sl41Win=0;
+     Z.fb.delete(Math.floor(near.y/T)*Z.N+Math.floor(near.x/T));
+     msg('🪟 Zombien bröt sig in genom '+near.label+'!')}
+   }
+  }
+ }catch(e){}
+},500);
+/* inget grepp/bett genom provhusets vägg */
+setInterval(()=>{
+ try{
+  if(!Z||Z.z!=='lindbyn'||!sl41Inside())return;
+  const e=sl27House(SL41_HOUSE);
+  if(SL41.open&&!(e.barr.door>0))return; /* öppen dörr = zombie kan nå in */
+  const anyInside=(typeof mobs!=='undefined'?mobs:[]).some(m=>{
+   if(!m||m.dead||m.t>1)return false;
+   const tx=Math.floor(m.x/T),ty=Math.floor(m.y/T);
+   return tx>SL41.x0&&tx<SL41.x0+SL41.w-1
+    &&ty>SL41.y0&&ty<SL41.y0+SL41.h-1});
+  if(!anyInside&&typeof slGrabT!=='undefined')slGrabT=0;
+ }catch(e){}
+},120);
+/* svep: hus på vägar + enterbara, alla zoner */
+function sl41Sweep(){
+ const out={houses:HOUSES.length,onRoad:[],doors:{}};
+ const hit=(x,y,w,h,rx,ry,rw,rh)=>x<rx+rw&&x+w>rx&&y<ry+rh&&y+h>ry;
+ HOUSES.forEach((hh,i)=>{
+  const[x,y,w,h,n]=hh,zone=slHouseZone(i);
+  if(zone==='lindbyn'){
+   if(hit(x,y,w,h,104.2,76,2.6,58)||hit(x,y,w,h,76,104.2,58,2.6))
+    out.onRoad.push(i+':'+n+' Älvudden korsväg');
+  }else if(zone==='vagen'){
+   for(let yy=y;yy<y+h;yy++){
+    const cx=105+Math.round(Math.sin(yy/23)*9);
+    if(hit(x,y,w,h,cx-4,yy,9,1)){out.onRoad.push(i+':'+n+' skogsvägen');break}
+   }
+  }else{
+   for(let a=76;a<660;a+=60){
+    if(hit(x,y,w,h,a-5,0,10,660)||hit(x,y,w,h,44,a-5,616,10)){
+     out.onRoad.push(i+':'+n+' Norrhamn aveny '+a);break}
+   }
+  }
+ });
+ for(const zn of['lindbyn','vagen','norrhamn']){
+  const zz=typeof ZONES!=='undefined'?ZONES[zn]:null;
+  out.doors[zn]=zz&&zz.doors?zz.doors.length:null;
+ }
+ out.nhHouses=typeof SL37_NH_HOUSES!=='undefined'?SL37_NH_HOUSES.length:null;
+ out.filler=typeof SL37_FILLER!=='undefined'?SL37_FILLER.length:null;
+ return out;
+}
+window.SL41={house:SL41_HOUSE,inside:()=>sl41Inside(),
+ alpha:()=>Math.round(SL41.alpha*100)/100,
+ open:()=>!!SL41.open,
+ setOpen:v=>{SL41.open=v?1:0;if(Z&&Z.z==='lindbyn')sl41ApplyTiles(Z);
+  return!!SL41.open},
+ apply:()=>{if(Z&&Z.z==='lindbyn')sl41ApplyTiles(Z)},
+ sweep:sl41Sweep,
+ state:()=>({inside:sl41Inside(),open:!!SL41.open,
+  alpha:Math.round(SL41.alpha*100)/100,
+  barr:sl27House(SL41_HOUSE).barr,curt:sl27House(SL41_HOUSE).curt})};
+
 
 })();
