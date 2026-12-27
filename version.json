@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 61,
- "version": 61,
- "label": "v61 — Fönsterkonens öppning exakt på fasadens ritade fönster",
- "note": "Robin: fönstren som dyker upp matchar ej med faktiska fönstren. Nu är fasadens markfönster de logiska fönstren (väster/söder/öster) och kon, gardin och plankor sitter exakt på samma rektangel."
+ "v": 62,
+ "version": 62,
+ "label": "v62 — Dörrhålet exakt på ritade dörren, gå rakt genom dörren",
+ "note": "Robin: dörrhålet har inte samma placering som dörren. Nu centreras fasaddörr, dörrhål och dörrblad i den verkliga öppningen på alla hus."
 }

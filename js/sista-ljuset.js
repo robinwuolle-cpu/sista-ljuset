@@ -13401,9 +13401,11 @@ function sl44DrawHouse(i,tm){
    g.strokeStyle='rgba(20,11,6,.7)';g.lineWidth=1.4;
    g.strokeRect(wr.x-5,wr.y+6+k*13,wr.w+10,9)}
  }
- /* dörren: exakt på fasadens ritade dörr (v61, samma plats/storlek) */
- const dcx=(H.x0+H.w/2)*T,dbase=(H.y0+H.h)*T+8;
- const ddx=dcx-24,ddy=dbase-86;
+ /* dörren: exakt på fasadens ritade dörr, centrerad i öppningen
+    (v62 slDoorRect, samma rektangel som fasaden ritar) */
+ const dr62=slDoorRect(H.x0,H.y0,H.w,H.h);
+ const dcx=dr62.cx,dbase=dr62.base;
+ const ddx=dr62.x,ddy=dr62.y;
  if(sl44Open(i)&&!(e.barr.door>0)){
   g.fillStyle='#2a1c10';g.fillRect(ddx,ddy,48,86);
   g.save();g.translate(ddx,dbase);g.rotate(-.9);
@@ -13943,7 +13945,8 @@ function sl59PointVisible(x,y){
 window.SL59={cones:i=>sl59Cones(i).length,polys:i=>sl59Cones(i),
  visible:(x,y)=>sl59PointVisible(x,y),
  openings:i=>sl59Openings(i).map(o=>o.key),
- rects:i=>sl59Openings(i).map(o=>({key:o.key,rect:o.rect}))};
+ rects:i=>sl59Openings(i).map(o=>({key:o.key,rect:o.rect})),
+ doorRect:i=>{const H=SL44_H[i];return slDoorRect(H.x0,H.y0,H.w,H.h)}};
 try{const _dc59=slzDrawCorpse;slzDrawCorpse=function(c,now){
  if(c&&!sl59PointVisible(c.x,c.y))return;
  return _dc59.apply(this,arguments)}}catch(e){}

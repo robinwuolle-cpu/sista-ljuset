@@ -5159,6 +5159,14 @@ function slWinRect(x0,y0,w,h,sc,key){
  const cx=key==='w1'?(x0+.5)*T:key==='w2'?(x0+w-.5)*T:(x0+1.5)*T;
  return{x:cx-18,y:wy,w:36,h:46};
 }
+/* v62 (Robin): ritade dörren centrerad i den verkliga öppningen
+   (dörr-rutan x0+floor(w/2)), inte i husets mitt — vid jämn
+   husbredd skiljde det en halv ruta så man gick genom väggen
+   bredvid dörren. Samma rektangel för fasad + dörrhål/blad. */
+function slDoorRect(x0,y0,w,h){
+ const cx=(x0+Math.floor(w/2)+.5)*T,base=(y0+h)*T+8;
+ return{x:cx-24,y:base-86,w:48,h:86,cx,base};
+}
 function lindHouse(i,tm){
  const H0=LIND_HOUSES[i],S=LIND_STYLE[i];
  const x=H0[0]*T-8,wd=H0[2]*T+16,base=(H0[1]+H0[3])*T+8,sc=S.sc||1,
@@ -5204,20 +5212,21 @@ function lindHouse(i,tm){
  for(const wk of['w1','w0','w2']){
   const wr=slWinRect(H0[0],H0[1],H0[2],H0[3],sc,wk);
   lindWin(wr.x,wr.y,wr.w,wr.h,S,!S.dead)}
- const dx=cx-24,dw=48,dh=86,dy=base-dh;
+ const dr=slDoorRect(H0[0],H0[1],H0[2],H0[3]);
+ const dx=dr.x,dw=dr.w,dh=dr.h,dy=dr.y,doorCx=dr.cx;
  g.fillStyle='#fff6e0';g.beginPath();g.moveTo(dx-5,base);g.lineTo(dx-5,dy+18);
- g.quadraticCurveTo(cx,dy-16,dx+dw+5,dy+18);g.lineTo(dx+dw+5,base);g.closePath();g.fill();
+ g.quadraticCurveTo(doorCx,dy-16,dx+dw+5,dy+18);g.lineTo(dx+dw+5,base);g.closePath();g.fill();
  g.fillStyle=S.door;g.beginPath();g.moveTo(dx,base);g.lineTo(dx,dy+18);
- g.quadraticCurveTo(cx,dy-8,dx+dw,dy+18);g.lineTo(dx+dw,base);g.closePath();g.fill();
+ g.quadraticCurveTo(doorCx,dy-8,dx+dw,dy+18);g.lineTo(dx+dw,base);g.closePath();g.fill();
  g.strokeStyle='rgba(0,0,0,.3)';g.lineWidth=2;
  for(let k=1;k<4;k++){g.beginPath();g.moveTo(dx+k*dw/4,dy+12);g.lineTo(dx+k*dw/4,base);g.stroke()}
  g.fillStyle='#ffd34d';g.beginPath();g.arc(dx+dw-10,base-42,4,0,7);g.fill();
- g.fillStyle='#b8a888';g.beginPath();g.ellipse(cx,base+6,40,9,0,0,7);g.fill();
- g.fillStyle='#cbb894';g.beginPath();g.ellipse(cx,base+15,30,7,0,0,7);g.fill();
+ g.fillStyle='#b8a888';g.beginPath();g.ellipse(doorCx,base+6,40,9,0,0,7);g.fill();
+ g.fillStyle='#cbb894';g.beginPath();g.ellipse(doorCx,base+15,30,7,0,0,7);g.fill();
  if(!S.dead){const lx=dx+dw+22,ly=dy+26;
   g.fillStyle='rgba(255,190,90,.4)';g.beginPath();g.arc(lx,ly,26+Math.sin(tm*5+i)*3,0,7);g.fill();
   g.fillStyle='#3a2a1e';g.fillRect(lx-6,ly-10,12,18);g.fillStyle='#ffd98a';g.fillRect(lx-4,ly-7,8,12)}
- for(let k=0;k<7;k++){const bx=x+18+k*(wd-36)/6;if(Math.abs(bx-cx)<44)continue;
+ for(let k=0;k<7;k++){const bx=x+18+k*(wd-36)/6;if(Math.abs(bx-doorCx)<44)continue;
   g.fillStyle=k%2?'#4a7a3a':'#557f3e';g.beginPath();g.arc(bx,base-4,15,0,7);g.arc(bx+11,base-1,11,0,7);g.fill();
   const cols=['#e86a8a','#f2d04a','#ffffff'];
   for(let j=0;j<4;j++){g.fillStyle=cols[(k+j)%3];g.beginPath();

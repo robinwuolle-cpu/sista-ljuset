@@ -1,3 +1,11 @@
+## v62 — 2026-12-27 (Muse/Baxter) · DÖRRHÅLET EXAKT PÅ RITADE DÖRREN
+- Robin: "dörrhålet har inte samma placering som dörren. Dörröppning/dörrblad/fasad ska matcha exakt alla hus, gå rakt genom ritade dörren."
+- Rotorsak: fasaddörren ritades i husets mitt, men den verkliga öppningen är dörr-rutan x0+floor(w/2) — vid jämn husbredd skiljde det en halv ruta (24 px), så dörrhål/blad/gångbar öppning låg bredvid varandra.
+- Nu gemensam geometri (slDoorRect i 11-start.js, som slWinRect v61): fasaddörr med båge/trappsteg/lampa/buskar, dörrhål, dörrblad och plankor centreras alla i den verkliga öppningen, samma rektangel 48x86, alla 182 hus. Man går rakt genom den ritade dörren.
+- Test headless mobil 844x390, FAILS [], inga pageerrors: svep alla 182 hus dörrrektangelns mitt = öppningens mitt exakt; riktig gång rakt norrut genom öppen dörr i villa (7 bred), mataffär (12), apotek (9), skola (11), polisstation (10), sjukhus (14) — inne i alla, sidodrift 0. Skärmbilder alla sex hustyper + test i ~/workspace/sista-ljuset-v62/.
+- Obevisat: Robins iPhone-känsla genom dörrarna, riktig multiplayer.
+- Filer: js/11-start.js (slDoorRect + fasaddörr), js/sista-ljuset.js, js/10-v11.js (BUILD 62), index.html (?v=62), version.json, LOGG.md. Inga nya Firebase-regler, Spark.
+
 ## v61 — 2026-12-27 (Muse/Baxter) · FÖNSTERKONENS ÖPPNING EXAKT PÅ FASADENS RITADE FÖNSTER
 - Robin (skärmbild efter v60): "fönstren som dyker upp matchar ej med faktiska fönstren. Konens öppning ska sitta exakt på det ritade fönstret i fasaden, samma plats/storlek, alla hus/riktningar."
 - Rotorsak: fasaden (lindHouse) ritade dekorativa fönster på egna platser, medan insynskonen/gardin/barrikad-overlayn ritade fönster på tile-positioner (söder/väster/öster) — två olika fönsteruppsättningar på samma hus.
