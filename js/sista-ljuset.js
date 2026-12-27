@@ -11619,4 +11619,326 @@ window.SL37={lootFor:i=>LOOT.filter(l=>l.z==='lindhus:'+i).map(l=>l.k+':'+(l.w||
   camps:Z&&Z.camps?Z.camps.length:0,
   campsFull:Z&&Z.sl37full?Z.sl37full.camps.length:0})};
 
+
+/* ===== v38 · NORRHAMN steg 2: KOLONIN FÄRDIG (Robin val 1,1,1,1,1)
+   Inhägnat kvarter med mur + port söder (v37), nu färdigt inne:
+   port som öppnas/stängs och vaktas, sovplatser, verkstad, delat
+   koloniförråd, handelsbod-plats, eld, anslagstavla och TRONEN i
+   mitten synlig. PvP av inne, zombies kommer inte in (v37 safe).
+   Kolonister steg 3, maktkamp steg 4. Delat via event/sl38_colony
+   inom befintliga regler (Spark, ingen kostnad). Klientstyrt som
+   resten — äkta skydd kräver server. Mitten ren: all text liten
+   rad uppe vänster / panel, aldrig banner i mitten. */
+const SL38={x0:390,y0:300,x1:442,y1:352,gateX:416,gateY:356,
+ throne:{x:416.5,y:326.5},work:{x:434,y:314},store:{x:434,y:338},
+ stall:{x:398,y:338},fire:{x:416.5,y:341},board:{x:408,y:351},
+ beds:[[394,307],[398,307],[402,307],[394,312],[398,312],[402,312]],
+ bestBeds:[[409,308],[413,308],[420,308],[424,308]]};
+let sl38Col=null,sl38ColUnsub=null,sl38ColRev=0,sl38PanelEl=null;
+const sl38InColony=(x,y)=>{const tx=(x==null?P.x:x)/T,ty=(y==null?P.y:y)/T;
+ return typeof Z!=='undefined'&&Z&&Z.z==='norrhamn'
+  &&tx>386&&tx<447&&ty>292&&ty<360};
+const sl38Near=(o,r)=>typeof Z!=='undefined'&&Z&&Z.z==='norrhamn'
+ &&Math.hypot(P.x-o.x*T,P.y-o.y*T)<(r||95);
+function sl38Default(){return{rev:0,by:'',gate:{open:1,mode:'alla',allow:{}},
+ store:{food:6,water:6,med:2,bandage:3,ammo:8,mat:6},
+ tax:{food:0,water:0,med:0,bandage:0,ammo:0,mat:0},
+ ruler:null,influence:{},finalPts:{},finalWeek:'',log:[]}}
+function sl38Clean(d){const o=Object.assign(sl38Default(),d||{});
+ o.gate=Object.assign({open:1,mode:'alla',allow:{}},o.gate||{});
+ o.store=Object.assign(sl38Default().store,o.store||{});
+ o.tax=Object.assign(sl38Default().tax,o.tax||{});
+ o.influence=o.influence||{};o.finalPts=o.finalPts||{};
+ o.log=Array.isArray(o.log)?o.log.slice(-30):[];return o}
+function sl38Get(){if(!sl38Col)sl38Col=sl38Clean(SL2.colony38);
+ return sl38Col}
+async function sl38Push(note){
+ const d=typeof sl25Db==='function'?sl25Db():null;
+ const c=sl38Get();c.rev=Date.now();sl38ColRev=c.rev;
+ if(note)c.log.push({t:Date.now(),n:note});c.log=c.log.slice(-30);
+ try{SL2.colony38=c;saveSL()}catch(e){}
+ if(!d)return false;
+ try{await d.doc('event/sl38_colony').set(JSON.parse(JSON.stringify(
+  Object.assign({},c,{by:typeof uid!=='undefined'?uid:''}))));
+  return true}catch(e){return false}}
+function sl38Subscribe(){
+ const d=typeof sl25Db==='function'?sl25Db():null;if(!d)return;
+ if(sl38ColUnsub)return;
+ sl38ColUnsub=d.doc('event/sl38_colony').onSnapshot(s=>{
+  const data=s&&s.exists?s.data()||{}:null;if(!data)return;
+  if(data.rev&&data.rev<sl38ColRev)return;
+  if(data.rev)sl38ColRev=data.rev;
+  sl38Col=sl38Clean(data);
+  try{if(sl38PanelEl&&sl38PanelEl.style.display!=='none')sl38Render()}catch(e){}
+ },()=>{})}
+setInterval(()=>{try{sl38Subscribe()}catch(e){}},2500);
+/* --- panel (touch + tangentbord, samma stil som lagpanelen) --- */
+function sl38Panel(){
+ if(sl38PanelEl)return sl38PanelEl;
+ const st=document.createElement('style');st.id='sl38Css';
+ st.textContent='#sl38Ov{position:fixed;inset:0;z-index:60;display:none;'
+  +'align-items:center;justify-content:center;background:rgba(4,6,5,.55)}'
+  +'#sl38Box{width:min(430px,94vw);max-height:88vh;overflow:auto;'
+  +'background:rgba(14,17,14,.96);border:1px solid rgba(255,210,120,.45);'
+  +'border-radius:16px;padding:12px;color:#ffe9c4;font:600 14px system-ui}'
+  +'#sl38Box h3{margin:2px 0 8px;font-size:17px}'
+  +'.sl38Row{display:block;width:100%;min-height:44px;padding:8px 10px;'
+  +'margin:4px 0;border:1px solid rgba(255,210,120,.35);border-radius:12px;'
+  +'background:rgba(255,240,210,.07);color:#ffe9c4;text-align:left;'
+  +'font:600 14px system-ui;box-sizing:border-box;cursor:pointer}'
+  +'.sl38Row:disabled{opacity:.45;cursor:default}'
+  +'.sl38Info{font-size:13px;opacity:.92;margin:6px 2px;line-height:1.45}';
+ document.head.append(st);
+ const ov=document.createElement('div');ov.id='sl38Ov';
+ ov.innerHTML='<div id="sl38Box"><h3 id="sl38Title">Kolonin</h3>'
+  +'<div id="sl38Body"></div></div>';
+ ov.addEventListener('pointerdown',e=>{if(e.target===ov)sl38Close()});
+ document.body.append(ov);sl38PanelEl=ov;return ov}
+let sl38View='main',sl38TalkTo=null;
+function sl38Close(){if(sl38PanelEl)sl38PanelEl.style.display='none'}
+function sl38Open(view,talk){sl38View=view||'main';sl38TalkTo=talk||null;
+ sl38Panel().style.display='flex';sl38Render()}
+function sl38Btn(body,label,fn,dis){const b=document.createElement('button');
+ b.className='sl38Row';b.type='button';b.textContent=label;
+ if(dis)b.disabled=true;b.onclick=()=>{try{fn()}catch(e){}};
+ body.append(b);return b}
+function sl38Info(body,txt){const d=document.createElement('div');
+ d.className='sl38Info';d.textContent=txt;body.append(d);return d}
+const SL38_ITEMS=[['food','🍗 Mat'],['water','🧴 Vatten'],['med','💊 Medicin'],
+ ['bandage','🩹 Bandage'],['ammo','🔸 Ammunition'],['mat','🧱 Material']];
+const sl38Counter=k=>({food:'food',water:'water',med:'med',
+ bandage:'bandage',ammo:'ammo',mat:'mat'})[k];
+function sl38Render(){
+ const ov=sl38Panel(),body=ov.querySelector('#sl38Body'),
+  title=ov.querySelector('#sl38Title');body.innerHTML='';
+ const c=sl38Get();
+ if(sl38View==='store'){
+  title.textContent='📦 Kolonins förråd';
+  sl38Info(body,'Delat förråd för alla i kolonin. Lägg in det du kan '
+   +'avvara, ta det du behöver. Styrande lag får skatten från handeln '
+   +'(maktkampen).');
+  for(const [k,nm] of SL38_ITEMS){
+   const have=SL2[sl38Counter(k)]|0,inStore=c.store[k]|0;
+   sl38Btn(body,nm+': förråd '+inStore+' · du har '+have
+    +' — lägg in 1',()=>{if(have<=0)return;
+     SL2[sl38Counter(k)]--;c.store[k]=inStore+1;
+     sl38Push(sl25Name()+' lade in '+nm);saveSL();drawHUD();sl38Render();
+     if(typeof sl39OnDeposit==='function')sl39OnDeposit(k)},have<=0);
+   sl38Btn(body,'↳ Ta 1 '+nm+' ur förrådet',()=>{
+     if((c.store[k]|0)<=0)return;c.store[k]--;
+     SL2[sl38Counter(k)]=(SL2[sl38Counter(k)]|0)+1;
+     sl38Push(sl25Name()+' tog '+nm);saveSL();drawHUD();sl38Render()},
+    inStore<=0);
+  }
+ }else if(sl38View==='work'){
+  title.textContent='🔨 Kolonins verkstad';
+  const free=typeof sl40Ruling==='function'&&sl40Ruling();
+  sl38Info(body,free?'Ditt lag styr kolonin: verkstaden är gratis '
+   +'och bättre för er.':'Reparera vapen och crafta med material. '
+   +'Styrande lag använder verkstaden gratis.');
+  const w=SL2.weapon||{k:'hander',dur:100};
+  sl38Btn(body,'Reparera vapen ('+(w.dur|0)+'%) — '
+   +(free?'gratis':(free?0:2)+' material'),()=>{
+    if(!free&&((SL2.mat|0)<2))return;
+    if(!free)SL2.mat-=2;
+    SL2.weapon.dur=Math.min(100,(SL2.weapon.dur|0)+(free?60:40));
+    try{const it=hero.eq&&hero.eq.vapen;
+     if(it&&it.slW){it.dur=SL2.weapon.dur;
+      const rec=(SL2.weapons||[]).find(x=>x.id===it.id);
+      if(rec)rec.dur=it.dur}}catch(e){}
+    try{dirty=1;slItemSync()}catch(e){}
+    msg('🔨 Vapnet reparerat till '+SL2.weapon.dur+'%.');
+    saveSL();drawHUD();sl38Render()},
+   w.k==='hander'||w.dur>=100||(!free&&(SL2.mat|0)<2));
+  sl38Btn(body,'Crafta bandage — '+(free?'gratis':'1 material'),()=>{
+    if(!free&&((SL2.mat|0)<1))return;if(!free)SL2.mat--;
+    SL2.bandage=(SL2.bandage|0)+1;msg('🩹 Bandage craftat.');
+    saveSL();drawHUD();sl38Render()},!free&&(SL2.mat|0)<1);
+  sl38Btn(body,'Crafta 4 pilar — '+(free?'gratis':'1 pinne + 1 sten'),()=>{
+    if(!free&&((SL2.stick|0)<1||(SL2.stone|0)<1))return;
+    if(!free){SL2.stick--;SL2.stone--}
+    SL2.arrows=(SL2.arrows|0)+4;msg('🏹 4 pilar craftade.');
+    saveSL();drawHUD();sl38Render()},
+   !free&&((SL2.stick|0)<1||(SL2.stone|0)<1));
+ }else if(sl38View==='board'){
+  title.textContent='📌 Anslagstavla — kolonin';
+  if(typeof sl40Board==='function')sl40Board(body,sl38Btn,sl38Info);
+  else sl38Info(body,'Kolonin är säker plats: PvP av, zombies kommer '
+   +'inte in. Sovplatser västerut, verkstad och förråd österut, '
+   +'tronen i mitten. Maktkampen om vem som styr kolonin kommer.');
+  sl38Info(body,'Senaste händelser:');
+  for(const l of c.log.slice(-8).reverse())
+   sl38Info(body,'· '+l.n);
+ }else if(sl38View==='talk'&&typeof sl39Talk==='function'){
+  sl39Talk(body,sl38Btn,sl38Info,sl38TalkTo);
+ }else{
+  title.textContent='🏰 Kolonin i Norrhamn';
+  sl38Info(body,'Enda säkra platsen i Norrhamn. Porten vaktas, '
+   +'sovplatser västerut, verkstad + förråd österut, tronen i mitten.');
+  sl38Btn(body,'📦 Kolonins förråd',()=>sl38Open('store'));
+  sl38Btn(body,'🔨 Verkstaden',()=>sl38Open('work'));
+  sl38Btn(body,'📌 Anslagstavla / maktkamp',()=>sl38Open('board'));
+ }
+ sl38Btn(body,'Stäng',sl38Close);
+}
+addEventListener('keydown',e=>{if(e.key==='Escape')sl38Close()});
+/* --- handlingar --- */
+function sl38Sleep(best){
+ const ruling=typeof sl40Ruling==='function'&&sl40Ruling();
+ if(best&&typeof sl40Ruling==='function'&&!ruling
+    &&sl38Get().ruler){
+  msg('🛏️ Bästa sovplatserna är styrande lagets. Vanliga sängar '
+   +'finns västerut.');return false}
+ P.hp=Math.min(120,P.hp+(best?45:30));
+ SL2.stam=100;SL2.hunger=Math.max(5,(SL2.hunger|0)-6);
+ SL2.thirst=Math.max(5,(SL2.thirst|0)-8);
+ if(SL2.wounds>0&&best)SL2.wounds=Math.max(0,SL2.wounds-1);
+ msg(best?'🛏️ Du sov i bästa sängen. Utsövd, såren läker.'
+  :'🛏️ Du sov i kolonin. Tryggt, för en gångs skull.');
+ try{snd('coin')}catch(e){}
+ saveSL();drawHUD();return true}
+function sl38GateToggle(){
+ const c=sl38Get();
+ if(typeof sl40GateAllowed==='function'&&!sl40GateAllowed()){
+  msg('🚪 Porten styrs av '+((c.ruler&&c.ruler.name)||'styrande lag')
+   +'. Förhandla vid anslagstavlan.');return false}
+ c.gate.open=c.gate.open?0:1;
+ sl38Push(sl25Name()+(c.gate.open?' öppnade porten':' stängde porten'));
+ msg(c.gate.open?'🚪 Koloniporten är öppen. Vakterna håller koll.'
+  :'🚪 Koloniporten stängd. Inga zombies, inga främlingar.');
+ return true}
+/* stängd port blockerar: knuffa tillbaka den som försöker passera */
+setInterval(()=>{try{
+ if(!hero||!P||P.dead>0||typeof Z==='undefined'||!Z||Z.z!=='norrhamn')
+  return;
+ const c=sl38Get();if(c.gate.open)return;
+ const tx=P.x/T,ty=P.y/T;
+ if(tx>411&&tx<422&&ty>353&&ty<360){
+  /* inne eller ute? avgör av sidan man kom ifrån via förra läget */
+  const inside=ty<356.5;
+  P.y=(inside?353.4:359.6)*T;
+  if(!sl38GateMsgT||Date.now()-sl38GateMsgT>6000){
+   sl38GateMsgT=Date.now();
+   msg('🚪 Porten är stängd. Vakterna släpper ingen igenom.')}}
+}catch(e){}},200);
+let sl38GateMsgT=0;
+/* --- ritning: tronen, sängar, verkstad, förråd, bod, eld, tavla --- */
+function sl38DrawObj(kind,x,y,tm){
+ const q=g;q.save();q.translate(x,y);
+ q.fillStyle='rgba(0,0,0,.28)';q.beginPath();
+ q.ellipse(0,4,34,9,0,0,7);q.fill();
+ const R=(a,b,w,h,f,r)=>{q.beginPath();q.roundRect(a,b,w,h,r||3);
+  q.fillStyle=f;q.fill();q.strokeStyle='#140b06';q.lineWidth=2;q.stroke()};
+ if(kind==='throne'){
+  R(-46,-8,92,16,'#5a4a3a',4);R(-38,-20,76,14,'#6d5a44',4);
+  R(-22,-86,44,70,'#7a2e2e',8);R(-22,-86,44,16,'#93393a',8);
+  R(-30,-34,60,20,'#8a3434',6);
+  q.fillStyle='#c9a03a';q.beginPath();
+  q.moveTo(-16,-86);q.lineTo(-10,-104);q.lineTo(-3,-90);
+  q.lineTo(4,-106);q.lineTo(11,-90);q.lineTo(17,-102);
+  q.lineTo(18,-86);q.closePath();q.fill();
+  q.strokeStyle='#140b06';q.lineWidth=2;q.stroke();
+  q.fillStyle='#ffe9a8';q.font='700 13px system-ui';q.textAlign='center';
+  q.fillText('👑',0,-58);
+  const rn=sl38Get().ruler;
+  q.font='700 12px system-ui';q.lineWidth=3;q.strokeStyle='#000';
+  const label=rn?('Tronen · '+rn.name):'Tronen · ingen styr ännu';
+  q.strokeText(label,0,26);q.fillStyle='#ffe9c4';q.fillText(label,0,26);
+ }else if(kind==='bed'||kind==='bestbed'){
+  R(-30,-16,60,30,'#6d5a44',4);
+  R(-28,-14,56,26,kind==='bestbed'?'#7a2e3e':'#4a5a6d',4);
+  R(-28,-14,18,26,'#e8e2d4',4);
+  if(kind==='bestbed'){q.fillStyle='#c9a03a';q.font='700 11px system-ui';
+   q.textAlign='center';q.fillText('★',18,-2)}
+ }else if(kind==='work'){
+  R(-42,-26,84,34,'#5e4a3a',4);R(-42,-26,84,10,'#7a6248',4);
+  R(-30,-52,10,28,'#4a4e54',2);R(16,-46,18,22,'#8a3a2e',3);
+  q.fillStyle='#d8d4c8';q.font='700 16px system-ui';q.textAlign='center';
+  q.fillText('🔨',0,-30);
+ }else if(kind==='store'){
+  R(-40,-30,80,38,'#6d5a3a',4);R(-40,-30,80,9,'#8a744a',4);
+  R(-34,-52,30,24,'#7a6240',3);R(2,-48,30,20,'#5e4a30',3);
+  q.fillStyle='#ffe9c4';q.font='700 15px system-ui';q.textAlign='center';
+  q.fillText('📦',0,-12);
+ }else if(kind==='stall'){
+  R(-44,-24,88,32,'#5e4a3a',4);
+  q.fillStyle='#7a5a3a';q.beginPath();q.moveTo(-52,-24);
+  q.lineTo(0,-58);q.lineTo(52,-24);q.closePath();q.fill();
+  q.strokeStyle='#140b06';q.lineWidth=2;q.stroke();
+  q.fillStyle='#c9a03a';q.font='700 15px system-ui';q.textAlign='center';
+  q.fillText('⚖️',0,-8);
+ }else if(kind==='fire'){
+  q.fillStyle='#3a3a3a';q.beginPath();q.ellipse(0,0,30,12,0,0,7);q.fill();
+  const fl=1+Math.sin(tm*9)*0.18;
+  q.fillStyle='#e86a1e';q.beginPath();q.ellipse(0,-12*fl,13,20*fl,0,0,7);q.fill();
+  q.fillStyle='#ffc93a';q.beginPath();q.ellipse(0,-10*fl,7,13*fl,0,0,7);q.fill();
+ }else if(kind==='board'){
+  R(-6,-44,12,48,'#5e4a3a',2);R(-34,-72,68,44,'#8a744a',4);
+  q.fillStyle='#f2ead8';q.fillRect(-28,-66,24,32);q.fillRect(2,-66,24,32);
+  q.fillStyle='#3a3226';q.font='700 13px system-ui';q.textAlign='center';
+  q.fillText('📌',0,-38);
+ }else if(kind==='gate'){
+  const open=sl38Get().gate.open;
+  R(-58,-64,14,72,'#6d7168',3);R(44,-64,14,72,'#6d7168',3);
+  if(open){R(-58,-64,40,64,'rgba(90,70,50,.92)',3);
+   R(18,-64,40,64,'rgba(90,70,50,.92)',3)}
+  else{R(-44,-64,88,64,'#5e4a3a',3);
+   q.strokeStyle='#3e2e20';q.lineWidth=5;
+   q.beginPath();q.moveTo(-44,-8);q.lineTo(44,-56);
+   q.moveTo(-44,-56);q.lineTo(44,-8);q.stroke()}
+  q.fillStyle='#ffe9c4';q.font='700 12px system-ui';q.textAlign='center';
+  q.lineWidth=3;q.strokeStyle='#000';
+  const gl=open?'Koloniporten · öppen':'Koloniporten · stängd';
+  q.strokeText(gl,0,-72);q.fillText(gl,0,-72);
+ }
+ q.restore()}
+try{const _ve38=v6Ents;v6Ents=function(ents,vis,tm){
+ const r=_ve38.apply(this,arguments);
+ try{if(typeof Z!=='undefined'&&Z&&Z.z==='norrhamn'){
+  const add=(kind,o)=>{const x=o.x*T,y=o.y*T;
+   if(vis({x,y},900))ents.push({y:y+6,d:()=>sl38DrawObj(kind,x,y,tm)})};
+  add('throne',SL38.throne);add('work',SL38.work);
+  add('store',SL38.store);add('stall',SL38.stall);
+  add('fire',SL38.fire);add('board',SL38.board);
+  add('gate',{x:SL38.gateX+.5,y:SL38.gateY});
+  for(const [bx,by] of SL38.beds)add('bed',{x:bx,y:by});
+  for(const [bx,by] of SL38.bestBeds)add('bestbed',{x:bx,y:by});
+  if(typeof sl39DrawColonists==='function')
+   sl39DrawColonists(ents,vis,tm);
+ }}catch(e){}
+ return r}}catch(e){}
+/* --- interact i kolonin --- */
+try{const _fa38=findAct;findAct=function(){
+ try{
+  if(typeof Z!=='undefined'&&Z&&Z.z==='norrhamn'&&P&&P.dead<=0){
+   if(typeof sl39FindAct==='function'){
+    const a=sl39FindAct();if(a)return a}
+   if(sl38Near({x:SL38.gateX+.5,y:SL38.gateY},120))
+    return{k:'sl',l:sl38Get().gate.open
+     ?'🚪 Stäng koloniporten':'🚪 Öppna koloniporten',
+     f:()=>sl38GateToggle()};
+   if(sl38Near(SL38.store,110))
+    return{k:'sl',l:'📦 Kolonins förråd',f:()=>sl38Open('store')};
+   if(sl38Near(SL38.work,110))
+    return{k:'sl',l:'🔨 Kolonins verkstad',f:()=>sl38Open('work')};
+   if(sl38Near(SL38.board,110))
+    return{k:'sl',l:'📌 Anslagstavla / maktkamp',
+     f:()=>sl38Open('board')};
+   if(sl38Near(SL38.throne,110))
+    return{k:'sl',l:'👑 Tronen — vem styr kolonin?',
+     f:()=>sl38Open('board')};
+   for(const [bx,by] of SL38.bestBeds)
+    if(sl38Near({x:bx,y:by},85))
+     return{k:'sl',l:'🛏️ Sov i bästa sängen (styrande lag)',
+      f:()=>sl38Sleep(true)};
+   for(const [bx,by] of SL38.beds)
+    if(sl38Near({x:bx,y:by},85))
+     return{k:'sl',l:'🛏️ Sov i kolonin',f:()=>sl38Sleep(false)};
+  }
+ }catch(e){}
+ return _fa38.apply(this,arguments)}}catch(e){}
+window.SL38={open:sl38Open,close:sl38Close,get:sl38Get,push:sl38Push,
+ sleep:sl38Sleep,gate:sl38GateToggle,inColony:sl38InColony,
+ state:()=>({colony:sl38Get(),inColony:sl38InColony()})};
+
 })();

@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 37,
- "version": 37,
- "label": "v37 — Norrhamn steg 1: storstaden + vägen norrut",
- "note": "NORRHAMN STEG 1 (Robin valde 1,1,1,1,1): stor tät zon 660x660 (~10x Älvudden) som bara laddas runt spelaren (chunk-urval decor/facklor/labels, zombies spawnar bara nära, max 32). Väg norrut genom skog med enstaka hus + bensinmack, till fots eller jeep (jeepen följer med över gränsen). Höghus/gator/torg/hamn/sjukhus/polisstation/köpcentrum, enterbara byggnader med loot (gevär/ammo i polisstation + jaktbutik), fler zombies + kluster. PvP överallt utom kolonin (mur/port/säker zon uppmärkt, kolonister steg 2). Spawn aldrig i staden."
+ "v": 38,
+ "version": 38,
+ "label": "v38 — Norrhamn steg 2: kolonin färdig",
+ "note": "NORRHAMN STEG 2: kolonin färdig inne i murkvarteret — port som öppnas/stängs och vaktas, sovplatser, verkstad (reparera/crafta), delat koloniförråd via Firebase, handelsbod, eld, anslagstavla och tronen i mitten synlig med vem som styr. PvP av inne, zombies kommer inte in. Kolonister steg 3, maktkamp steg 4."
 }
