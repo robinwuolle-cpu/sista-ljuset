@@ -1,3 +1,12 @@
+## v47 — 2026-12-27 (Muse/Baxter) · AFFÄRENS VÄGGAR TRANSPARENTA + GÅ GENOM MÖBLER
+- Robin: "bland annat affären blir inte väggarna transparent" + "man ska kunna gå igenom möbler och sånt i husen".
+- ROTORSAK (instrumenterad inne i mataffären): lindbyn-ents ritar ALLA 182 hus (LIND_HOUSES), så Norrhamnshus på samma koordinater (hus 44 m.fl.) ritades opaka över Älvuddens interiör — tak/väggar såg ogenomskinliga ut trots alpha 0,05 på egna huset. Fix: lindHouse ritar bara hus i aktuell zon. Dessutom tonas egna huset + grannar nära till 0,05 inne och hus som skymmer spelaren ute.
+- Mataffärens dörr låg 1 ruta från Skolan (gick inte att nå söderifrån): Skolan/Biblioteket flyttade 3 rutor söderut, 4 rutors glapp.
+- Möbler/hyllor/bord/sängar: ingen kollision inne, gå rakt igenom (fb-blockeringen borttagen båda ställena); väggar/dörr/barrikad stoppar fortfarande.
+- Test headless mobil 844x390: ALLA 182 hus svepta med riktig gång in/ut (dörr öppen, fasad alpha ~0,05 inne, loot i alla, möbler genomgångbara): 175 direkt, 7 långsammare in men inne+ute; de 7 + mataffären omtestade med STÄNGD dörr: auto-öppning + inne alla. Hustyper villa/mataffär/apotek/skola/polis/sjukhus/lager + Norrhamn affär/höghus/köpcentrum med skärmbilder inne. FAILS [], inga pageerrors. Skärmbilder i ~/workspace/sista-ljuset-v47/.
+- Obevisat: Robins iPhone, riktig multiplayer.
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 47), index.html (?v=47), version.json, LOGG.md. Inga nya Firebase-regler, Spark.
+
 ## v46 — 2026-12-27 (Muse/Baxter) · HUSEN FUNGERAR (interact i strid, loot-prioritet, auto-dörr)
 - Robin: "Husen i sista ljuset fungerar inte alls" efter v45. Reproducerat på mobilstorlek 844x390 med riktig gång + touch-tryck (inte teleport): villa i lugnt område fungerade, centrumhus (Skolan/Lagret) gick inte att öppna.
 - ROTORSAK 1: interact-knappen (#bInteract, Mörkervalv-arena-regel i 11-start.js) doldes vid zombie-aggro/strid (hideAct) — i centrum/Norrhamn finns nästan alltid en aggro-zombie, så ACT fanns men knappen var borta och dörr/loot/barrikad gick inte att trycka på. Fix: alla hus-acts (dörr/loot/fönster/barrikad/gardin/basstationer) har show=1 och syns alltid.

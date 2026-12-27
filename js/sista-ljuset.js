@@ -28,7 +28,7 @@ const HOUSES=[
  [52,64,7,5,'Villa','villa'],[64,66,7,5,'Villa','villa'],[76,64,7,5,'Villa','villa'],
  [58,78,7,5,'Villa','villa'],[72,78,7,5,'Villa','villa'],
  [88,88,12,7,'Mataffären','mat'],[108,88,9,6,'Apoteket','med'],
- [88,96,11,7,'Skolan','skola'],[108,96,10,6,'Biblioteket','bok'],
+ [88,99,11,7,'Skolan','skola'],[108,99,10,6,'Biblioteket','bok'], /* v47: 4 rutor glapp sa mataffarens/apotekets dorr gar att na */
  [88,116,10,6,'Polisstationen','polis'],[108,114,11,6,'Centrumhuset','villa'],
  [92,128,8,5,'Villa','villa'],[108,128,8,5,'Villa','villa'],
  [146,62,14,8,'Sjukhuset','sjukhus'],[166,66,10,6,'Vårdcentralen','med'],
@@ -12387,9 +12387,7 @@ function sl41ApplyTiles(Zn){
    const isDoor=x===SL41.door.tx&&y===SL41.door.ty;
    if(edge&&!isDoor)Zn.fb.add(y*N+x);else Zn.fb.delete(y*N+x);
   }
- /* möbler blockerar som i interiören */
- for(const [tx,ty] of [[53,53],[57,53],[53,55]])
-  Zn.fb.add(ty*N+tx);
+ /* v47 Robin: möbler ingen kollision, gå rakt igenom */
  if(!SL41.open||sl27House(SL41_HOUSE).barr.door>0)
   Zn.fb.add(SL41.door.ty*N+SL41.door.tx);
  Zn.doors=(Zn.doors||[]).filter(d=>d.i!==SL41_HOUSE);
@@ -12765,15 +12763,8 @@ function sl44ApplyHouse(Zn,i){
  for(const win of H.wins)
   if(SL2.winBroken44[i+':'+win.key]&&!(e.barr[win.key]>0))
    Zn.fb.delete(win.ty*N+win.tx);
- /* möbler längs norrväggen blockerar (som i interiören), aldrig
-    så att rummet förseglas: bara raden närmast norrväggen */
- for(const f of sl44Furn(i)){
-  if(!['bed','shelf','counter','forge','rack'].includes(f.k))continue;
-  if(f.y>H.y0+1.9)continue;
-  const tx=Math.floor(f.x),ty=Math.floor(f.y);
-  if(tx>H.x0&&tx<H.x0+H.w-1&&ty>H.y0&&ty<H.y0+H.h-1)
-   Zn.fb.add(ty*N+tx);
- }
+ /* v47 Robin: möbler/hyllor/bord/sängar ingen kollision inne,
+    gå rakt igenom; väggar/dörr/barrikad stoppar fortfarande */
  Zn.doors=(Zn.doors||[]).filter(d=>d.i!==i);
 }
 function sl44ApplyZone(Zn){
@@ -12851,12 +12842,27 @@ function sl44SyncStations(){
  }catch(e){}
 }
 sl44SyncStations();setInterval(sl44SyncStations,1000);
-/* fasaden genomskinlig när spelaren är inne i huset */
+/* fasaden genomskinlig när spelaren är inne i huset.
+   v47 (Robin: affärens väggar inte transparenta): bara egna huset
+   tonades, grannhusens fasader (skola/apotek tätt intill mataffären)
+   ritades opaka över interiören. Nu tonas egna huset + grannar nära
+   när man är inne, och hus som skymmer spelaren ute. */
 const sl44Alpha={};
 try{const _lh44=lindHouse;lindHouse=function(i,tm){
  try{
+  /* v47 rotorsak: lindbyn-ents ritar ALLA 182 hus, sa Norrhamnshus
+     pa samma koordinater ritades opaka over Alvuddens interioer
+     (affarens vaggar/tak). Rita bara hus i aktuell zon. */
+  if(Z&&slOutdoor()&&HOUSES[i]&&slHouseZone(i)!==Z.z)return;
   if(Z&&slOutdoor()&&HOUSES[i]&&slHouseZone(i)===Z.z){
-   const target=sl44At()===i?0.16:1;
+   const hi=sl44At(),H=SL44_H[i],c=sl44Center(i);
+   const sc=(STYLES[H.kind]||STYLES.villa).sc||1;
+   const base=(H.y0+H.h)*T+8,roofTop=base-340*sc;
+   const occludes=P.x>H.x0*T-24&&P.x<(H.x0+H.w)*T+24
+    &&P.y<base&&P.y>roofTop;
+   const neighbour=hi>=0&&hi!==i
+    &&Math.hypot(P.x-c.x,P.y-c.y)<980;
+   const target=(hi===i||neighbour||occludes)?0.05:1; /* v47: stora hus fasad/tak nastan osynlig inne */
    const cur=sl44Alpha[i]==null?1:sl44Alpha[i];
    sl44Alpha[i]=cur+(target-cur)*0.18;
    if(sl44Alpha[i]<0.98){
