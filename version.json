@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 70,
- "version": 70,
- "label": "v70 — Synlig norrvägg bakom hus + djupare zombieljud",
- "note": "Robin: osynlig vägg bakom/norr om huset med jeepen, zombieljudet inte ändrat. Grundmur/väggkant ritas exakt på fotavtryckets norr-/sido-kant, fasad tonar bredare vid hörn, jeepkollision smalare. Zombieröst omgjord: grundton 38-58 Hz, lägre formanter, längre stön, våt gurgling, hes andning, dovare klick, högre våt botten och släpande steg."
+ "v": 71,
+ "version": 71,
+ "label": "v71 — Mjuk jeeprotation, delar flyger av, vägar i minimapen",
+ "note": "Robin video/skärmbild: jeepen hackar mellan vinklarna, motorhuv/dörr flyger av och ligger kvar, skick 0% reparerbar, vägen syns ej i minimap Norrhamn. Crossfade mellan vinkelsprites, huv/dörr lossnar vid fortsatt skada/fart och ligger på marken, reparation i vapenverkstaden 2 material +35%, avenyer/vägar tydliga i minimapen alla zoner."
 }

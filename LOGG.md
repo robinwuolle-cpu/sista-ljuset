@@ -1,3 +1,13 @@
+## v71 — 2026-12-28 (Muse/Baxter) · MJUK JEEPROTATION, DELAR FLYGER AV, VÄGAR I MINIMAPEN
+- Robin video: jeepen hackar mellan vinklarna. Motorhuv och dörr som sitter löst flyger till slut av/lossnar vid fortsatt skada/fart, ligger kvar på marken, bilen utan huv/dörr synligt. Skick 0% i videon, reparerbar. Skärmbild: vägen syns ej i minimap Norrhamn.
+- Rotorsak hack: sprite byttes hårt var 20:e grad (18 vinklar) och residualrotationen nollställdes vid bytet, geometrin poppade. Nu crossfade mellan de två närmaste vinkelsprites viktat efter vinkelfraktionen, båda roterade till exakt vinkel — mjuk rotation alla vinklar utan hack/flimmer. Hjul/dörr/huv ritades redan kontinuerligt.
+- Delar flyger av: motorhuv lossnar vid huvskada >=86 eller >55 i fart >295, dörr vid dörrskada >=90 eller >65 i fart. Delen flyger med rotation, landar och ligger kvar på marken (sparas på jeepen, syns för alla i zonen), bilen synligt utan huv (öppet motorrum) och utan dörr (mörk dörröppning med säte).
+- Reparation: ny rad i vapenverkstaden (bas/koloni) Reparera jeepen, 2 material = +35% skick (all skada -35), parkera vid verkstaden. Delar sätts tillbaka när skadan understiger 40, markdelarna försvinner då. Skick 0% går att reparera upp.
+- Minimap: avenyerna i Norrhamn (mörk asfalt + streckad mittlinje var 60:e ruta), skogsvägen på vägen norrut och Älvuddens vägar/korsning ritas tydligt; hus/koloni/älv kvar, spelarpricken ovanpå.
+- Test headless mobil 844x390, FAILS [], inga pageerrors: 16 rotationsframes + GIF granskade i rörelse, huv+dörr flög av och låg på marken (2 delar), reparation skick 0→35→100 med delar tillbaka, minimap Norrhamn aveny synlig. Skärmbilder/GIF i ~/workspace/sista-ljuset-v71/.
+- Obevisat: Robins iPhone-känsla för rotationen i fart och delarnas fysik.
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 71), index.html (?v=71), version.json, LOGG.md. Inga nya Firebase-regler, Spark.
+
 ## v70 — 2026-12-28 (Muse/Baxter) · SYNLIG NORRVÄGG + DJUPARE ZOMBIELJUD
 - Robin (skärmbild Norrhamn lägenhetshus): osynlig vägg bakom/norr om huset, jeepen stoppas innan synlig vägg. Plus: zombieljudet är inte ändrat.
 - Rotorsak vägg: kollisionen är exakt fotavtrycket (svep alla hus/zoner: 0 blocked-punkter utanför norr/väster/öster), men norr-/sidoväggarna ritades aldrig — bara sydfasaden — och fasadtoningen bakom huset (v67) missade hörnen (marginal 96 px). Nordkanten saknade alltså synlig vägg.

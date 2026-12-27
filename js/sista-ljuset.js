@@ -1014,8 +1014,12 @@ function slJeepCrashFx(j,localX,localY,sev){
 window.SLjeepCrashFx=slJeepCrashFx;
 function drawJeep(j){
  const d=slJeepDmg(j);slJeepHpSync(j);
- const angIdx=((Math.round(j.a/(Math.PI/9))%18)+18)%18;
- const spr=slJeepSprite(j.col,angIdx,j);
+ /* v71 (Robin: jeepen hackar mellan vinklarna): crossfade mellan de
+    tva narmaste 18-vinkel-sprites i stallet for hardt byte var 20:e
+    grad (geometrin poppade + residualrotationen nollstalldes). */
+ const _f71=j.a/(Math.PI/9),_i0=Math.floor(_f71),_fr=_f71-_i0;
+ const angIdx=((_i0%18)+18)%18,angIdx2=(angIdx+1)%18;
+ const spr=slJeepSprite(j.col,angIdx,j),spr2=slJeepSprite(j.col,angIdx2,j);
  const sh33=j.slShake33?Math.max(0,1-(Date.now()-j.slShake33)/420):0;
  const x=Math.round(j.x+Math.sin(Date.now()/26)*3.2*sh33),
        y=Math.round(j.y+Math.cos(Date.now()/31)*1.8*sh33); /* v33 vaggar när zombies slår på den */
@@ -1072,13 +1076,16 @@ function drawJeep(j){
  };
  const nearSd=fx>=0?1:-1;
  wheel(36,-nearSd,false);wheel(-36,-nearSd,false); /* bortre sidan */
- let da=j.a-angIdx*Math.PI/9;while(da>Math.PI)da-=6.283;while(da<-Math.PI)da+=6.283;
- g.rotate(da);g.drawImage(spr,-110,-114);g.rotate(-da);
+ const _step=Math.PI/9;
+ g.save();g.globalAlpha*=1-_fr;g.rotate(_fr*_step);
+ g.drawImage(spr,-110,-114);g.restore();
+ if(_fr>.02){g.save();g.globalAlpha*=_fr;g.rotate(-(1-_fr)*_step);
+  g.drawImage(spr2,-110,-114);g.restore()}
  /* v20: ingen synlig förare/person i jeepen (Robin) */
  wheel(36,nearSd,true);wheel(-36,nearSd,true); /* närliggande sidan */
  /* fladdrande dörr (halvöppen, slår i fartvind) — bara när höger sida syns */
  const spd=(slInJeep>=0&&SL2.jeeps[slInJeep]===j)?Math.abs(slJeepV):0;
- if(d.door>32&&d.door<=88&&fx>.05){
+ if(d.door>32&&d.door<=88&&!(j.partOff&&j.partOff.door)&&fx>.05){
   const flap=.35+Math.min(.8,spd/420)*(.55+.45*Math.sin(tm*11))+(d.door>62?.25:0);
   const hinge=pt(14,23.5,11),tip=pt(14-Math.sin(flap)*17,23.5+Math.cos(flap)*9,11);
   const tipT=pt(14-Math.sin(flap)*17,23.5+Math.cos(flap)*9,25.4),hingeT=pt(14,23.5,25.4);
@@ -1089,8 +1096,19 @@ function drawJeep(j){
   const wp=pt(14-Math.sin(flap)*8.5,23.5+Math.cos(flap)*4.5,33);
   g.fillStyle='rgba(140,185,215,.9)';g.beginPath();g.arc(wp[0],wp[1],4.6,0,6.29);g.fill();
  }
+ /* v71: dörren borta = mörk dörröppning synlig, ingen dörr */
+ if(j.partOff&&j.partOff.door&&fx>.05){
+  const p1=pt(14,23.5,10),p2=pt(-23,23.5,10),p3=pt(-23,23.5,40),p4=pt(14,23.5,40);
+  g.beginPath();g.moveTo(p1[0],p1[1]);g.lineTo(p2[0],p2[1]);
+  g.lineTo(p3[0],p3[1]);g.lineTo(p4[0],p4[1]);g.closePath();
+  g.fillStyle='rgba(12,10,8,.94)';g.fill();
+  g.strokeStyle='rgba(0,0,0,.8)';g.lineWidth=2.4;g.stroke();
+  const s1=pt(-16,23.5,16),s2=pt(6,23.5,16);
+  g.strokeStyle='rgba(90,70,50,.9)';g.lineWidth=5;
+  g.beginPath();g.moveTo(s1[0],s1[1]);g.lineTo(s2[0],s2[1]);g.stroke();
+ }
  /* motorhuv/baklucka fladdrar halvöppna */
- if(d.hood>38){
+ if(d.hood>38||(j.partOff&&j.partOff.hood)){
   const lift=4+Math.min(8,(d.hood-38)/8)+(spd>60?Math.sin(tm*13)*2.4*Math.min(1,spd/300):0);
   const p1=pt(16,-20,26+lift),p2=pt(50,-20,24.6),p3=pt(50,20,24.6),p4=pt(16,20,26+lift);
   g.beginPath();g.moveTo(p1[0],p1[1]);g.lineTo(p2[0],p2[1]);g.lineTo(p3[0],p3[1]);g.lineTo(p4[0],p4[1]);g.closePath();
@@ -8014,6 +8032,13 @@ try{const _rows27=slLootRows;slLootRows=function(){
      +Math.round(SL2.weapon.dur)+'% · +45% för 1 material/2 pinnar'
      :'Inget vapen equipat',
     take:()=>sl27RepairWeapon()},
+   {kind:'mat',n:'🚙 Reparera jeepen',
+    sub:(()=>{const j=SL2.jeeps.reduce((b,x)=>Math.hypot(x.x-P.x,x.y-P.y)<Math.hypot(b.x-P.x,b.y-P.y)?x:b,SL2.jeeps[0]);
+     return 'Närmaste jeep skick '+Math.round(j.hp)+'%'
+      +((j.partOff&&j.partOff.hood)?' · motorhuven borta':'')
+      +((j.partOff&&j.partOff.door)?' · dörren borta':'')
+      +' · 2 material = +35% skick, delar sätts tillbaka · har material '+(SL2.mat||0)})(),
+    take:()=>window.SL71&&SL71.repair()},
    {weapon:'kniv',n:'🔪 Crafta kniv',
     sub:'1 pinne + 1 sten · snabb och tyst',
     take:()=>sl27CraftWeapon('kniv')},
@@ -15702,3 +15727,165 @@ window.SL68={steps:()=>ZM.steps,wet:()=>ZM.wet,
 })();
 
 window.SL70={audio:()=>({baseHz:'38-58',lpHz:560,wet:window.SL68?SL68.wet():0,steps:window.SL68?SL68.steps():0,made:window.SL68?SL68.made():0})};
+
+/* ===== v71 · JEEPDELAR FLYGER AV + REPARATION (Robin video:
+   motorhuv/dörr sitter löst, flyger till slut av vid fortsatt
+   skada/fart, ligger kvar på marken, bilen utan huv/dörr synligt.
+   Skick 0% ska gå att reparera.) ===== */
+(function(){
+'use strict';
+const flying=[];
+function losePart(j,k){
+ j.partOff=j.partOff||{};if(j.partOff[k])return false;
+ j.partOff[k]=1;
+ const ca=Math.cos(j.a),sa=Math.sin(j.a);
+ const lx=k==='hood'?34:2,ly=k==='hood'?0:23;
+ const sx=j.x+lx*ca-ly*sa,sy=j.y+lx*sa+ly*ca;
+ const v=Math.max(160,(j._sp71||0)*.8);
+ flying.push({k,x:sx,y:sy,vx:ca*v*.55+(Math.random()-.5)*90,
+  vy:sa*v*.55-160-Math.random()*70,a:j.a,va:(Math.random()-.5)*9,
+  t0:Date.now(),col:j.col,z:j.z||'lindbyn',j});
+ try{slCarCrashSound(.45,false,true)}catch(e){}
+ try{msg(k==='hood'?'💥 Motorhuven flög av! Den ligger kvar på marken.'
+  :'💥 Dörren flög av! Den ligger kvar på marken.')}catch(e){}
+ try{saveSL()}catch(e){}
+ return true;
+}
+function checkParts(j,speed){
+ const d=window.SLjeepDmg(j);j.partOff=j.partOff||{};
+ if(!j.partOff.hood&&(d.hood>=86||(d.hood>55&&speed>295&&Math.random()<.02)))
+  losePart(j,'hood');
+ if(!j.partOff.door&&(d.door>=90||(d.door>65&&speed>295&&Math.random()<.02)))
+  losePart(j,'door');
+}
+setInterval(()=>{
+ try{
+  if(typeof SL2==='undefined'||!SL2.jeeps)return;
+  for(const j of SL2.jeeps){
+   const odo=j.odo||0;
+   j._sp71=j._odo71==null?0:Math.abs(odo-j._odo71)/.24;
+   j._odo71=odo;
+   checkParts(j,j._sp71);
+  }
+  /* flygande delar landar och ligger kvar på marken (sparas på jeepen) */
+  for(let i=flying.length-1;i>=0;i--){const f=flying[i];
+   const age=(Date.now()-f.t0)/1000;
+   if(age>1.15){
+    f.j.lostParts=f.j.lostParts||[];
+    f.j.lostParts.push({k:f.k,x:f.x+f.vx*1.15,y:f.y+30,a:f.a+f.va*1.15,z:f.z,col:f.col});
+    flying.splice(i,1);try{saveSL()}catch(e){}
+   }
+  }
+ }catch(e){}
+},240);
+function drawPart(k,x,y,a,col,air){
+ const ca=Math.cos(a),sa=Math.sin(a);
+ const pt=(fwd,side,up)=>[x+ca*fwd-sa*side,y+(sa*fwd+ca*side)*.82-(up||0)];
+ g.save();
+ g.fillStyle='rgba(0,0,0,.35)';g.beginPath();
+ g.ellipse(x,y+8,34,10,0,0,6.29);g.fill();
+ const c=(typeof SLJEEP_COLS!=='undefined'?SLJEEP_COLS[col%SLJEEP_COLS.length][1]:'#5a6e3a');
+ const poly=(pts,fill)=>{g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));
+  g.closePath();g.fillStyle=fill;g.fill();
+  g.strokeStyle='rgba(10,10,12,.65)';g.lineWidth=2;g.stroke()};
+ if(k==='hood'){
+  poly([pt(-26,-19,air),pt(26,-19,air),pt(20,19,air),pt(-20,19,air)],c);
+  poly([pt(-18,-12,air+2),pt(18,-12,air+2),pt(14,12,air+2),pt(-14,12,air+2)],'rgba(0,0,0,.22)');
+ }else{
+  poly([pt(-17,-4,air),pt(17,-4,air),pt(17,4,air),pt(-17,4,air)],c);
+  poly([pt(-13,-3,air+16),pt(13,-3,air+16),pt(13,3,air+16),pt(-13,3,air+16)],'rgba(150,190,215,.85)');
+  g.strokeStyle='rgba(10,10,12,.7)';g.lineWidth=3;
+  g.beginPath();const p1=pt(-13,0,air),p2=pt(-13,0,air+16);
+  g.moveTo(p1[0],p1[1]);g.lineTo(p2[0],p2[1]);g.stroke();
+ }
+ g.restore();
+}
+try{const _ve71=v6Ents;v6Ents=function(ents,vis,tm){
+ const r=_ve71.apply(this,arguments);
+ try{if(Z&&typeof slOutdoor==='function'&&slOutdoor()){
+  for(const j of SL2.jeeps)for(const lp of(j.lostParts||[]))
+   if(lp.z===Z.z&&vis({x:lp.x,y:lp.y},120))
+    ents.push({y:lp.y+4,d:(()=>{const q=lp;return()=>drawPart(q.k,q.x,q.y,q.a,q.col,0)})()});
+  for(const f of flying){
+   const age=(Date.now()-f.t0)/1000;
+   const x=f.x+f.vx*age,y=f.y+f.vy*age+150*age*age;
+   ents.push({y:y+30,d:(()=>{const q=f,xx=x,yy=y,aa=f.a+f.va*age;
+     return()=>drawPart(q.k,xx,yy,aa,q.col,Math.max(0,40-age*30))})()});
+  }
+ }}catch(e){}
+ return r}}catch(e){}
+function repair(){
+ try{
+  const j=SL2.jeeps.reduce((b,x)=>Math.hypot(x.x-P.x,x.y-P.y)<Math.hypot(b.x-P.x,b.y-P.y)?x:b,SL2.jeeps[0]);
+  if(Math.hypot(j.x-P.x,j.y-P.y)>420){msg('🚙 Jeepen är för långt bort — parkera den vid verkstaden.');return false}
+  if(j.hp>=100&&!(j.partOff&&(j.partOff.hood||j.partOff.door))){
+   msg('🚙 Jeepen är redan i fullt skick.');return false}
+  if((SL2.mat||0)<2){msg('🚙 Reparation kräver 2 material. Leta i verkstad/industri/lager.');return false}
+  SL2.mat-=2;const d=window.SLjeepDmg(j);
+  for(const k in d)d[k]=Math.max(0,d[k]-35);
+  j.partOff=j.partOff||{};
+  if(d.hood<40)j.partOff.hood=0;
+  if(d.door<40)j.partOff.door=0;
+  if(!j.partOff.hood&&!j.partOff.door)j.lostParts=[];
+  j.hp=Math.max(0,Math.round(100-(d.front+d.rear+d.left+d.right+d.glass+d.door+d.hood)/7));try{saveSL()}catch(e){}
+  try{msg('🔧 Jeep reparerad! Skick '+Math.round(j.hp)+'%'
+   +(j.partOff.hood?' · motorhuven saknas fortfarande':'')
+   +(j.partOff.door?' · dörren saknas fortfarande':''))}catch(e){}
+  return true;
+ }catch(e){return false}
+}
+window.SL71={losePart,checkParts,repair,
+ parts:()=>({flying:flying.length,
+  ground:SL2.jeeps.flatMap(j=>j.lostParts||[]).length,
+  off:SL2.jeeps.map(j=>j.partOff||{})})};
+})();
+
+/* ===== v71 · VÄGAR I MINIMAPEN (Robin skärmbild: vägen syns ej i
+   minimap Norrhamn). Avenyer/vägar tydliga i alla zoner, hus/koloni/
+   älv kvar (ritas av tidigare lager, vägarna läggs ovanpå marken
+   men under spelarpricken). ===== */
+try{const _mini71=mini;mini=function(){
+ _mini71.apply(this,arguments);
+ try{
+  if(!Z||typeof mc==='undefined'||typeof P==='undefined'||!P)return;
+  const s=208,span=40,k=s/span,tx=P.x/T,ty=P.y/T;
+  const X=t=>(t-tx)*k+s/2,Y=t=>(t-ty)*k+s/2;
+  mc.save();mc.beginPath();mc.rect(0,0,s,s);mc.clip();
+  if(Z.z==='norrhamn'){
+   mc.fillStyle='#2e3230';
+   for(let a=76;a<660;a+=60){
+    mc.fillRect(X(a-5),0,10*k,s);
+    mc.fillRect(X(44),Y(a-5),616*k,10*k);
+   }
+   mc.strokeStyle='rgba(240,228,190,.85)';mc.lineWidth=1.4;
+   mc.setLineDash([5,5]);
+   for(let a=76;a<660;a+=60){
+    mc.beginPath();mc.moveTo(X(a),0);mc.lineTo(X(a),s);mc.stroke();
+    mc.beginPath();mc.moveTo(X(44),Y(a));mc.lineTo(s,Y(a));mc.stroke();
+   }
+   mc.setLineDash([]);
+  }else if(Z.z==='vagen'){
+   const roadX=y=>105+Math.round(Math.sin(y/23)*9);
+   mc.strokeStyle='#33302a';mc.lineWidth=9*k;mc.lineCap='round';
+   mc.beginPath();
+   for(let y=2;y<208;y+=4){const px=X(roadX(y)+.5),py=Y(y);
+    y===2?mc.moveTo(px,py):mc.lineTo(px,py)}
+   mc.stroke();
+   mc.strokeStyle='rgba(240,228,190,.8)';mc.lineWidth=1.3;
+   mc.setLineDash([5,5]);mc.beginPath();
+   for(let y=2;y<208;y+=4){const px=X(roadX(y)+.5),py=Y(y);
+    y===2?mc.moveTo(px,py):mc.lineTo(px,py)}
+   mc.stroke();mc.setLineDash([]);
+  }else if(Z.z==='lindbyn'){
+   mc.fillStyle='#8a7a5c';
+   mc.fillRect(X(104.2),0,2.6*k,s);
+   mc.fillRect(0,Y(104.2),s,2.6*k);
+   mc.strokeStyle='#8a7a5c';mc.lineWidth=2.6*k;
+   mc.beginPath();mc.arc(X(105.5),Y(105.5),2.7*k,0,6.29);mc.stroke();
+  }
+  /* spelarpricken ovanpå vägarna */
+  mc.fillStyle='#fff';mc.strokeStyle='#1c4a7a';mc.lineWidth=2;
+  mc.beginPath();mc.arc(s/2,s/2,4.4,0,6.29);mc.fill();mc.stroke();
+  mc.restore();
+ }catch(e){}
+}}catch(e){}
