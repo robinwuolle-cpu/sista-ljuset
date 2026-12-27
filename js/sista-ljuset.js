@@ -11941,4 +11941,219 @@ window.SL38={open:sl38Open,close:sl38Close,get:sl38Get,push:sl38Push,
  sleep:sl38Sleep,gate:sl38GateToggle,inColony:sl38InColony,
  state:()=>({colony:sl38Get(),inColony:sl38InColony()})};
 
+
+/* ===== v39 · NORRHAMN steg 3: LEVANDE KOLONISTER (Robin val 1)
+   Kolonister går runt, lagar, vaktar porten, sover på natten.
+   Prata med interact: uppdrag ut i staden, handel mat mot
+   ammunition, lämna medicin. Uppdrag/handel/förråd ger inflytande
+   (maktkampen steg 4 räknar det per lag och vecka).
+   Rörelsen är deterministisk ur klockan så alla klienter ser
+   samma kolonister på samma plats utan extra nätverkstrafik. */
+const SL39_COLONISTS=[
+ {id:'maja',n:'Maja',role:'vakt',dy:'#5a6d4a',home:[411,350],
+  wp:[[411,350],[413,346],[411,350],[409,346]],line:'Porten håller. Håll dig innanför muren på natten.'},
+ {id:'olle',n:'Olle',role:'vakt',dy:'#4a5a6d',home:[422,350],
+  wp:[[422,350],[420,346],[422,350],[424,346]],line:'Zombies vid torget igen. Klustret vandrar.'},
+ {id:'sara',n:'Sara',role:'smed',dy:'#8a5a3a',home:[432,317],
+  wp:[[432,317],[434,320],[430,320],[432,317]],line:'Verkstaden lagar det mesta. Material är hårdvaluta.'},
+ {id:'karim',n:'Karim',role:'handlare',dy:'#7a6d2e',home:[398,341],
+  wp:[[398,341],[400,344],[396,344],[398,341]],line:'Mat mot ammunition. Rättvist, alltid.'},
+ {id:'linnea',n:'Linnea',role:'sjukvardare',dy:'#b8b0a0',home:[404,322],
+  wp:[[404,322],[408,326],[404,330],[400,326]],line:'Medicin räddar liv här. Har du burkar, lämna dem.'},
+ {id:'per',n:'Per',role:'kock',dy:'#6d4a3a',home:[414,343],
+  wp:[[414,343],[419,343],[416,346],[414,343]],line:'Elden håller oss varma. Mat i förrådet håller oss levande.'},
+ {id:'asta',n:'Åsta',role:'byggare',dy:'#5e5a6d',home:[428,330],
+  wp:[[428,330],[424,336],[428,342],[432,336]],line:'Muren behöver material. Varje planka räknas.'},
+ {id:'gunnar',n:'Gunnar',role:'aldste',dy:'#3e3a4a',home:[416,322],
+  wp:[[416,322],[413,324],[416,322],[419,324]],line:'Tronen står tom. Kolonin behöver någon som styr — och som förtjänar det.'}];
+const SL39_QUESTS=[
+ {id:'med2',from:'linnea',t:'Medicin till sjukstugan',
+  d:'Hämta 2 medicinburkar ur staden (sjukhuset/apoteket) och lämna till Linnea.',
+  need:{k:'med',n:2},reward:{ammo:6},inf:10},
+ {id:'food3',from:'per',t:'Mat till kolonin',
+  d:'Hämta 3 mat ur staden och lämna till Per vid elden.',
+  need:{k:'food',n:3},reward:{ammo:4,food:1},inf:10},
+ {id:'mat4',from:'asta',t:'Material till muren',
+  d:'Hämta 4 material (verkstad/lager) och lämna till Åsta.',
+  need:{k:'mat',n:4},reward:{bandage:2},inf:10},
+ {id:'kill5',from:'maja',t:'Rensa torget',
+  d:'Döda 5 zombies i Norrhamn och rapportera till Maja vid porten.',
+  need:{kills:5},reward:{ammo:8},inf:15},
+ {id:'band3',from:'linnea',t:'Bandage till vakterna',
+  d:'Hämta 3 bandage och lämna till Linnea.',
+  need:{k:'bandage',n:3},reward:{med:1},inf:10}];
+SL2.quest39=SL2.quest39||null;SL2.infPts=SL2.infPts||0;
+SL2.kills39=SL2.kills39||0;
+function sl39Phase(){try{return typeof SL31!=='undefined'
+ &&SL31.state?SL31.state().phase:.3}catch(e){return .3}}
+function sl39IsNight(){const p=sl39Phase();return p>.78||p<.08}
+function sl39Pos(c,now){
+ now=now||Date.now();
+ if(sl39IsNight()&&(c.role!=='vakt')){
+  const i=SL39_COLONISTS.indexOf(c)%SL38.beds.length;
+  const b=SL38.beds[i];return{x:b[0]*T,y:b[1]*T,face:Math.PI/2,
+   moving:0,sleeping:1}}
+ const seg=14000,tt=(now/seg+c.id.length*0.37)%c.wp.length;
+ const i=Math.floor(tt),f=tt-i;
+ const a=c.wp[i],b=c.wp[(i+1)%c.wp.length];
+ const ease=f<.55?0:(f-.55)/.45; /* står stilla, går sedan */
+ const x=(a[0]+(b[0]-a[0])*ease)*T,y=(a[1]+(b[1]-a[1])*ease)*T;
+ const moving=ease>0&&ease<1?1:0;
+ const face=moving?Math.atan2(b[1]-a[1],b[0]-a[0])
+  :(c.role==='vakt'?Math.PI/2:Math.sin(now/4000+c.id.length)*1.2);
+ return{x,y,face,moving,sleeping:0}}
+function sl39DrawColonists(ents,vis,tm){
+ const now=Date.now();
+ for(const c of SL39_COLONISTS){
+  const p=sl39Pos(c,now);
+  if(!vis(p,700))continue;
+  ents.push({y:p.y+4,d:()=>{
+   try{
+    const lk=Object.assign({},typeof LKF!=='undefined'?LKF:{},
+     {dy:c.dy});delete lk.slSneak;delete lk.slBlk;delete lk.ins;
+    delete lk.mo;delete lk.gx;
+    drawHero(p.x,p.y,(hero&&hero.cls)||'warrior',
+     (hero&&hero.race)||'human',lk,p.face,p.moving?1:0,0,0,0,
+     false,tm,null);
+   }catch(e){}
+   const q=g;q.save();q.font='700 11px system-ui';q.textAlign='center';
+   q.lineWidth=3;q.strokeStyle='#000';
+   const label=c.n+(p.sleeping?' 💤':'');
+   q.strokeText(label,p.x,p.y-78);q.fillStyle='#ffe9c4';
+   q.fillText(label,p.x,p.y-78);q.restore();
+  }});
+ }}
+function sl39FindAct(){
+ if(typeof Z==='undefined'||!Z||Z.z!=='norrhamn'||!P||P.dead>0)
+  return null;
+ let best=null,bd=1e9;
+ for(const c of SL39_COLONISTS){
+  const p=sl39Pos(c);if(p.sleeping)continue;
+  const d=Math.hypot(P.x-p.x,P.y-p.y);
+  if(d<95&&d<bd){bd=d;best=c}}
+ if(best)return{k:'sl',l:'💬 Prata med '+best.n+' ('+best.role+')',
+  f:()=>sl38Open('talk',best.id)};
+ if(sl38Near(SL38.stall,110))
+  return{k:'sl',l:'⚖️ Handelsboden — mat mot ammunition',
+   f:()=>sl38Open('talk','karim')};
+ return null}
+function sl39QuestOf(id){return SL39_QUESTS.find(q=>q.id===id)}
+function sl39QuestReady(){
+ const q=SL2.quest39&&sl39QuestOf(SL2.quest39.id);if(!q)return false;
+ if(q.need.kills)return (SL2.quest39.kills|0)>=q.need.kills;
+ return (SL2[sl38Counter(q.need.k)]|0)>=q.need.n}
+function sl39GiveInf(pts,why){
+ SL2.infPts=(SL2.infPts|0)+pts;
+ if(typeof sl40AddInfluence==='function')sl40AddInfluence(pts,why);
+ saveSL()}
+function sl39CompleteQuest(){
+ const q=sl39QuestOf(SL2.quest39.id);if(!q||!sl39QuestReady())
+  return false;
+ if(q.need.k)SL2[sl38Counter(q.need.k)]-=q.need.n;
+ for(const k in q.reward)
+  SL2[sl38Counter(k)]=(SL2[sl38Counter(k)]|0)+q.reward[k];
+ SL2.quest39=null;
+ sl39GiveInf(q.inf,'uppdrag: '+q.t);
+ msg('✅ Uppdrag klart: '+q.t+' · +'+q.inf+' inflytande.');
+ try{snd('coin')}catch(e){}
+ saveSL();drawHUD();return true}
+function sl39Trade(kind){
+ /* handel mat mot ammunition; skatt till styrande lag (steg 4) */
+ const taxRate=(typeof sl40TaxRate==='function')?sl40TaxRate():0;
+ const payTax=(k,amt)=>{const t=Math.floor(amt*taxRate);
+  if(t>0){const c=sl38Get();c.tax[k]=(c.tax[k]|0)+t;sl38Push()}
+  return amt-t};
+ if(kind==='food2ammo'){
+  if((SL2.food|0)<2){msg('⚖️ Du behöver 2 mat.');return false}
+  SL2.food-=2;const got=payTax('ammo',4);SL2.ammo=(SL2.ammo|0)+got;
+  msg('⚖️ 2 mat → '+got+' ammunition'
+   +(got<4?' (skatt till styrande lag)':'')+'.');
+ }else if(kind==='med2ammo'){
+  if((SL2.med|0)<1){msg('⚖️ Du behöver 1 medicinburk.');return false}
+  SL2.med--;const got=payTax('ammo',6);SL2.ammo=(SL2.ammo|0)+got;
+  msg('⚖️ 1 medicin → '+got+' ammunition'
+   +(got<6?' (skatt till styrande lag)':'')+'.');
+ }else if(kind==='ammo2food'){
+  if((SL2.ammo|0)<3){msg('⚖️ Du behöver 3 ammunition.');return false}
+  SL2.ammo-=3;const got=payTax('food',2);SL2.food=(SL2.food|0)+got;
+  msg('⚖️ 3 ammunition → '+got+' mat'
+   +(got<2?' (skatt till styrande lag)':'')+'.');
+ }else if(kind==='donateMed'){
+  if((SL2.med|0)<1){msg('💊 Du har ingen medicin att lämna.');return false}
+  SL2.med--;const c=sl38Get();c.store.med=(c.store.med|0)+1;
+  sl38Push(sl25Name()+' lämnade medicin till kolonin');
+  sl39GiveInf(3,'lämnade medicin');
+  msg('💊 Medicinen lämnad till kolonin. +3 inflytande.');
+ }else return false;
+ sl39GiveInf(1,'handel');
+ try{snd('coin')}catch(e){}
+ saveSL();drawHUD();return true}
+function sl39OnDeposit(k){
+ if(k==='med'||k==='food')sl39GiveInf(2,'lämnade '+k+' i förrådet')}
+function sl39Talk(body,btn,info,who){
+ const c=SL39_COLONISTS.find(x=>x.id===who)||SL39_COLONISTS[0];
+ document.querySelector('#sl38Title').textContent
+  ='💬 '+c.n+' · '+c.role;
+ info(body,'”'+c.line+'”');
+ const active=SL2.quest39&&sl39QuestOf(SL2.quest39.id);
+ if(active&&active.from===c.id){
+  const prog=active.need.kills
+   ?('Zombies dödade: '+(SL2.quest39.kills|0)+'/'+active.need.kills)
+   :('Du har '+(SL2[sl38Counter(active.need.k)]|0)+'/'
+     +active.need.n);
+  info(body,'📜 '+active.t+' — '+active.d+' '+prog);
+  btn(body,sl39QuestReady()?'✅ Lämna in uppdraget'
+   :'⏳ Uppdraget är inte klart ännu',()=>{
+    if(sl39CompleteQuest())sl38Render()},
+   !sl39QuestReady());
+  btn(body,'Avbryt uppdraget',()=>{SL2.quest39=null;saveSL();
+   sl38Render()});
+ }else if(active){
+  info(body,'📜 Du har uppdraget ”'+active.t+'” åt '
+   +(SL39_COLONISTS.find(x=>x.id===active.from)||{}).n+'.');
+ }else{
+  for(const q of SL39_QUESTS.filter(q=>q.from===c.id))
+   btn(body,'📜 Uppdrag: '+q.t+' (+'+q.inf+' inflytande)',()=>{
+    SL2.quest39={id:q.id,kills:0};saveSL();
+    msg('📜 Uppdrag: '+q.t+' — '+q.d);sl38Render()});
+ }
+ if(c.role==='handlare'){
+  info(body,'Handel: mat mot ammunition. Du har '
+   +(SL2.food|0)+' mat · '+(SL2.med|0)+' medicin · '
+   +(SL2.ammo|0)+' ammunition.');
+  btn(body,'⚖️ 2 mat → 4 ammunition',()=>{
+   if(sl39Trade('food2ammo'))sl38Render()},(SL2.food|0)<2);
+  btn(body,'⚖️ 1 medicin → 6 ammunition',()=>{
+   if(sl39Trade('med2ammo'))sl38Render()},(SL2.med|0)<1);
+  btn(body,'⚖️ 3 ammunition → 2 mat',()=>{
+   if(sl39Trade('ammo2food'))sl38Render()},(SL2.ammo|0)<3);
+ }
+ if(c.role==='sjukvardare')
+  btn(body,'💊 Lämna 1 medicin till kolonin (+3 inflytande)',()=>{
+   if(sl39Trade('donateMed'))sl38Render()},(SL2.med|0)<1);
+ if(c.role==='aldste')
+  info(body,'Inflytande denna vecka avgör vem som styr kolonin, '
+   +'med stor final söndag 20:00. Se anslagstavlan. Ditt '
+   +'inflytande: '+(SL2.infPts|0)+'.');
+}
+/* zombie-död i Norrhamn räknas till uppdraget */
+let sl39DeadSeen=new WeakSet();
+setInterval(()=>{try{
+ if(typeof Z==='undefined'||!Z||Z.z!=='norrhamn')return;
+ for(const m of (typeof mobs!=='undefined'?mobs:[])){
+  if(m&&m.dead&&!sl39DeadSeen.has(m)){
+   sl39DeadSeen.add(m);SL2.kills39=(SL2.kills39|0)+1;
+   if(SL2.quest39&&sl39QuestOf(SL2.quest39.id)
+      &&sl39QuestOf(SL2.quest39.id).need.kills){
+    SL2.quest39.kills=(SL2.quest39.kills|0)+1;saveSL();
+    if(sl39QuestReady())
+     msg('📜 Torget rensat — rapportera till Maja vid porten.')}
+  }}
+}catch(e){}},700);
+window.SL39={colonists:SL39_COLONISTS,quests:SL39_QUESTS,
+ pos:id=>sl39Pos(SL39_COLONISTS.find(c=>c.id===id)),
+ trade:sl39Trade,complete:sl39CompleteQuest,ready:sl39QuestReady,
+ state:()=>({quest:SL2.quest39,infPts:SL2.infPts|0,
+  kills:SL2.kills39|0,night:sl39IsNight()})};
+
 })();

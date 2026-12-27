@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 38,
- "version": 38,
- "label": "v38 — Norrhamn steg 2: kolonin färdig",
- "note": "NORRHAMN STEG 2: kolonin färdig inne i murkvarteret — port som öppnas/stängs och vaktas, sovplatser, verkstad (reparera/crafta), delat koloniförråd via Firebase, handelsbod, eld, anslagstavla och tronen i mitten synlig med vem som styr. PvP av inne, zombies kommer inte in. Kolonister steg 3, maktkamp steg 4."
+ "v": 39,
+ "version": 39,
+ "label": "v39 — Norrhamn steg 3: levande kolonister",
+ "note": "NORRHAMN STEG 3: levande kolonister i kolonin — 8 personer som går runt, lagar, vaktar porten och sover på natten (deterministisk rörelse, alla ser samma). Prata med interact: uppdrag ut i staden (medicin/mat/material/bandage/rensa torget), handel mat mot ammunition i handelsboden, lämna medicin. Uppdrag och handel ger inflytande till maktkampen steg 4."
 }
