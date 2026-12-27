@@ -14082,6 +14082,106 @@ try{const _dj51=drawJeep;drawJeep=function(j){
  }catch(e){}
  return r}}catch(e){}
 
+/* ===== v56 · PILBÅGE HEADSHOT (Robin 2026-12-27) =====
+   "Skjuter man med pilbåge och gör headshot så dör zombien på
+   ett skott." Aim-linjen (v21) mitt genom huvudet = headshot:
+   linjen passerar inom 8 px från zombiens mittpunkt (huvudzonen,
+   mot träffradien ~20 px för kroppen). Då dör zombien direkt av
+   den pilen, oavsett liv. Träff vid sidan om mitten = kroppsträff
+   med vanlig pilskada som förut. Kluster: headshot fäller EN
+   medlem (livet sänks precis under nästa åttondel), hela klustret
+   dör bara om en medlem återstår. Guldmarkör på huvudet när
+   headshot är inriktad, så man ser skillnaden före skottet.
+   Bara pilbåge (bage) och bara zombies — PvP/armborst oförändrat. */
+(function(){
+'use strict';
+const HEAD_R=8;
+let lastHead=null;
+function perp56(ang,m){
+ const ox=P.x,oy=P.y-18,cx=m.x,cy=m.y-18;
+ return Math.abs(Math.cos(ang)*(cy-oy)-Math.sin(ang)*(cx-ox));
+}
+function headTarget56(ang){
+ try{
+  if(SL2.weapon.k!=='bage')return null;
+  const tr=typeof slTrace21==='function'?slTrace21(ang):null;
+  if(!tr||tr.hit!=='zombie'||!tr.mob||tr.mob.dead||tr.mob.t>1)return null;
+  const p=perp56(ang,tr.mob);
+  return p<=HEAD_R?{mob:tr.mob,perp:p}:null;
+ }catch(e){return null}
+}
+/* märk pilen vid avfyrning: aim-linjens läge då avgör headshot */
+try{const _atk56=attack;attack=function(){
+ const before=(typeof shots!=='undefined')?shots.length:0;
+ const r=_atk56.apply(this,arguments);
+ try{
+  if(SL2.weapon.k==='bage'&&typeof shots!=='undefined'&&shots.length>before){
+   const ang=(window.SLAim&&window.SLAim.on)?window.SLAim.ang:P.face;
+   const ht=headTarget56(ang);
+   const s=shots[shots.length-1];
+   if(s&&s.slArrow){s.slHead56=ht?ht.mob:null;
+    if(ht)lastHead={perp:Math.round(ht.perp*10)/10,cluster:!!ht.mob.slCluster,t:Date.now()}}
+  }
+ }catch(e){}
+ return r}}catch(e){}
+/* träffen: headshot-pil mot rätt zombie = direkt död / en klustermedlem */
+try{const _hm56=hitMob;hitMob=function(m,d,o){
+ let head=false;
+ try{
+  if(m&&m.t<=1&&!m.dead&&typeof shots!=='undefined')
+   head=shots.some(s=>s.slArrow&&s.slHead56===m
+    &&Math.hypot(m.x-s.x,m.y-12-s.y)<(m.r||16)+46);
+ }catch(e){}
+ if(!head)return _hm56.apply(this,arguments);
+ const ang=Math.atan2(m.y-P.y,m.x-P.x);
+ let dmg;
+ if(m.slCluster){
+  const cnt=(typeof slzCount==='function')?slzCount(m):8;
+  if(cnt<=1)dmg=m.hp+999;
+  else{const target=(cnt-1)/8*m.mhp-1;dmg=Math.max(1,m.hp-target)}
+ }else dmg=m.hp+999;
+ const hp0=m.hp;
+ const r=_hm56.call(this,m,dmg,Object.assign({},o,{nocrit:1}));
+ try{
+  /* misschans/slump får aldrig rädda en headshot */
+  if(m.slCluster&&(typeof slzCount==='function')&&slzCount(m)>1){
+   const cnt0=Math.max(1,Math.min(8,Math.ceil(hp0/m.mhp*8)));
+   const target=(cnt0-1)/8*m.mhp-1;
+   if(!m.dead)m.hp=target; /* exakt en medlem, slumpen får inte fälla två */
+  }else if(!m.dead){m.hp=0;if(typeof kill==='function')kill(m)}
+  /* synlig huvudträff: blodstänk från huvudet, pilen i huvudet, liten text vid träffen */
+  if(typeof slBloodSpray==='function')slBloodSpray(m,ang,26,true);
+  try{pop(m.x,m.y-96,'💥 HEADSHOT!','#ffdf6b')}catch(e){}
+  try{const a=[...slStuckArrows].reverse().find(x=>x.mob===m);
+   if(a){a.dy=-26;a.dx=Math.max(-10,Math.min(10,a.dx))}}catch(e){}
+  try{if(typeof slNoiseBurst==='function')slNoiseBurst(.1,700,'lowpass',.2,160)}catch(e){}
+  lastHead=Object.assign({},lastHead,{hit:true,dead:!!m.dead,
+   hpAfter:Math.round(m.hp),t:Date.now()});
+ }catch(e){}
+ return r}}catch(e){}
+/* guldmarkör på huvudet när headshot är inriktad med pilbåge */
+try{const _dmi56=drawMobIcons;drawMobIcons=function(){
+ const r=_dmi56.apply(this,arguments);
+ try{
+  if(window.SLAim&&window.SLAim.on&&SL2.weapon.k==='bage'){
+   const ht=headTarget56(window.SLAim.ang);
+   if(ht){const m=ht.mob;
+    g.save();g.strokeStyle='#ffd34d';g.lineWidth=3;
+    g.shadowColor='rgba(255,180,0,.9)';g.shadowBlur=8;
+    g.beginPath();g.arc(m.x,m.y-44,13,0,7);g.stroke();
+    g.beginPath();g.moveTo(m.x-19,m.y-44);g.lineTo(m.x-8,m.y-44);
+    g.moveTo(m.x+8,m.y-44);g.lineTo(m.x+19,m.y-44);
+    g.moveTo(m.x,m.y-63);g.lineTo(m.x,m.y-52);g.stroke();
+    g.restore()}
+  }
+ }catch(e){}
+ return r}}catch(e){}
+window.SL56={headR:HEAD_R,last:()=>lastHead,
+ perp:(ang,m)=>Math.round(perp56(ang,m)*10)/10,
+ lined:ang=>{const h=headTarget56(ang==null?(window.SLAim?window.SLAim.ang:0):ang);
+  return h?{perp:Math.round(h.perp*10)/10,cluster:!!h.mob.slCluster}:null}};
+})();
+
 })();
 
 /* v42 (Robin bugg 2026-12-27: "Jag kan inte skapa en ny karaktör"):
@@ -14596,3 +14696,4 @@ setInterval(()=>{
 window.SL55fire=()=>sl55FirePrev;
 
 })();
+

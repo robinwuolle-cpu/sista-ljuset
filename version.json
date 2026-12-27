@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 55,
- "version": 55,
- "label": "v55 — Drift 50% svårare, R2 analog gas/L2 broms, pilbåge sikta R2 skjut L2/Kryss",
- "note": "Robin: man driftar direkt. Hard svang ~50% svarare (nara toppfart, nastan fullt utslag+gas hallet 0,45s), handbroms drift direkt. R2 analog gas, L2 analog broms, Kryss/Cirkel reserv. Pilbage sikta R2, skjut L2 eller Kryss."
+ "v": 56,
+ "version": 56,
+ "label": "v56 — Pilbåge headshot dödar zombie på ett skott",
+ "note": "Robin: headshot med pilbåge dödar zombie på ett skott. Aim-linjen mitt genom huvudet (inom 8px) = direkt död, kroppsträff vanlig skada, kluster tappar en medlem. Guldmarkör när headshot inriktad."
 }

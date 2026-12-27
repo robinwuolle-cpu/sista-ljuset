@@ -1,3 +1,11 @@
+## v56 — 2026-12-27 (Muse/Baxter) · PILBÅGE HEADSHOT DÖDAR PÅ ETT SKOTT
+- Robin: "Skjuter man med pilbåge och gör headshot så dör zombien på ett skott".
+- Headshot = aim-linjen (v21) mitt genom huvudet: linjen passerar inom 8 px från zombiens mittpunkt vid avfyrning (träffradien för kroppen är ~20 px). Då dör zombien direkt av den pilen oavsett liv — misschans/slump kan inte rädda den. Träff vid sidan om mitten = kroppsträff med vanlig pilskada som förut. Guldmarkör på huvudet när headshot är inriktad med pilbåge, så skillnaden syns före skottet; vid träff blodstänk från huvudet, pilen fast i huvudet (plockas tillbaka som förut) och liten HEADSHOT-text vid träffen.
+- Kluster: headshot fäller EN medlem (livet sänks exakt till under nästa åttondel, slumpen fäller aldrig två); hela klustret dör bara om en medlem återstår. Bara pilbåge och bara zombies — armborst/PvP oförändrat.
+- Test headless mobil 844x390, FAILS [], inga pageerrors: headshot mitt i (perp 0) dödade zombie med 500 liv på ett skott; kroppsträff 15 px vid sidan skadade (500->35) men dödade inte; kluster headshot 8->7 medlemmar, andra headshot 7->6, klustret levde. Skärmbilder/test i ~/workspace/sista-ljuset-v56/.
+- Obevisat: Robins iPhone/handkontroll-känsla för 8 px huvudzonen (för lätt/svårt att träffa mitt i med spak/touch), riktig multiplayer.
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 56), index.html (?v=56), version.json, LOGG.md. Inga nya Firebase-regler, Spark.
+
 ## v55 — 2026-12-27 (Muse/Baxter) · DRIFT 50% SVÅRARE + R2 ANALOG GAS/L2 BROMS + PILBÅGE R2/L2/KRYSS + KROPP-PIL BORT EFTER BESÖK
 - Robin: "Man driftar direkt, gör det 50% svårare att få till drift när man kör, drar man i handbroms kan man drifta direkt. Med kontroll gasar man med R2 där den känner av hur mycket man gasar. Pilbåge sikta med r2 skjut med l2 eller med kryss" + tillägg: har man besökt sin döda kropp försvinner rutan/texten om var den är.
 - Drift via hård sväng ~50% svårare: kräver nära toppfart (>405 px/s mot 345), nästan fullt rattutslag (>0,95 mot 0,9) och nästan full gas (>0,85) HÅLLET ~0,45 s. Vanlig körning driftar aldrig. Handbromsryck (Fyrkant/X) = drift direkt, oförändrat. Bakhjulsdrift/motstyrning/fäste tillbaka som v54.
