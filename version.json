@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 49,
- "version": 49,
- "label": "v49 — Bensinräckvidden rimlig",
- "note": "Robin: rackvidden pa bensinen orimligt lag. Fore 0,62%/s gas: full tank 161 s, ~1439 rutor, tur/retur Norrhamn tomde tanken. Nu 1,5% per 100 rutor vid gas (rullning 35%): full tank ~6667 rutor/26,7 km, ~4,6 tur/retur spawn-Norrhamns centrum, Alvudden tvars 3,2%. Dunk +30% jeep (generator +45% som forut), mataren visar rackvidd km, exakt bensinminne orort."
+ "v": 50,
+ "version": 50,
+ "label": "v50 — Crafta pilbåge",
+ "note": "Robin: crafta pilbage. Vaskan Crafting-flik 4 pinnar + 1 material (strang) skick 85%, vapenverkstad/koloniverkstad 3 pinnar + 1 material skick 100%. Riktigt item Bage/vapen i handen 18 vinklar, equipa i vaskan, touch+kontroll, snickeri/pil-kunskap vaxer. Pilar craftas som forut pinne+sten. Bensinrackvidd v49 kvar."
 }

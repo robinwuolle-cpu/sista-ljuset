@@ -1,3 +1,12 @@
+## v50 — 2026-12-27 (Muse/Baxter) · CRAFTA PILBÅGE
+- Robin tillägg: crafta pilbåge (pilar craftades redan 1 pinne + 1 sten, oförändrat).
+- Väskans Crafting-flik: pilbåge för hand 4 pinnar + 1 material (materialet blir sträng/snöre), skick 85%. Vapenverkstaden i basen och kolonins verkstad: 3 pinnar + 1 material, skick 100% (kolonin gratis för styrande lag som övrig verkstadscraft). Pinnar vid träd (+2), material i verkstad/industri/lager. Utan material vägras craften utan att något dras; full väska vägras också.
+- Pilbågen är riktigt Mörkervalv-item via slWepItem (b='Båge', s='vapen', slW='bage'): equipa/av-equipa i väskan, syns i handen i 18 vinklar och för andra via lk.slWep, ikon + skick + pilantal på attackknappen, slits vid skott, aim-linje/R2/touch-håll som lootad pilbåge. Inget parallellt system.
+- Kunskap växer: snickeri +0,5 och pil-crafting +0,5 per båge (bok dubblar pil-crafting), nollas vid död som övriga kunskaper. Touch (tryck Crafta pilbåge) + handkontroll (knappen i sl28List/loot-panelens D-pad-lista) + tangentbord.
+- Test headless mobil 844x390, FAILS [], inga pageerrors: vägran utan material (inget draget), riktigt touch-tryck i Crafting-fliken 10 pinnar/3 material -> 6/2, båge b='Båge' s='vapen' skick 85 i väskan, kunskap 0->0,5, equip via Vapen-fliken, båge synlig i handen + attackknapp 85%/6 pilar (skärmbild), skott mot zombie österut: pil 6->5, zombie 200->62 hp, skick 85->84,4; verkstadspanelen har bågraden, verkstadscraft -3 pinnar/-1 material skick 100; pil-crafting oförändrad +2. Skärmbilder/test i ~/workspace/sista-ljuset-v50/.
+- Obevisat: Robins iPhone/handkontroll i handen, riktig multiplayer (andra ser bågen).
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 50), index.html (?v=50), version.json, LOGG.md. Inga nya Firebase-regler, Spark. Bensinräckvidd v49 kvar.
+
 ## v49 — 2026-12-27 (Muse/Baxter) · BENSINRÄCKVIDDEN RIMLIG
 - Robin: "Räckvidden på bensinen är orimligt låg" (efter v48).
 - Mätt före: förbrukning per sekund, 0,62%/s vid gas och 0,3%/s rullning. Full tank = 161 s gas, ~1 439 rutor vid toppfart 430 px/s. Älvudden tvärs (210 rutor) ~15%, spawn->Norrhamns centrum (~723 rutor) ~50%, tur/retur (~1 446 rutor) ~100% — hela tanken. Startjeepens 65% räckte inte tur/retur i praktiken, långsam manövrering straffades lika hårt som toppfart.

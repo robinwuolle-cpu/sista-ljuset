@@ -5490,6 +5490,37 @@ function slCraftArrows(){
  try{slItemSync();if(typeof renderPnl==='function')renderPnl()}catch(e){}
  return true}
 window.SLcraftArrows=slCraftArrows;
+/* v50 crafta pilbåge (Robin): 4 pinnar + 1 material (materialet
+   blir sträng/snöre) för hand i väskan, skick 85%. I vapen-
+   verkstaden 3 pinnar + 1 material och skick 100% (bättre
+   verktyg). Riktigt Mörkervalv-item (b='Båge', s='vapen') via
+   slWepItem: syns i handen i 18 vinklar, ikon+skick på attack-
+   knappen, equipa i väskan. Kunskap: snickeri + pil-crafting
+   växer, bok snabbar upp. Pilar craftas som förut pinne+sten. */
+function slCraftBow(workshop,free){
+ const sticks=workshop?3:4;
+ if(!free&&((SL2.stick||0)<sticks||(SL2.mat||0)<1)){
+  msg('Crafta pilbåge kräver '+sticks+' pinnar + 1 material (sträng). '
+   +'Pinnar vid träd, material i verkstad/industri/lager. (Har '
+   +(SL2.stick||0)+' pinnar, '+(SL2.mat||0)+' material)');return false}
+ if(!hero||!Array.isArray(hero.bag)
+    ||hero.bag.length>=(typeof BAG!=='undefined'?BAG:24)){
+  msg('Väskan är full — pilbågen blev inte klar.');return false}
+ if(!free){SL2.stick-=sticks;SL2.mat--}
+ const dur=workshop?100:85;
+ const it=slWepItem('bage',dur);
+ hero.bag.push(it);SL2.weapons.push({id:it.id,k:'bage',dur});
+ SL2.craftSkill=(SL2.craftSkill||0)+(SL2.book>0?1:.5);
+ if(typeof sl26Gain==='function')sl26Gain('snick',.5);
+ msg('🏹 Pilbåge craftad'+(workshop?' i vapenverkstaden':'')
+  +' (skick '+dur+'%) — equipa den i väskan, pilar craftas '
+  +'1 pinne + 1 sten. Snickeri/pil-kunskap växer.');
+ try{snd('coin')}catch(e){}
+ dirty=1;try{slItemSync()}catch(e){}saveSL();drawHUD();
+ try{if(typeof renderPnl==='function'
+   &&typeof pnlK!=='undefined'&&pnlK==='inv')renderPnl()}catch(e){}
+ return true}
+window.SLcraftBow=slCraftBow;
 /* crafting-rad i väskan: touch + kontroll (slBagButtons) */
 try{const _rp24=renderPnl;renderPnl=function(){
  const r=_rp24.apply(this,arguments);
@@ -7573,6 +7604,7 @@ setInterval(()=>{
 const SL27_WEP={x:14,y:10},SL27_MED={x:5,y:6},SL27_GEN={x:14,y:6};
 const sl27InBase=()=>inHouse()>=0&&SL2.baseHouse===inHouse();
 function sl27CraftWeapon(k){
+ if(k==='bage')return slCraftBow(true); /* v50 */
  const cost={kniv:'1 pinne + 1 sten',kofot:'2 material',
   tra:'3 pinnar'}[k];
  const pay=()=>{
@@ -7764,6 +7796,9 @@ try{const _rows27=slLootRows;slLootRows=function(){
    {weapon:'tra',n:'🏏 Crafta baseballträ',
     sub:'3 pinnar · knuffar hårt',
     take:()=>sl27CraftWeapon('tra')},
+   {weapon:'bage',n:'🏹 Crafta pilbåge',
+    sub:'3 pinnar + 1 material (sträng) · skick 100% · tyst, pilar återanvänds · har pinnar '+(SL2.stick||0)+' · material '+(SL2.mat||0),
+    take:()=>sl27CraftWeapon('bage')},
    {kind:'arrows',n:'🏹 Crafta 4 pilar',
     sub:'1 pinne + 1 sten · verkstaden ger fler än för hand (2)',
     take:()=>sl27CraftArrows4()},
@@ -9039,6 +9074,10 @@ function sl28BagBuild(){
      +(SL2.stone||0)+' sten · Pilar '+(SL2.arrows||0),
     'Crafta pilar',()=>slCraftArrows(),false,
     !((SL2.stick||0)>=1&&(SL2.stone||0)>=1));
+   sl28Row(list,itemIconEl({n:'Pilbåge',b:'Båge',s:'vapen',slW:'bage',dur:85,r:0,lv:1},42),'🏹 Pilbåge',
+    'Recept: 4 pinnar + 1 material (sträng) · skick 85% (verkstaden: 3 pinnar, 100%) · Har 🪵 '+(SL2.stick||0)+' pinnar · 🧱 '+(SL2.mat||0)+' material · pilar '+(SL2.arrows||0),
+    'Crafta pilbåge',()=>slCraftBow(false),false,
+    !((SL2.stick||0)>=4&&(SL2.mat||0)>=1));
    sl28Row(list,null,'🪤 Spikfälla',
     'Sätt utanför basens dörr eller där du står · 2 pinnar + 1 sten (eller 1 material + 1 pinne) · lakan ×'+(SL2.sheet||0),
     'Sätt spikfälla',()=>{try{sl27PlaceTrap()}catch(e){}});
@@ -11936,6 +11975,9 @@ function sl38Render(){
     if(!free&&((SL2.mat|0)<1))return;if(!free)SL2.mat--;
     SL2.bandage=(SL2.bandage|0)+1;msg('🩹 Bandage craftat.');
     saveSL();drawHUD();sl38Render()},!free&&(SL2.mat|0)<1);
+  sl38Btn(body,'Crafta pilbåge — '+(free?'gratis':'3 pinnar + 1 material'),()=>{
+    if(slCraftBow(true,free))sl38Render()},
+   !free&&((SL2.stick|0)<3||(SL2.mat|0)<1));
   sl38Btn(body,'Crafta 4 pilar — '+(free?'gratis':'1 pinne + 1 sten'),()=>{
     if(!free&&((SL2.stick|0)<1||(SL2.stone|0)<1))return;
     if(!free){SL2.stick--;SL2.stone--}
@@ -13934,3 +13976,14 @@ window.SL49={per100Tiles:1.5,fullTiles:100/.015,
  rangeTiles:f=>Math.max(0,f)/.015,
  rangeKm:f=>Math.max(0,f)/.015*4/1000,
  tripTiles:723,roundTripTiles:1446};
+
+/* ===== v50 · CRAFTA PILBÅGE (Robin tillägg 2026-12-27) =====
+   Väskan Crafting-flik: 4 pinnar + 1 material (sträng), skick
+   85%. Vapenverkstaden i basen + kolonins verkstad: 3 pinnar +
+   1 material, skick 100% (kolonin gratis för styrande lag som
+   övrig verkstadscraft). Riktigt Mörkervalv-item b='Båge'
+   s='vapen': hand/18 vinklar/ikon+skick på attackknappen,
+   equipa i väskan, touch + kontroll (sl28List/loot-panel).
+   Snickeri + pil-crafting växer, bok snabbar. Pilar som förut. */
+window.SL50={bowBag:{stick:4,mat:1,dur:85},
+ bowWorkshop:{stick:3,mat:1,dur:100}};
