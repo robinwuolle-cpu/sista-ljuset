@@ -5139,6 +5139,15 @@ const LIND_STYLE=[
  {wall:'#f6c3d0',roof:'#d1567a',door:'#8a4a5a',acc:'#e88aa0',sc:.74},
  {wall:'#aaa294',roof:'#4e4e54',door:'#3e3a34',acc:'#6a7a5a',sc:.7,dead:1}];
 function lindWin(x,y,w,h,S,lit){
+ /* v63 (Robin): aktiv insynskon genom fönstret = glas/ram tonar
+    bort så man ser in rent (registret fylls av sl59Cones) */
+ let fadeA=1;
+ try{const reg=window.__sl63rects;
+  if(reg){const e=reg[Math.round(x)+','+Math.round(y)];
+   if(e){const target=(Date.now()-e.t<300)?.12:1;
+    e.a=(e.a==null?1:e.a)+(target-(e.a==null?1:e.a))*.3;
+    fadeA=e.a}}}catch(e){}
+ if(fadeA<.98){g.save();g.globalAlpha*=fadeA}
  g.fillStyle='rgba(255,190,90,.35)';g.beginPath();g.ellipse(x+w/2,y+h/2,w*.95,h*.95,0,0,7);g.fill();
  g.fillStyle='#fff6e0';g.fillRect(x-3,y-3,w+6,h+6);
  g.fillStyle=lit?'#ffd98a':'#3a4450';g.fillRect(x,y,w,h);
@@ -5148,6 +5157,7 @@ function lindWin(x,y,w,h,S,lit){
  const cols=['#e86a8a','#f2d04a','#ffffff','#c96ae8'];
  for(let k=0;k<5;k++){g.fillStyle='#4a7a3a';g.beginPath();g.arc(x+4+k*(w-8)/4,y+h+2,5,0,7);g.fill();
   g.fillStyle=cols[k%4];g.beginPath();g.arc(x+4+k*(w-8)/4,y+h-1,3,0,7);g.fill()}
+ if(fadeA<.98)g.restore();
 }
 /* v61 (Robin): fasadens markfönster ÄR de logiska fönstren
    (w1 väster, w0 söder, w2 öster) — samma rektangel används av

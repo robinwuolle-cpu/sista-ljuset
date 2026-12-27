@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 62,
- "version": 62,
- "label": "v62 — Dörrhålet exakt på ritade dörren, gå rakt genom dörren",
- "note": "Robin: dörrhålet har inte samma placering som dörren. Nu centreras fasaddörr, dörrhål och dörrblad i den verkliga öppningen på alla hus."
+ "v": 63,
+ "version": 63,
+ "label": "v63 — Dubbla fönsterkoner, glas tonar bort, pistol-aim, svajigt sikte",
+ "note": "Robin: två fönster bredvid varandra ger insyn i båda, fönstret tonar bort vid insyn, pistol siktar/skjuter som pilbåge (R2/L2/Kryss), svårare sikte hungrig/skadad."
 }

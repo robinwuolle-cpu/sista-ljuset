@@ -5196,7 +5196,12 @@ const slRanged21=()=>{try{const w=SLWEAPONS[SL2.weapon.k];
 const slAimOk21=()=>!!(hero&&P&&P.dead<=0&&Z&&(slOutdoor()||inHouse()>=0)
  &&!(typeof slInJeep!=='undefined'&&slInJeep>=0)&&slRanged21()
  &&document.body.classList.contains('playing'));
-function slBowDraw21(){try{slTone(180,320,.28,'sine',.035);
+function slBowDraw21(){try{
+ /* v63: pistol/skjutvapen siktar som pilbåge men låter som vapen,
+    inte bågsträng */
+ if(['pistol','hagel','gevar'].includes(SL2.weapon.k)){
+  slNoiseBurst(.05,2600,'bandpass',.08,1800);slTone(900,500,.06,'square',.02);return}
+ slTone(180,320,.28,'sine',.035);
  slNoiseBurst(.2,900,'bandpass',.03,1400)}catch(e){}}
 window.SLbowSound=function(){try{slNoiseBurst(.09,1600,'bandpass',.09,700);
  slTone(420,180,.12,'triangle',.05)}catch(e){}};
@@ -7171,8 +7176,10 @@ try{const _ss26=slSurvivalState;slSurvivalState=function(){
 let sl26AimJit=0;
 setInterval(()=>{
  try{
-  if(window.SLAim&&window.SLAim.on&&sl26Status().panic){
-   const j=Math.sin(Date.now()/90)*.035;
+  const amp63=window.SL63swayAmp?window.SL63swayAmp()
+   :(sl26Status().panic?.035:0);
+  if(window.SLAim&&window.SLAim.on&&amp63>0){
+   const j=(Math.sin(Date.now()/140)+.5*Math.sin(Date.now()/71+1.7))/1.5*amp63;
    window.SLAim.ang+=j-sl26AimJit;sl26AimJit=j;
   }else if(sl26AimJit&&window.SLAim){window.SLAim.ang-=sl26AimJit;sl26AimJit=0}
  }catch(e){}
@@ -13378,6 +13385,9 @@ function sl44DrawHouse(i,tm){
   const wr=slWinRect(H.x0,H.y0,H.w,H.h,sc61,win.key);
   const wx=wr.x+wr.w/2,wy=wr.y+wr.h/2;
   const broken=!!SL2.winBroken44[i+':'+win.key];
+  /* v63 (Robin): aktiv kon = glas/ram tonar bort, ren insyn */
+  const fade63=cones.some(c=>c.key===win.key);
+  if(fade63){g.save();g.globalAlpha*=.12}
   g.fillStyle=broken?'#14100c':'#3a4450';
   g.fillRect(wr.x,wr.y,wr.w,wr.h);
   g.strokeStyle='#6b4a2e';g.lineWidth=3;g.strokeRect(wr.x,wr.y,wr.w,wr.h);
@@ -13390,6 +13400,7 @@ function sl44DrawHouse(i,tm){
    for(let k=0;k<5;k++){const a=k*1.26;
     g.beginPath();g.moveTo(wx,wy);
     g.lineTo(wx+Math.cos(a)*15,wy+Math.sin(a)*19);g.stroke()}}
+  if(fade63)g.restore();
   if(e.curt[win.key]){g.fillStyle='rgba(207,196,174,.92)';
    g.fillRect(wr.x+2,wr.y+2,wr.w-4,wr.h-4);
    g.strokeStyle='rgba(90,80,60,.6)';g.lineWidth=2;
@@ -13855,7 +13866,8 @@ function sl59Openings(i){
   const sc=(STYLES[H.kind]||STYLES.villa).sc||1;
   const rect=typeof slWinRect==='function'
    ?slWinRect(H.x0,H.y0,H.w,H.h,sc,win.key):null;
-  out.push({x:(win.tx+.5)*T,y:(win.ty+.5)*T,side,key:win.key,half:17,rect});
+  out.push({x:(win.tx+.5)*T,y:(win.ty+.5)*T,side,key:win.key,half:17,rect,
+   gx:rect?rect.x+rect.w/2:(win.tx+.5)*T,gy:(H.y0+H.h)*T}); /* v63 fasadens markpunkt */
  }
  /* v60 (Robin): dörren ger INGEN insynskon, bara fönster.
     Öppen dörr visar bara dörröppningen som vanligt. */
@@ -13891,18 +13903,26 @@ function sl59Cones(i){
   const H=SL44_H[i];if(!H||H.zone!==Z.z)return[];
   const cones=[];
   for(const o of sl59Openings(i)){
-   const dx=P.x-o.x,dy=P.y-o.y,d=Math.hypot(dx,dy);
+   /* v63 (Robin): två fönster bredvid varandra på fasaden (w1+w0)
+      ska BÅDA ge kon när man står nära båda söder om huset.
+      Nära mäts mot fönstrets tile ELLER fasadens markpunkt, och
+      söder om huset räknas som utsida för alla fasadfönster. */
+   const d=Math.min(Math.hypot(P.x-o.x,P.y-o.y),
+    Math.hypot(P.x-o.gx,P.y-o.gy));
    if(d>1.35*T)continue;                     /* v60: måste stå nära fönstret (~1 ruta), inte långt ifrån */
+   const southPass=P.y>=(H.y0+H.h)*T-6;      /* v63: framför fasaden */
    /* spelaren på utsidan av väggen */
-   if(o.side==='soder'&&P.y<o.y+6)continue;
-   if(o.side==='vast'&&P.x>o.x-6)continue;
-   if(o.side==='ost'&&P.x<o.x+6)continue;
+   if(!southPass){
+    if(o.side==='soder'&&P.y<o.y+6)continue;
+    if(o.side==='vast'&&P.x>o.x-6)continue;
+    if(o.side==='ost'&&P.x<o.x+6)continue;
+   }
    /* v61: konens öppning exakt på fasadens ritade fönster —
       kanten mot spelaren (söder=underkant, väster=vänsterkant,
       öster=högerkant), samma plats/storlek som lindWin ritar */
    let a,b;
    if(o.rect){const r=o.rect;
-    if(o.side==='soder'){a={x:r.x,y:r.y+r.h};b={x:r.x+r.w,y:r.y+r.h}}
+    if(o.side==='soder'||southPass){a={x:r.x,y:r.y+r.h};b={x:r.x+r.w,y:r.y+r.h}}
     else if(o.side==='vast'){a={x:r.x,y:r.y};b={x:r.x,y:r.y+r.h}}
     else{a={x:r.x+r.w,y:r.y};b={x:r.x+r.w,y:r.y+r.h}}
    }else{
@@ -13918,7 +13938,13 @@ function sl59Cones(i){
    /* v60: skenet/konen klipps till husets interiör, aldrig utanför väggarna */
    const clipped=sl59ClipRect([a,b,ext(b),ext(a)],
     H.x0*T,H.y0*T,(H.x0+H.w)*T,(H.y0+H.h)*T);
-   if(clipped.length>=3)cones.push(clipped);
+   if(clipped.length>=3){clipped.key=o.key;cones.push(clipped);
+    /* v63: registrera aktivt fönster så glas/ram tonar bort
+       (fasaden i 11-start.js + overlayn nedan läser detta) */
+    try{const reg=window.__sl63rects=window.__sl63rects||{};
+     if(o.rect){const k=Math.round(o.rect.x)+','+Math.round(o.rect.y);
+      const e=reg[k]=reg[k]||{x:o.rect.x,y:o.rect.y,w:o.rect.w,h:o.rect.h,a:1};
+      e.t=Date.now()}}catch(e){}}
   }
   return cones;
  }catch(e){return[]}
@@ -15131,3 +15157,63 @@ window.SL55fire=()=>sl55FirePrev;
 
 })();
 
+
+
+/* ===== v63 · DUBBLA FÖNSTERKONER + GLAS TONAR + PISTOL-AIM +
+   SVAJIGT SIKTE (Robin 2026-12-27 efter v62, skärmbild Norrhamn)
+   1) Två fönster bredvid varandra på fasaden: står man nära båda
+      söder om huset syns insyn i BÅDA konerna (extra insyn).
+      Nära mäts mot tile eller fasadens markpunkt; söder om huset
+      är utsida för alla fasadfönster (w1/w0/w2 ritas alla där).
+   2) Aktiv kon: fönsterglas/ram tonar bort (fasad + overlay) så
+      man ser in rent; gardin/barrikad blockerar fortfarande helt.
+   3) Pistol (alla skjutvapen) siktar/skjuter som pilbåge: håll
+      R2 = aim-linje + höger spak, skjut L2 eller Kryss/A (v21/v55
+      generiska distansvapen, nu verifierat för pistol + vapenljud
+      i stället för bågsträng vid sikte).
+   4) Svårare sikte hungrig/skadad: aim-linjen svajar med amplitud
+      efter hunger/törst under 30, rivsår, lågt liv och panik.
+      Frisk/mätt = stadigt sikte. Spridningskon ritas runt linjen
+      så man ser osäkerheten; skottet följer linjen vid avfyrning. */
+(function(){
+'use strict';
+window.SL63swayAmp=function(){
+ try{
+  if(!P||P.dead>0)return 0;
+  let a=0;
+  const h=SL2.hunger??100,t=SL2.thirst??100;
+  if(h<30)a+=(30-h)/30*.035;          /* hungrig: skakiga händer */
+  if(t<30)a+=(30-t)/30*.03;           /* törstig */
+  a+=Math.min(5,SL2.wounds||0)*.012;  /* rivsår/blödning */
+  if(P.hp<60)a+=(60-P.hp)/60*.04;     /* lågt liv */
+  try{if(typeof sl26Status==='function'&&sl26Status().panic)a+=.035}catch(e){}
+  try{if(typeof sl26Status==='function'&&sl26Status().exhausted)a+=.012}catch(e){}
+  return Math.min(.11,a);             /* tak ~6,3 grader: tydligt men spelbart */
+ }catch(e){return 0}
+};
+window.SL63={swayAmp:()=>Math.round(window.SL63swayAmp()*1000)/1000,
+ swayDeg:()=>Math.round(window.SL63swayAmp()*57.3*10)/10,
+ fadeRects:()=>Object.values(window.__sl63rects||{})
+  .filter(e=>Date.now()-e.t<300).length};
+/* spridningskon runt aim-linjen när siktet svajar */
+try{const _dmi63=drawMobIcons;drawMobIcons=function(){
+ const r=_dmi63.apply(this,arguments);
+ try{
+  const amp=window.SL63swayAmp();
+  if(window.SLAim&&window.SLAim.on&&amp>.004
+   &&typeof slRanged21==='function'&&slRanged21()){
+   const w=slRanged21(),ang=window.SLAim.ang;
+   g.save();
+   g.fillStyle='rgba(255,170,60,.17)';
+   g.beginPath();g.moveTo(P.x,P.y-18);
+   g.arc(P.x,P.y-18,w.rng,ang-amp,ang+amp);g.closePath();g.fill();
+   g.strokeStyle='rgba(255,170,60,.65)';g.lineWidth=1.6;
+   g.setLineDash([5,6]);
+   for(const da of[-amp,amp]){g.beginPath();g.moveTo(P.x,P.y-18);
+    g.lineTo(P.x+Math.cos(ang+da)*w.rng,P.y-18+Math.sin(ang+da)*w.rng);
+    g.stroke()}
+   g.restore();
+  }
+ }catch(e){}
+ return r}}catch(e){}
+})();
