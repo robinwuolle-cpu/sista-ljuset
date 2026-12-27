@@ -12418,21 +12418,21 @@ window.SL38={open:sl38Open,close:sl38Close,get:sl38Get,push:sl38Push,
    Rörelsen är deterministisk ur klockan så alla klienter ser
    samma kolonister på samma plats utan extra nätverkstrafik. */
 const SL39_COLONISTS=[
- {id:'maja',n:'Maja',role:'vakt',dy:'#5a6d4a',home:[411,350],
+ {id:'maja',ap:[2, 1, 0, 0, 0, 0, 0, 0, 0, 1],n:'Maja',role:'vakt',dy:'#5a6d4a',home:[411,350],
   wp:[[411,350],[413,346],[411,350],[409,346]],line:'Porten håller. Håll dig innanför muren på natten.'},
- {id:'olle',n:'Olle',role:'vakt',dy:'#4a5a6d',home:[422,350],
+ {id:'olle',ap:[1, 0, 1, 0, 0, 0, 0, 0, 0, 0],n:'Olle',role:'vakt',dy:'#4a5a6d',home:[422,350],
   wp:[[422,350],[420,346],[422,350],[424,346]],line:'Zombies vid torget igen. Klustret vandrar.'},
- {id:'sara',n:'Sara',role:'smed',dy:'#8a5a3a',home:[432,317],
+ {id:'sara',ap:[3, 2, 0, 0, 0, 0, 0, 0, 0, 1],n:'Sara',role:'smed',dy:'#8a5a3a',home:[432,317],
   wp:[[432,317],[434,320],[430,320],[432,317]],line:'Verkstaden lagar det mesta. Material är hårdvaluta.'},
- {id:'karim',n:'Karim',role:'handlare',dy:'#7a6d2e',home:[398,341],
+ {id:'karim',ap:[0, 0, 2, 0, 0, 0, 0, 0, 0, 0],n:'Karim',role:'handlare',dy:'#7a6d2e',home:[398,341],
   wp:[[398,341],[400,344],[396,344],[398,341]],line:'Mat mot ammunition. Rättvist, alltid.'},
- {id:'linnea',n:'Linnea',role:'sjukvardare',dy:'#b8b0a0',home:[404,322],
+ {id:'linnea',ap:[4, 3, 0, 0, 0, 0, 0, 0, 0, 1],n:'Linnea',role:'sjukvardare',dy:'#b8b0a0',home:[404,322],
   wp:[[404,322],[408,326],[404,330],[400,326]],line:'Medicin räddar liv här. Har du burkar, lämna dem.'},
- {id:'per',n:'Per',role:'kock',dy:'#6d4a3a',home:[414,343],
+ {id:'per',ap:[1, 2, 1, 0, 0, 0, 0, 0, 0, 0],n:'Per',role:'kock',dy:'#6d4a3a',home:[414,343],
   wp:[[414,343],[419,343],[416,346],[414,343]],line:'Elden håller oss varma. Mat i förrådet håller oss levande.'},
- {id:'asta',n:'Åsta',role:'byggare',dy:'#5e5a6d',home:[428,330],
+ {id:'asta',ap:[2, 0, 0, 0, 0, 0, 0, 0, 1, 1],n:'Åsta',role:'byggare',dy:'#5e5a6d',home:[428,330],
   wp:[[428,330],[424,336],[428,342],[432,336]],line:'Muren behöver material. Varje planka räknas.'},
- {id:'gunnar',n:'Gunnar',role:'aldste',dy:'#3e3a4a',home:[416,322],
+ {id:'gunnar',ap:[0, 3, 3, 0, 0, 0, 0, 0, 0, 0],n:'Gunnar',role:'aldste',dy:'#3e3a4a',home:[416,322],
   wp:[[416,322],[413,324],[416,322],[419,324]],line:'Tronen står tom. Kolonin behöver någon som styr — och som förtjänar det.'}];
 const SL39_QUESTS=[
  {id:'med2',from:'linnea',t:'Medicin till sjukstugan',
@@ -12477,9 +12477,12 @@ function sl39DrawColonists(ents,vis,tm){
   if(!vis(p,700))continue;
   ents.push({y:p.y+4,d:()=>{
    try{
-    const lk=Object.assign({},typeof LKF!=='undefined'?LKF:{},
-     {dy:c.dy});delete lk.slSneak;delete lk.slBlk;delete lk.ins;
-    delete lk.mo;delete lk.gx;
+    /* v66: ren kolonist-look. Förut kopierades spelarens LKF rakt av:
+       slInf gav kolonisterna spelarens gröna infektionssilhuett och
+       slCar (satt när spelaren sitter i jeepen) dolde figuren helt —
+       Karim försvann/ändrades i bil mot ute. Även vapen/blod/smyg/
+       block/utrustning ärvdes. Nu bara egen dy + eget utseende. */
+    const lk={dy:c.dy,ap:c.ap,nw:1};
     drawHero(p.x,p.y,(hero&&hero.cls)||'warrior',
      (hero&&hero.race)||'human',lk,p.face,p.moving?1:0,0,0,0,
      false,tm,null);
@@ -12618,7 +12621,7 @@ setInterval(()=>{try{
      msg('📜 Torget rensat — rapportera till Maja vid porten.')}
   }}
 }catch(e){}},700);
-window.SL39={colonists:SL39_COLONISTS,quests:SL39_QUESTS,
+window.SL39={colonists:SL39_COLONISTS,quests:SL39_QUESTS,look:id=>{const c=SL39_COLONISTS.find(x=>x.id===id);return c?{dy:c.dy,ap:c.ap,nw:1}:null},
  pos:id=>sl39Pos(SL39_COLONISTS.find(c=>c.id===id)),
  trade:sl39Trade,complete:sl39CompleteQuest,ready:sl39QuestReady,
  state:()=>({quest:SL2.quest39,infPts:SL2.infPts|0,

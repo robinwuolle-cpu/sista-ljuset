@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 65,
- "version": 65,
- "label": "v65 — Lagskapande fixat: fel syns i panelen, Kryss bekräftar, större Lag-knapp",
- "note": "Robin kunde ej skapa lag. Fel/status visas nu inne i lagpanelen med tydlig Firebase-orsak, kontrollens Kryss/A bekräftar (förut bara Fyrkant), Lag-knappen större att trycka på."
+ "v": 66,
+ "version": 66,
+ "label": "v66 — Kolonister ser likadana ut i/ur bil, ingen grön silhuett på dem",
+ "note": "Robin: kolonisternas grafik ändrades i bilen, Karim försvann/fick grön silhuett. Kolonisterna ärvde spelarens look (slInf/slCar) — nu egen ren look per kolonist."
 }

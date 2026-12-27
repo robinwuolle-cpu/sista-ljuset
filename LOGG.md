@@ -1,3 +1,11 @@
+## v66 — 2026-12-27 (Muse/Baxter) · KOLONISTER LIKADANA I/UR BIL, INGEN GRÖN SILHUETT
+- Robin (skärmbilder): sitter i bilen ändras grafiken på kolonisterna i staden, Karim försvinner/ändras i bil mot synlig ute med grön silhuett.
+- Rotorsak: kolonisternas look kopierade spelarens LKF rakt av (bara dy byttes, slSneak/slBlk/ins/mo/gx togs bort). slInf (spelarens infektion) gav kolonisterna spelarens gröna Poison-silhuett, och slCar — som sätts i looken när spelaren sitter i jeepen för att dölja föraren — dolde kolonistfiguren helt i bil. Även spelarens vapen/blod/utrustning/form ärvdes.
+- Fix: ren kolonist-look {dy, ap, nw:1} — egen klädfärg, eget utseende per kolonist (frisyr/skägg/kön: Maja/Sara/Linnea/Åsta kvinnor, Karim/Per/Gunnar skägg), inget vapen. Inga sl*-fält alls. Kolonister ser likadana ut i och ur bilen och får aldrig infektionssilhuett; spelarens egen silhuett orörd.
+- Test headless mobil 844x390, FAILS [], inga pageerrors: spelaren infekterad 80% i kolonin — alla 8 kolonist-looks utan sl-fält; Karim synlig utan grönt/svärd både ute och med spelaren sittande i jeepen bredvid (seat 0, spelarens look slCar=1/slInf=80, Karim ändå synlig); vakter vid porten natt i/ur bil. Skärmbilder Karim ute/bil + vakter bil/ute natt i ~/workspace/sista-ljuset-v66/, granskade visuellt.
+- Obevisat: Robins iPhone i riktig körning förbi kolonisterna.
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 66), index.html (?v=66), version.json, LOGG.md. Inga nya Firebase-regler, Spark.
+
 ## v65 — 2026-12-27 (Muse/Baxter) · LAGSKAPANDE FIXAT (FEL SYNS I PANELEN, KRYSS BEKRÄFTAR)
 - Robin: kunde ej skapa lag.
 - Reproduktion mobil touch + kontroll, två mock-klienter: skapa/gå med fungerade i mock, men tre fel hittades: (1) alla fel (Firebase nekade/offline/fel kod/fullt/ej inloggad) visades bara som liten msg-rad uppe vänster bakom panelen och create-fel svaldes tyst i 8 försök — i panelen syntes ingenting, det såg ut som knappen inte gjorde något. (2) Kontroll: lagpanelen bekräftade bara på intern knapp 10 = Fyrkant/X; Kryss/A (intern 0) gjorde ingenting. (3) Lag-knappen var 58x21 px, svår att träffa på mobil.
