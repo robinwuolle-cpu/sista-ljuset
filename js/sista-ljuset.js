@@ -762,7 +762,10 @@ if(!Array.isArray(SL2.jeeps)||!SL2.jeeps.length){
 /* v12: jeep bredvid startplatsen (Robin) — läggs även till i befintliga sparningar */
 if(!SL2.jeeps.some(j=>Math.hypot(j.x-START.x*T,j.y-START.y*T)<12*T))
  SL2.jeeps.push({x:39*T,y:174*T,a:0,col:0,fuel:65,hp:100});
-let slInJeep=-1,slJeepV=0;
+let slInJeep=-1,slJeepV=0,slJeepLat=0,slHandHeld=false; /* v52 sladd: sidofart px/s */
+window.SLjeepLat=()=>Math.round(slJeepLat);window.SLhandHeld=()=>slHandHeld;window.SLjeepV=()=>slJeepV;
+window.SLskidSnd=spd=>{try{slNoiseBurst(.38,1700+Math.min(900,spd*2),'bandpass',.11,1100);slCarLog('handbroms-sladd')}catch(e){}};
+window.SLskidNoise=()=>{try{slNoise(520)}catch(e){}};
 window.SLjeeps=()=>SL2.jeeps;window.SLinJeep=()=>slInJeep;
 LOOT.push({id:'fuel_verkstad',z:'lindhus:18',x:6,y:9,k:'fuel',n:'Ta bensindunk · Verkstaden'});
 LOOT.push({id:'fuel_industri',z:'lindhus:19',x:9,y:9,k:'fuel',n:'Ta bensindunk · Industrihallen'});
@@ -1164,7 +1167,7 @@ let slJeepLastT=0,slJeepSaveT=0,slScrapeT=0;
   /* v19 körning (Robin): vänster joystick styr (sväng), X/A gasar,
      Cirkel/B bromsar/backar. Touch: joystick + GAS/BROMS-knappar.
      Tangentbord: A/D/pilar styr, W gas, S broms/back. */
-  let steer=0,gas=false,brake=false;
+  let steer=0,gas=false,brake=false,hand=false;
   try{const gp=navigator.getGamepads?[...navigator.getGamepads()].find(g=>g&&g.connected):null;
    if(gp){
     const ax=(gp.axes&&gp.axes[0])||0;
@@ -1172,12 +1175,15 @@ let slJeepLastT=0,slJeepSaveT=0,slScrapeT=0;
     const BT=gp.buttons||[];
     gas=!!(BT[10]&&BT[10].pressed);   /* X(PS)/A(Xbox) intern 10 */
     brake=!!(BT[1]&&BT[1].pressed);   /* Cirkel/B intern 1 */
+    hand=!!(BT[0]&&BT[0].pressed);    /* v52 Fyrkant(PS)/X(Xbox) intern 0 = handbroms */
    }}catch(e){}
   if(typeof joy!=='undefined'&&joy&&joy.id!=='pad'){
    const sx=joy.dx/56;if(Math.abs(sx)>.14)steer=Math.max(-1,Math.min(1,sx));
   }
   if(slGasTouch)gas=true;
   if(slBrakeTouch)brake=true;
+  if(typeof slHandTouch!=='undefined'&&slHandTouch)hand=true;
+  if(window.__slHandKey)hand=true;
   if(typeof keys!=='undefined'){
    if(keys.has('a')||keys.has('arrowleft'))steer=-1;
    if(keys.has('d')||keys.has('arrowright'))steer=1;
@@ -1185,7 +1191,12 @@ let slJeepLastT=0,slJeepSaveT=0,slScrapeT=0;
    if(keys.has('s')||keys.has('arrowdown'))brake=true;
   }
   const dmgMul=j.hp<25?.55:j.hp<45?.78:1; /* skadad motor orkar mindre */
-  if(gas&&j.fuel>0){
+  /* v52 handbroms: bakhjulen låser, farten sjunker, greppet släpper */
+  slHandHeld=hand;
+  if(hand&&Math.abs(slJeepV)>2){
+   const dec=255*dt;
+   slJeepV=Math.abs(slJeepV)<=dec?0:slJeepV-Math.sign(slJeepV)*dec;
+  }else if(gas&&j.fuel>0){
    slJeepV=Math.min(430,slJeepV+(slJeepV<0?620:315*dmgMul)*dt);
   }else if(brake){
    if(slJeepV>8)slJeepV=Math.max(0,slJeepV-680*dt);       /* broms */
@@ -1202,12 +1213,25 @@ let slJeepLastT=0,slJeepSaveT=0,slScrapeT=0;
   }
   /* styrning: svänger bara i rörelse, backning vänder svängen */
   if(Math.abs(slJeepV)>4&&steer){
-   const rate=1.85*Math.min(1,Math.abs(slJeepV)/190+.18);
-   j.a+=steer*rate*dt*Math.sign(slJeepV);
+   const rate=1.85*Math.min(1,Math.abs(slJeepV)/190+.18)*(hand?1.45:1);
+   const da=steer*rate*dt*Math.sign(slJeepV);
+   j.a+=da;
+   /* v52: färdvektorn behålls i världen medan nosen vrider sig —
+      mellanskillnaden blir sidofart (sladd). Normalt grepp äter
+      sidofarten snabbt, handbroms låter den leva. */
+   const cd=Math.cos(da),sd=Math.sin(da);
+   const nv=slJeepV*cd+slJeepLat*sd;
+   slJeepLat=-slJeepV*sd+slJeepLat*cd;
+   slJeepV=nv;
   }
+  /* grepp: sidofart dör snabbt utan handbroms, mjukt vid släpp */
+  slJeepLat*=Math.exp(-(hand?1.7:6.5)*dt);
+  if(Math.abs(slJeepLat)<1.5)slJeepLat=0;
+  if(hand&&Math.abs(slJeepV)>60&&typeof sl52SkidFx==='function')
+   sl52SkidFx(j,steer,dt);
   try{slEngineUpdate(j,slJeepV,gas,brake,steer)}catch(e){}
-  if(Math.abs(slJeepV)>2){
-   const nx=j.x+Math.cos(j.a)*slJeepV*dt,ny=j.y+Math.sin(j.a)*slJeepV*dt;
+  if(Math.abs(slJeepV)>2||Math.abs(slJeepLat)>2){
+   const nx=j.x+(Math.cos(j.a)*slJeepV-Math.sin(j.a)*slJeepLat)*dt,ny=j.y+(Math.sin(j.a)*slJeepV+Math.cos(j.a)*slJeepLat)*dt;
    const ca=Math.cos(j.a),sa=Math.sin(j.a);
    const corners=[[42,18],[42,-18],[-42,18],[-42,-18]].map(([cx,cy])=>({
     lx:cx,ly:cy,x:nx+cx*ca-cy*sa,y:ny+cx*sa+cy*ca}));
@@ -1232,9 +1256,9 @@ let slJeepLastT=0,slJeepSaveT=0,slScrapeT=0;
      slJeepHpSync(j);slJeepCrashFx(j,hit.lx,hit.ly,.12);slCarScrapeSound();saveSL();
      msg('Skrap! Jeepens skick '+Math.round(j.hp)+'%');
     }
-    slJeepV=impact>55?-slJeepV*.16:0;
+    slJeepV=impact>55?-slJeepV*.16:0;slJeepLat*=.2;
    }else{
-    j.x=nx;j.y=ny;const _dist=Math.abs(slJeepV)*dt;j.odo=(j.odo||0)+_dist;
+    j.x=nx;j.y=ny;const _dist=Math.hypot(slJeepV,slJeepLat)*dt;j.odo=(j.odo||0)+_dist;
     /* v49 bensinräckvidd (Robin: orimligt låg): förbrukning per körd
        sträcka, inte per sekund. 1,5% per 100 rutor vid gas/back =
        full tank ~6 667 rutor (~26,7 km, ~4,6 tur/retur spawn->
@@ -1250,9 +1274,9 @@ let slJeepLastT=0,slJeepSaveT=0,slScrapeT=0;
         inom 72 px = snap/fastna), impuls efter fart i bilens
         riktning, zombie väjer aldrig — den går mot ljudet */
      const _dx=m.x-j.x,_dy=m.y-j.y,_dd=Math.hypot(_dx,_dy);
-     const _vx=Math.cos(j.a)*slJeepV,_vy=Math.sin(j.a)*slJeepV;
-     const _front=_dd>1?(_dx*_vx+_dy*_vy)/(_dd*Math.abs(slJeepV)):1;
-     if(_dd<80&&Math.abs(slJeepV)>28&&_front>-.25
+     const _vx=Math.cos(j.a)*slJeepV-Math.sin(j.a)*slJeepLat,_vy=Math.sin(j.a)*slJeepV+Math.cos(j.a)*slJeepLat;
+     const _front=_dd>1?(_dx*_vx+_dy*_vy)/(_dd*Math.max(1,Math.hypot(slJeepV,slJeepLat))):1;
+     if(_dd<80&&Math.hypot(slJeepV,slJeepLat)>28&&_front>-.25
       &&Date.now()-(m.slJeepHitT||0)>1700){
       m.slJeepHitT=Date.now();
       const _sp=Math.abs(slJeepV);
@@ -4755,7 +4779,7 @@ try{for(const j of SL2.jeeps){slJeepDmg(j);slJeepHpSync(j)}}catch(e){}
 /* --- 5. Körning: vänster spak styr, X/A gas, Cirkel/B broms/back.
    Touch: joystick styr + GAS/BROMS-knappar + Gå ur-knapp.
    Tangentbord: A/D eller pilar styr, W gas, S broms/back. --- */
-let slGasTouch=false,slBrakeTouch=false,slCarPrevIn=-1;
+let slGasTouch=false,slBrakeTouch=false,slHandTouch=false,slCarPrevIn=-1;
 function slCarButtons(){
  let wrap=document.getElementById('slCarBtns');
  if(!wrap){
@@ -4768,6 +4792,8 @@ function slCarButtons(){
     +'background:'+bg+';color:#fff;font:800 15px system-ui;touch-action:none;'
     +'box-shadow:0 6px 16px rgba(0,0,0,.55)';
    wrap.appendChild(b);return b};
+  const hand=mk('slHandBtn','HANDBROMS','radial-gradient(circle at 45% 35%,#b8860b,#4a3205)');
+  hand.style.width='72px';hand.style.height='72px';hand.style.fontSize='11px';
   const brake=mk('slBrakeBtn','BROMS','radial-gradient(circle at 45% 35%,#8a2a20,#3a0d08)');
   const gas=mk('slGasBtn','GAS','radial-gradient(circle at 45% 35%,#2e7a34,#0e2e12)');
   const exit=document.createElement('button');exit.id='slExitBtn';
@@ -4783,7 +4809,7 @@ function slCarButtons(){
    b.addEventListener('pointerdown',on);b.addEventListener('touchstart',on,{passive:false});
    b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);
    b.addEventListener('touchend',off);b.addEventListener('pointerleave',off)};
-  hold(gas,v=>slGasTouch=v);hold(brake,v=>slBrakeTouch=v);
+  hold(gas,v=>slGasTouch=v);hold(brake,v=>slBrakeTouch=v);hold(hand,v=>slHandTouch=v);
   exit.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();
    if(slInCar()&&typeof ACT!=='undefined'&&ACT&&/Gå ur jeepen/.test(ACT.l))doAct();
    else if(slInCar()){const j=SL2.jeeps[slInJeep];slInJeep=-1;slJeepV=0;
@@ -4808,7 +4834,7 @@ setInterval(()=>{
   if(inCar&&slCarPrevIn<0){slEngineStart();
    const n=slPadNames();
    msg('Kör: vänster spak styr · '+n.confirm+' gasar · '+n.brake+' bromsar/backar. Ingen strid i bilen.')}
-  if(!inCar&&slCarPrevIn>=0){slEngineStop();slGasTouch=false;slBrakeTouch=false}
+  if(!inCar&&slCarPrevIn>=0){slEngineStop();slGasTouch=false;slBrakeTouch=false;slHandTouch=false}
   slCarPrevIn=inCar?slInJeep:-1;
   /* väska-hint med rätt knappnamn */
   const hint=document.getElementById('slBagHint');
@@ -10640,17 +10666,7 @@ try{const _dh31=drawHero;drawHero=function(x,y,cls,race,lk,f,wk,sw,spin,hurt,dea
   g.translate(0,Math.abs(Math.sin(tm*5.6))*3);
   g.translate(-x,-y);
   r=_dh31.apply(this,arguments);g.restore();
-  /* blod på kläderna + droppar */
-  g.save();
-  g.fillStyle='rgba(128,12,20,.75)';
-  g.beginPath();g.ellipse(x+4,y-34,9,13,.3,0,7);g.fill();
-  g.fillStyle='rgba(100,6,14,.8)';
-  g.beginPath();g.ellipse(x-6,y-18,6,9,-.2,0,7);g.fill();
-  if((SL2.wounds||0)>0){
-   const drip=(Date.now()/420)%1;
-   g.beginPath();g.arc(x+7,y-22+drip*20,2.2,0,7);g.fill();
-  }
-  g.restore();
+  /* v52: blod på figuren ritas av yttersta drawHero-omslaget */
   return r;
  }
  return _dh31.apply(this,arguments)}}catch(e){}
@@ -13826,13 +13842,13 @@ function sl51Enter(idx){
  const seat=sl51FreeSeat(idx);
  if(seat<0){msg('🚙 Jeepen är full (4/4) — förare + 3 passagerare. '
    +'Någon måste gå ur först.');return true}
- slInJeep=idx;sl51Seat=seat;slJeepV=0;P.x=j.x;P.y=j.y;P.face=j.a;
+ slInJeep=idx;sl51Seat=seat;slJeepV=0;slJeepLat=0;P.x=j.x;P.y=j.y;P.face=j.a;
  sl51LastPos={x:j.x,y:j.y,t:Date.now()};sl51Speed=0;
  const occ=sl51Occupants(idx);
  if(seat===0){
   const n=typeof slPadNames==='function'?slPadNames():null;
   msg(j.fuel>0?'🚙 Du kör jeepen ('+occ.length+'/4 i bilen) — '
-    +'vänster spak styr, '+(n?n.confirm+' gasar, '+n.brake+' bromsar/backar, '+n.takeAll+' går ur':'GAS/BROMS på touch')
+    +'vänster spak styr, '+(n?n.confirm+' gasar, '+n.brake+' bromsar/backar, '+n.attack+' handbroms/sladd, '+n.takeAll+' går ur':'GAS/BROMS/HANDBROMS på touch')
     +'. Laget kan sitta med som passagerare. Den låter mycket, zombies hör den!'
    :'Tanken är tom! Hämta en bensindunk i verkstad/industri/hamn/bondgård eller vid macken.');
  }else{
@@ -13850,7 +13866,7 @@ function sl51Enter(idx){
 function sl51Exit(force){
  if(typeof slInJeep==='undefined'||slInJeep<0)return false;
  const j=SL2.jeeps[slInJeep];if(!j){slInJeep=-1;sl51Seat=-1;return true}
- const spd=sl51Seat===0?Math.abs(slJeepV||0):sl51Speed;
+ const spd=sl51Seat===0?Math.hypot(slJeepV||0,slJeepLat||0):sl51Speed;
  if(!force&&spd>60){
   if(Date.now()-sl51MsgT>1500){sl51MsgT=Date.now();
    msg('Bromsa först — du kan inte gå ur i fart.')}
@@ -13860,7 +13876,7 @@ function sl51Exit(force){
  const off=[[0,54],[0,-54],[-54,54],[-54,-54]][seat]||[0,54];
  const ca=Math.cos(j.a),sa=Math.sin(j.a);
  P.x=j.x+off[0]*ca-off[1]*sa;P.y=j.y+off[0]*sa+off[1]*ca;
- slInJeep=-1;sl51Seat=-1;slJeepV=0;sl51Speed=0;
+ slInJeep=-1;sl51Seat=-1;slJeepV=0;slJeepLat=0;sl51Speed=0;
  msg('Du gick ur jeepen'+(seat>0?' (passagerare)':'')
   +'. Den står kvar här med '+Math.round(j.fuel)
   +'% bensin · skick '+Math.round(j.hp)+'%.');
@@ -13922,6 +13938,8 @@ setInterval(()=>{
   const brake=document.getElementById('slBrakeBtn');
   if(gas)gas.style.display=(inCar&&sl51Seat>0)?'none':'';
   if(brake)brake.style.display=(inCar&&sl51Seat>0)?'none':'';
+  const handB=document.getElementById('slHandBtn');
+  if(handB)handB.style.display=(inCar&&sl51Seat>0)?'none':'';
   if(!inCar||!hero||!P||!Z)return;
   if(P.dead>0){slInJeep=-1;sl51Seat=-1;return}
   const j=SL2.jeeps[slInJeep];if(!j)return;
@@ -14206,3 +14224,261 @@ window.SL49={per100Tiles:1.5,fullTiles:100/.015,
 window.SL50={bowBag:{stick:4,mat:1,dur:85},
  bowWorkshop:{stick:3,mat:1,dur:100}};
 
+
+
+/* ===== v52 · HANDBROMS + SLADD (Robin 2026-12-27) =====
+   Fyrkant (PS) / X (Xbox) i bilen = handbroms: bakhjulen låser,
+   bilen glider sidledes i färdriktningen, styrningen vrider nosen
+   snabbare, däckspår + rök + däckskrik, farten sjunker, släpp =
+   greppet tillbaka mjukt. Bara föraren (jeep-loopen körs bara för
+   plats 0; passagerare ser ingen HANDBROMS-knapp och deras klient
+   kör ingen jeepfysik). Touch: HANDBROMS-knapp. Tangentbord:
+   Shift eller Mellanslag hållen. Hint diskret i bil-hinten. */
+(function(){
+'use strict';
+const marks=[],smoke=[];
+let lastMark=0,lastSmoke=0,lastScreech=0;
+window.__slHandKey=false;
+addEventListener('keydown',e=>{
+ if(e.key==='Shift'||e.key===' '){
+  if(window.SLinJeep()>=0
+     &&(!window.SL51||window.SL51.seat()===0)){
+   window.__slHandKey=true;
+   if(e.key===' ')e.preventDefault();
+  }}});
+addEventListener('keyup',e=>{
+ if(e.key==='Shift'||e.key===' ')window.__slHandKey=false});
+addEventListener('blur',()=>window.__slHandKey=false);
+/* däckspår + rök + skrik medan bakhjulen är låsta i fart */
+window.sl52SkidFx=function(j,steer,dt){
+ const now=Date.now(),spd=Math.hypot(window.SLjeepV(),window.SLjeepLat());
+ const sliding=Math.abs(window.SLjeepLat())>22||Math.abs(steer)>.25;
+ if(!sliding||spd<70)return;
+ const ca=Math.cos(j.a),sa=Math.sin(j.a);
+ if(now-lastMark>45){lastMark=now;
+  for(const sd of[-17,17])marks.push({
+   x:j.x-30*ca-sd*sa,y:j.y-30*sa+sd*ca,a:j.a,
+   z:(typeof Z!=='undefined'&&Z)?Z.z:'lindbyn',t:now});
+  if(marks.length>260)marks.splice(0,marks.length-260);}
+ if(now-lastSmoke>70){lastSmoke=now;
+  for(const sd of[-17,17])smoke.push({
+   x:j.x-32*ca-sd*sa,y:j.y-32*sa+sd*ca,
+   vx:-ca*30+(Math.random()-.5)*36,vy:-26-Math.random()*30,
+   t0:now,life:650+Math.random()*500,r:7+Math.random()*8});
+  if(smoke.length>70)smoke.splice(0,smoke.length-70);}
+ if(now-lastScreech>420){lastScreech=now;
+  window.SLskidSnd(spd);}
+ if(Math.random()<dt*4)window.SLskidNoise(); /* skriket hörs */
+};
+window.SL52={marks:()=>marks.length,smoke:()=>smoke.length,
+ lat:()=>window.SLjeepLat(),hand:()=>window.SLhandHeld(),
+ speed:()=>Math.round(Math.hypot(window.SLjeepV(),window.SLjeepLat()))};
+/* spår under figurer/jeep, rök över marken men under namn */
+try{const _ve52=v5Ents;v5Ents=function(ents,vis,tm){
+ _ve52.apply(this,arguments);
+ try{
+  const now=Date.now();
+  for(let i=marks.length-1;i>=0;i--)
+   if(now-marks[i].t>24000)marks.splice(i,1);
+  for(let i=smoke.length-1;i>=0;i--)
+   if(now-smoke[i].t0>smoke[i].life)smoke.splice(i,1);
+  if(typeof Z==='undefined'||!Z)return;
+  const zm=marks.filter(m=>m.z===Z.z&&vis({x:m.x,y:m.y},80));
+  if(zm.length)ents.push({y:-1e9,d:()=>{
+   g.save();g.lineCap='round';
+   for(const m of zm){
+    const al=.5*Math.max(0,1-(now-m.t)/24000);
+    g.strokeStyle='rgba(18,16,14,'+al+')';g.lineWidth=7;
+    g.beginPath();
+    g.moveTo(m.x-Math.cos(m.a)*11,m.y-Math.sin(m.a)*11*.82);
+    g.lineTo(m.x+Math.cos(m.a)*11,m.y+Math.sin(m.a)*11*.82);
+    g.stroke();}
+   g.restore();}});
+  const zs=smoke.filter(m=>vis({x:m.x,y:m.y},80));
+  if(zs.length)ents.push({y:1e8,d:()=>{
+   g.save();
+   for(const m of zs){
+    const k=(now-m.t0)/m.life;
+    g.fillStyle='rgba(205,205,200,'+(.34*(1-k))+')';
+    g.beginPath();
+    g.arc(m.x+m.vx*k*.7,m.y+m.vy*k*.7,m.r+k*22,0,7);g.fill();}
+   g.restore();}});
+ }catch(e){}
+}}catch(e){}
+/* diskret hint: lägg handbroms i bil-hinten för föraren */
+setInterval(()=>{
+ try{
+  const el=document.getElementById('slCarHint20');if(!el)return;
+  if(window.SLinJeep()<0)return;
+  if(window.SL51&&window.SL51.seat()>0)return;
+  if(el.style.display==='none')return;
+  const n=window.SLpadNames();
+  const want='🎮 '+n.attack+': Handbroms/sladd · '+n.takeAll+': Gå ur';
+  if(Math.abs(window.SLjeepV()||0)>60&&el.dataset.txt!==want){
+   el.dataset.txt=want;el.textContent=want;el.style.opacity='1';
+   el.dataset.since=Date.now();}
+ }catch(e){}
+},240);
+})();
+
+
+/* ===== v52b · BLOD PÅ FIGUREN (Robin 2026-12-27) =====
+   Blodet sitter på kläder/kropp och följer animationerna i alla
+   18 vinklar: gång (armar/ben stegar), smyg (samma huk-transform
+   som figuren), block (underarmar framför ansiktet), attack
+   (vapenarmen följer svingen). Mer blod ju fler rivsår och ju
+   lägre liv. Egen + andra spelare (lk.slBlood synkas). Droppar
+   och spår på marken under figuren. Ersätter v31:s två statiska
+   overlay-fläckar. */
+(function(){
+'use strict';
+const drops=[];
+function bloodLevel(ref,lk){
+ if(ref===P){
+  const w=(window.SLwounds?window.SLwounds():0);
+  const hp=P?Math.max(0,Math.min(120,P.hp)):120;
+  return Math.min(1,w*.22+Math.max(0,(72-hp))/72*.75);
+ }
+ return Math.min(1,((lk&&lk.slBlood)||0)/100);
+}
+window.SL52blood={level:()=>Math.round(bloodLevel(P,null)*100),
+ drops:()=>drops.length};
+/* synka blodnivå till andra */
+try{const _lk=lkFull;lkFull=function(){
+ const o=_lk.apply(this,arguments);
+ try{if(o){const lv=Math.round(bloodLevel(P,null)*100);
+  if(lv>0&&P&&P.dead<=0)o.slBlood=lv;else delete o.slBlood}}catch(e){}
+ return o}}catch(e){}
+try{const _fl=fixLook;fixLook=function(l){
+ const o=_fl.apply(this,arguments);
+ try{if(o&&l&&l.slBlood)o.slBlood=l.slBlood}catch(e){}
+ return o}}catch(e){}
+const rnd=i=>{const v=Math.sin(i*127.1+311.7)*43758.5453;return v-Math.floor(v)};
+try{const _dh=drawHero;drawHero=function(x,y,cls,race,lk,f,wk,sw,spin,hurt,dead,tm,ref){
+ const r=_dh.apply(this,arguments);
+ try{
+  if(dead)return r;
+  if(ref===P&&window.SLinJeep&&window.SLinJeep()>=0)return r;
+  const L=bloodLevel(ref,lk);
+  if(L<=.04)return r;
+  const sneak=ref===P?(window.SL34&&window.SL34.sneak()):(lk&&lk.slSneak);
+  const block=(lk&&lk.slBlk)||(ref===P&&window.SLblocking&&window.SLblocking());
+  const cf=Math.cos(f||0),sf=Math.sin(f||0);
+  const front=(sf+1)/2;              /* 1 = ansiktet mot kameran */
+  const step=Math.sin(wk||0),step2=Math.sin((wk||0)+Math.PI);
+  const swing=(sw&&sw>0)?Math.sin(Math.min(1,sw)*Math.PI):0;
+  g.save();
+  if(sneak){ /* exakt samma huk-transform som v40-figuren */
+   const bob=Math.sin((wk||0)*2)*1.6;
+   g.translate(x+cf*5,y+sf*2+bob*.4);
+   g.transform(1,0,-.16*cf,.82,0,0);
+   g.translate(-x,-y);
+  }
+  const stain=(dx,dy,rx,ry,al,rot)=>{
+   rx*=.52;ry*=.52;al*=.72;
+   if(al<=.03)return;
+   g.fillStyle='rgba(122,10,18,'+Math.min(.92,al)+')';
+   g.beginPath();g.ellipse(x+dx,y+dy,rx,ry,rot||0,0,7);g.fill();
+   g.fillStyle='rgba(86,4,12,'+Math.min(.9,al*.9)+')';
+   g.beginPath();g.ellipse(x+dx+rx*.25,y+dy+ry*.2,rx*.55,ry*.55,rot||0,0,7);g.fill();
+  };
+  const n=Math.round(2+L*8);
+  /* bröst/mage (fram) och rygg (bak) efter vinkel */
+  stain(cf*5,-38,7+L*6,10+L*8,.25+L*.65*front,.3*cf);
+  stain(cf*3-3,-24,5+L*5,7+L*6,.2+L*.6*front,-.2);
+  stain(-cf*5,-36,8+L*6,11+L*8,.25+L*.65*(1-front),-.3*cf);
+  stain(-cf*3+4,-20,5+L*4,7+L*5,.2+L*.55*(1-front),.2);
+  /* axlar */
+  stain(-13+cf*2,-46,4.5+L*3,5+L*3,.3+L*.55,.4);
+  stain(13+cf*2,-46,4.5+L*3,5+L*3,.3+L*.55,-.4);
+  /* armar: stegar mot benen; block = korsade framför ansiktet;
+     attack = vapenarmen följer svingen */
+  if(block){
+   stain(-7,-52,4+L*3,9+L*5,.35+L*.6,.7);
+   stain(7,-52,4+L*3,9+L*5,.35+L*.6,-.7);
+  }else{
+   stain(-16,-32+step2*4,3.5+L*2.5,8+L*5,.3+L*.55,.25+step2*.18);
+   const ax=16+swing*14*cf,ay=-32+step*4-swing*16;
+   stain(ax,ay,3.5+L*2.5,8+L*5,.3+L*.55,-.25-step*.18-swing*.9);
+  }
+  /* ben: stegar med gången */
+  stain(-7+step*5,-12-Math.max(0,step)*3,4+L*3,8+L*5,.3+L*.55,step*.22);
+  stain(7+step2*5,-12-Math.max(0,step2)*3,4+L*3,8+L*5,.3+L*.55,step2*.22);
+  stain(-8+step2*6,-3,3+L*2,4+L*3,.25+L*.5,0);
+  stain(8+step*6,-3,3+L*2,4+L*3,.25+L*.5,0);
+  /* huvud/sida + extra stänk efter mängd */
+  if(L>.35)stain(cf*6,-58,3.5+L*2,5+L*3,.3+L*.5,.3*cf);
+  for(let i=0;i<n;i++){
+   const a=rnd(i)*6.283,rr=4+rnd(i+40)*13;
+   stain(Math.cos(a)*rr+cf*3,-16-rnd(i+80)*38,
+    1.4+rnd(i+120)*2.6,1.8+rnd(i+160)*3.4,.25+L*.6,a);
+  }
+  /* droppande från sår */
+  if(L>.18){
+   const drip=((Date.now()/430)+(ref===P?0:.37))%1;
+   g.fillStyle='rgba(140,14,24,.85)';
+   g.beginPath();g.arc(x+cf*6+4,y-26+drip*24,1.6+L*1.3,0,7);g.fill();
+  }
+  g.restore();
+ }catch(e){}
+ return r}}catch(e){}
+/* droppar/spår på marken under figuren medan man blöder och går */
+let lastDrop=0,lastX=0,lastY=0;
+setInterval(()=>{
+ try{
+  if(!hero||!P||P.dead>0||!document.body.classList.contains('playing'))return;
+  const L=bloodLevel(P,null);if(L<=.1)return;
+  const moved=Math.hypot(P.x-lastX,P.y-lastY);
+  const now=Date.now();
+  if(moved>26||now-lastDrop>900){
+   lastDrop=now;lastX=P.x;lastY=P.y;
+   drops.push({x:P.x+(Math.random()-.5)*16,y:P.y+12,
+    r:2.5+L*4.5,z:(typeof Z!=='undefined'&&Z)?Z.z:'lindbyn',t:now});
+   if(drops.length>160)drops.splice(0,drops.length-160);
+  }
+ }catch(e){}
+},240);
+try{const _ve=v5Ents;v5Ents=function(ents,vis,tm){
+ _ve.apply(this,arguments);
+ try{
+  const now=Date.now();
+  for(let i=drops.length-1;i>=0;i--)
+   if(now-drops[i].t>30000)drops.splice(i,1);
+  if(typeof Z==='undefined'||!Z)return;
+  const zd=drops.filter(d=>d.z===Z.z&&vis({x:d.x,y:d.y},60));
+  if(zd.length)ents.push({y:-999999,d:()=>{
+   g.save();
+   for(const d of zd){
+    g.fillStyle='rgba(96,6,14,'+(.62*Math.max(0,1-(now-d.t)/30000))+')';
+    g.beginPath();g.ellipse(d.x,d.y,d.r,d.r*.55,.3,0,7);g.fill();}
+   g.restore();}});
+ }catch(e){}
+}}catch(e){}
+})();
+
+/* ===== v52c · GRAFIKINSTÄLLNINGAR (Robin godkände 2026-12-27) =====
+   Sval / Balanserad / Max finns i motorn (gfxPreset, inställningar
+   -> Grafikläge) med prestandamätare. Nytt: mobil (touch/liten
+   skärm) startar på lägsta Sval som default om inget val sparats:
+   30 fps, lägre upplösning (DPR-tak), färre partiklar, inga
+   shadowBlur-skuggor, enklare ljus (lowfx). Balanserad = auto
+   termisk regulator, Max = allt låst högt. Valet sparas (mv-set)
+   och respekteras vid omladdning. */
+(function(){
+'use strict';
+try{
+ const saved=JSON.parse(localStorage.getItem('mv-set')||'{}');
+ const hasChoice=saved.gfx||saved.fxm||saved.bsp;
+ const mobile=(window.matchMedia&&matchMedia('(pointer:coarse)').matches)
+  ||Math.min(innerWidth,innerHeight)<520;
+ if(!hasChoice&&mobile&&typeof gfxPresetSet==='function')
+  gfxPresetSet('sval');
+}catch(e){}
+window.SL52gfx=()=>({
+ preset:typeof gfxPreset==='function'?gfxPreset():'?',
+ fxm:(typeof SETG!=='undefined'&&SETG.fxm)||'auto',
+ bsp:(typeof SETG!=='undefined'&&SETG.bsp)||'auto',
+ perf:typeof perfText==='function'?perfText():'',
+ dpr:typeof DPR!=='undefined'?DPR:0,
+ saved:(()=>{try{return JSON.parse(localStorage.getItem('mv-set')||'{}').gfx||null}catch(e){return null}})()});
+})();

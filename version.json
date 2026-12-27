@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 51,
- "version": 51,
- "label": "v51 — Passagerare i jeepen",
- "note": "Robin godkande passagerare: forare + 3 passagerare hela laget, i/ur interact/Triangel-Y/touch, bara foraren kor, passagerare foljer zonbyten Alvudden-vagen-Norrhamn, zombies nar ingen inne, ingen strid i bil, ingen synlig figur i hytten, namn over jeepen. Platser delas lk.slSeat + jeep-dokumentets seats."
+ "v": 52,
+ "version": 52,
+ "label": "v52 — Handbroms/sladd + blod på figuren + grafik Sval default mobil",
+ "note": "Robin: Fyrkant/X i bilen = handbroms, bilen sladdar (bakhjul låser, sidofart, snabbare nosvridning, däckspår/rök/skrik, släpp = grepp mjukt; bara förare, touch HANDBROMS, Shift/Mellanslag). Blod på kläder/kropp följer gång/smyg/block/attack i 18 vinklar, mer vid sår/lågt liv, droppar/spår under figuren, synkas lk.slBlood. Grafik Sval/Balanserad/Max: mobil startar Sval som default om inget val sparats, valet sparas, prestandamätare kvar."
 }
