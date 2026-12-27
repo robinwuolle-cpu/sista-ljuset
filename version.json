@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 41,
- "version": 41,
- "label": "v41 — Provhus utan egen zon + inga hus på vägar",
- "note": "PROVHUS: Villa i villaområdet byggs om som prov — inomhus är inte egen zon, gå in genom dörren i världen, tak och väggar mot kameran blir genomskinliga när man är inne, rum/möbler/loot på plats, zombies utanför syns vid knackning och slår sönder barrikader, barrikader/gardiner på riktiga dörr/fönster. Robin godkänner provhuset innan alla hus byggs om. INGA HUS PÅ BILVÄGAR: Norrhamns hus står i kvarter mellan avenyerna (asfalt ritas nu), Älvuddens centrumhus flyttade ur korsvägen, jaktstugan ur skogsvägen. ALLA HUS ENTERBARA: Norrhamns fyllnadskvarter är nu riktiga hus med dörr och loot."
+ "v": 42,
+ "version": 42,
+ "label": "v42 — Skapa ny karaktär fixad",
+ "note": "SKAPA NY KARAKTÄR: rotorsak 1) med 3+ karaktärer fanns ingen skapa-knapp (tomma platser bara upp till 3, #bNew dold av CSS !important) — nu tydlig 'Skapa ny karaktär (n/8)' under listan, max-text vid 8. Rotorsak 2) formulärets startknapp 'Börja i Lindbyn' doldes av Mörkervalv-svepet (lindbyn i förbudslistan, race mot omdöpningen till Älvudden) och låg under vecket i liggande mobilvy — nu alltid synlig 'Börja i Älvudden' utan scroll, namn/utseende (hår/skägg/kön), ingen klass (Överlevare), spawn skogsbrynet Älvudden."
 }

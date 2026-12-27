@@ -12683,3 +12683,68 @@ window.SL41={house:SL41_HOUSE,inside:()=>sl41Inside(),
 
 
 })();
+
+/* v42 (Robin bugg 2026-12-27: "Jag kan inte skapa en ny karaktör"):
+   rotorsak renderRoster() satte alltid #bNew.hidden=true och tomma
+   platser ritades bara upp till 3 hjältar — med 3+ karaktärer fanns
+   ingen skapa-knapp alls på startskärmen. Dessutom låg formulärets
+   startknapp under vecket i liggande mobilvy. Fix: tydlig
+   "Skapa ny karaktär"-knapp under listan så länge det finns plats
+   (max 8), formuläret kompakt så namn/utseende/startknapp syns
+   utan scroll, texter karaktär i stället för hjälte. */
+(function(){
+'use strict';
+const st=document.createElement('style');
+st.textContent=
+ '#bNew.sl42{display:block!important;width:100%;min-height:52px;margin-top:10px;font-size:17px;flex:none}'
+ +'#warn{color:#ffb3a0}'
+ +'#newF button.go{display:block!important}'
+ +'@media (orientation:landscape) and (max-height:520px){'
+ +'#start:not(.mk) #cont{overflow-y:auto;min-height:0;max-height:56vh}'
+ +'#start .rc{min-height:52px;padding:6px 12px}'
+ +'#start.mk{overflow:hidden}'
+ +'#start.mk .wrap{height:100%}'
+ +'#newF .mkStage{max-height:150px;overflow:hidden}'
+ +'#prev{width:min(100%,180px)!important;height:auto}'
+ +'#newF h2{font-size:22px;margin:0}'
+ +'#sfMkSteps{margin:2px 0}'
+ +'#newF .go{position:sticky;bottom:0;min-height:50px}'
+ +'}';
+document.head.appendChild(st);
+function sl42Sync(){
+ try{
+  const b=document.querySelector('#bNew');if(!b)return;
+  const n=(typeof roster!=='undefined'&&Array.isArray(roster))?roster.length:0;
+  const warn=document.querySelector('#warn');
+  if(n===0){b.hidden=true;b.classList.remove('sl42');return} /* sfCta är huvudhandlingen */
+  if(n>=8){b.hidden=true;b.classList.remove('sl42');
+   if(warn){warn.hidden=false;warn.textContent='Du har 8 karaktärer (max). Radera en med ✕ för att skapa en ny.'}
+   return}
+  b.hidden=false;b.classList.add('sl42');
+  b.textContent='➕ Skapa ny karaktär ('+n+'/8)';
+  if(warn)warn.hidden=true;
+ }catch(e){}
+}
+try{
+ if(typeof renderRoster==='function'){const _rr42=renderRoster;
+  renderRoster=function(){const r=_rr42.apply(this,arguments);sl42Sync();return r}}
+}catch(e){}
+setInterval(()=>{
+ sl42Sync();
+ try{
+  document.querySelectorAll('#start h2,#start h3').forEach(e=>{
+   if(e.textContent.trim()==='Skapa hjälte')e.textContent='Skapa karaktär';
+   if(e.textContent.trim()==='Dina hjältar')e.textContent='Dina karaktärer';});
+  const nm=document.querySelector('#nm');
+  if(nm&&nm.placeholder==='Hjältens namn')nm.placeholder='Karaktärens namn';
+  /* startflode döper knappen "Börja i Lindbyn" och Mörkervalv-svepet
+     (SL_BAD24 innehåller lindbyn) döljer den — race mot omdöpningen.
+     Håll texten Älvudden och knappen synlig. */
+  const go=document.querySelector('#newF button.go');
+  if(go){if(/Lindbyn|Skapa hjälte/.test(go.textContent))go.textContent='Börja i Älvudden ▸';
+   if(go.style.display==='none')go.style.display='';}
+ }catch(e){}
+},300);
+sl42Sync();
+window.SL42={sync:sl42Sync};
+})();
