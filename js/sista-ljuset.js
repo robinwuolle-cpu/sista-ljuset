@@ -10751,26 +10751,22 @@ try{const _ai34=mobAI;mobAI=function(m,dt){
 try{const _dh34=drawHero;drawHero=function(x,y,cls,race,lk,f,wk,sw,spin,hurt,dead,tm,ref){
  const crouch=!dead&&(ref===P?sl34Sneak:(lk&&lk.slSneak));
  if(!crouch)return _dh34.apply(this,arguments);
- /* v37 Robin: huvudet blev mindre vid smyg — rotorsaken var att hela
-    figuren skalades 0,72 vertikalt. Nu samma proportioner/huvudstorlek:
-    benen komprimeras (knäböj), överkropp+huvud ritas oskalade men
-    sänkta och framåtlutade åt nosens håll, i alla 18 vinklar. */
- const bob=Math.sin((wk||0)*2)*2.2;
- const hipDrop=21+bob;
- const leanX=Math.cos(f||0)*10,leanY=Math.sin(f||0)*5;
- /* pass 1: benen, knäböjda (komprimerade mot fötterna) */
+ /* v40 Robin: v37 såg ut som svamp med hatt i sidovyn, benen
+    försvann (tvåpass: ben skalade 0,56 + klippta, överkropp
+    sänkt 21 px med rotation). Nu EN pass: hela figuren
+    komprimeras milt vertikalt (0,86) förankrad i fötterna —
+    samma proportioner och huvudstorlek i praktiken, knäna
+    böjda, benen synliga och stegande med gånganimationen —
+    plus framåtlutning åt nosens håll (skjuvning + förskjutning)
+    och liten gungning i steget. Huvudet uppe, blick framåt,
+    i alla 18 vinklar. */
+ const bob=Math.sin((wk||0)*2)*1.6;
+ const cf=Math.cos(f||0),sf=Math.sin(f||0);
  g.save();
- g.beginPath();g.rect(x-80,y-42,160,52);g.clip();
- g.translate(x,y+2);g.scale(1,.56);g.translate(-x,-y);
- let r=_dh34.apply(this,arguments);
- g.restore();
- /* pass 2: överkropp + huvud, oskalade, sänkta + framåtlutade */
- g.save();
- g.beginPath();g.rect(x-100,y-200,200,174);g.clip();
- g.translate(x+leanX,y+hipDrop+leanY);
- g.rotate(.12*Math.cos(f||0));
+ g.translate(x+cf*5,y+sf*2+bob*.4);
+ g.transform(1,0,-.16*cf,.82,0,0);
  g.translate(-x,-y);
- r=_dh34.apply(this,arguments);
+ const r=_dh34.apply(this,arguments);
  g.restore();
  return r}}catch(e){}
 try{const _lk34=lkFull;lkFull=function(){
@@ -12155,5 +12151,190 @@ window.SL39={colonists:SL39_COLONISTS,quests:SL39_QUESTS,
  trade:sl39Trade,complete:sl39CompleteQuest,ready:sl39QuestReady,
  state:()=>({quest:SL2.quest39,infPts:SL2.infPts|0,
   kills:SL2.kills39|0,night:sl39IsNight()})};
+
+
+/* ===== v40 · NORRHAMN steg 4: MAKTKAMPEN (Robin val 1)
+   Olika lag strävar efter att styra kolonin. Inflytande hela
+   veckan (uppdrag/handel/förråd/medicin) + stor final söndag
+   20:00-21:00 svensk tid: håll tronringen i kolonin. Max 3
+   veckor i rad på tronen. Styrande lag får porten (öppna/stänga,
+   vilka som släpps in), förrådets skatt (10% på handeln) och
+   bästa sovplatserna + gratis verkstad. Andra lag förhandlar
+   (betala material för porttillstånd) eller vinner finalen.
+   Delat via event/sl38_colony (befintliga regler, Spark, ingen
+   kostnad). Klientstyrt som resten — äkta skydd kräver server. */
+let sl40FinalOverride=null,sl40LastFinalTick=0,sl40CrownChecked='';
+function sl40WeekKey(d){
+ d=d||new Date();const t=new Date(Date.UTC(d.getFullYear(),
+  d.getMonth(),d.getDate()));
+ const day=(t.getUTCDay()+6)%7;t.setUTCDate(t.getUTCDate()-day+3);
+ const first=new Date(Date.UTC(t.getUTCFullYear(),0,4));
+ const wk=1+Math.round(((t-first)/864e5-3
+  +((first.getUTCDay()+6)%7))/7);
+ return t.getUTCFullYear()+'-v'+String(wk).padStart(2,'0')}
+function sl40Identity(){
+ if(SL2.teamCode)return{code:SL2.teamCode,
+  name:SL2.teamName||'Lag '+SL2.teamCode};
+ return{code:'solo:'+(typeof uid!=='undefined'?uid:'gast'),
+  name:(typeof sl25Name==='function'?sl25Name():'Överlevare')
+   +' (solo)'}}
+function sl40Ruling(){
+ const c=sl38Get();if(!c.ruler)return false;
+ return c.ruler.code===sl40Identity().code}
+function sl40TaxRate(){const c=sl38Get();
+ return c.ruler&&!sl40Ruling()?.1:0}
+function sl40GateAllowed(){
+ const c=sl38Get();if(!c.ruler)return true; /* ingen styr: alla */
+ if(sl40Ruling())return true;
+ if(c.gate.mode!=='lag')return true;
+ return !!(c.gate.allow&&c.gate.allow[sl40Identity().code])}
+function sl40AddInfluence(pts,why){
+ const c=sl38Get(),me=sl40Identity(),wk=sl40WeekKey();
+ const cur=c.influence[me.code]||{name:me.name,pts:0,week:wk};
+ if(cur.week!==wk){cur.pts=0;cur.week=wk}
+ cur.name=me.name;cur.pts=(cur.pts|0)+pts;
+ c.influence[me.code]=cur;
+ sl38Push(me.name+' +'+pts+' inflytande ('+why+')')}
+function sl40FinalActive(now){
+ if(sl40FinalOverride!=null)return !!sl40FinalOverride;
+ now=now||new Date();
+ return now.getDay()===0&&now.getHours()===20}
+function sl40Standings(){
+ const c=sl38Get(),wk=sl40WeekKey(),rows={};
+ for(const code in c.influence){
+  const e=c.influence[code];if(!e||e.week!==wk)continue;
+  rows[code]={code,name:e.name||code,inf:e.pts|0,fin:0}}
+ for(const code in c.finalPts){
+  if(c.finalWeek!==wk)break;
+  rows[code]=rows[code]||{code,name:code,inf:0,fin:0};
+  rows[code].fin=c.finalPts[code]|0}
+ return Object.values(rows)
+  .map(r=>Object.assign(r,{total:r.inf+r.fin*2}))
+  .sort((a,b)=>b.total-a.total)}
+function sl40Crown(winner,why){
+ const c=sl38Get(),wk=sl40WeekKey();
+ const prev=c.ruler;
+ let weeks=1;
+ if(prev&&prev.code===winner.code)weeks=(prev.weeks|0)+1;
+ if(weeks>3){
+  /* max 3 veckor i rad: tronen går till nästa lag eller står tom */
+  const rows=sl40Standings().filter(r=>r.code!==winner.code);
+  if(rows.length){winner=rows[0];weeks=1;
+   why='max 3 veckor — tronen går vidare'}
+  else{c.ruler=null;c.finalPts={};c.finalWeek=wk;
+   sl38Push('Tronen står tom efter 3 veckor ('+why+')');
+   msg('👑 Tre veckor på tronen är max. Kolonin står utan styrande.');
+   return null}}
+ c.ruler={code:winner.code,name:winner.name,since:Date.now(),
+  week:wk,weeks};
+ c.finalPts={};c.finalWeek=wk;
+ c.gate.mode='alla';
+ sl38Push('👑 '+winner.name+' styr nu kolonin ('+why
+  +', vecka '+weeks+'/3)');
+ msg('👑 '+winner.name+' styr nu kolonin! Porten, förrådsskatten '
+  +'och bästa sovplatserna är deras.');
+ return c.ruler}
+function sl40CheckCrown(){
+ /* efter finalen (söndag 21:00) kröns veckans vinnare; om ingen
+    spelade finalen vinner högst inflytande. Körs av första klient
+    som ser att veckan rullat — delat dokument, ingen server. */
+ const c=sl38Get(),wk=sl40WeekKey(),now=new Date();
+ const pastFinal=now.getDay()===0&&now.getHours()>=21
+  ||now.getDay()===1;
+ const key=wk+':'+(pastFinal?1:0);
+ if(sl40CrownChecked===key)return;sl40CrownChecked=key;
+ if(!pastFinal)return;
+ if(c.ruler&&c.ruler.week===wk)return;
+ const rows=sl40Standings();
+ if(rows.length&&rows[0].total>0)
+  sl40Crown(rows[0],'veckoinflytande + final');
+}
+/* finalen: håll tronringen söndag 20-21, poäng var 5:e sekund;
+   rival i ringen blockerar poäng (stå ensam med laget) */
+setInterval(()=>{try{
+ sl40CheckCrown();
+ if(!sl40FinalActive())return;
+ if(!hero||!P||P.dead>0||typeof Z==='undefined'||!Z
+    ||Z.z!=='norrhamn')return;
+ if(Date.now()-sl40LastFinalTick<5000)return;
+ const d=Math.hypot(P.x-SL38.throne.x*T,P.y-SL38.throne.y*T);
+ if(d>150)return;
+ let rival=false;
+ try{for(const q of peers.values()){
+  if(!q||performance.now()-q.seenAt>20000)continue;
+  if(q.z&&q.z!=='norrhamn')continue;
+  const sameTeam=SL2.teamCode&&q.lk&&q.lk.slTeam===SL2.teamCode;
+  if(!sameTeam&&Math.hypot(q.x-SL38.throne.x*T,
+     q.y-SL38.throne.y*T)<150)rival=true;
+ }}catch(e){}
+ sl40LastFinalTick=Date.now();
+ if(rival){msg('👑 Final: rival i tronringen — inga poäng. '
+  +'Knuffa ut dem eller vänta ut dem.');return}
+ const c=sl38Get(),me=sl40Identity(),wk=sl40WeekKey();
+ if(c.finalWeek!==wk){c.finalPts={};c.finalWeek=wk}
+ c.finalPts[me.code]=(c.finalPts[me.code]|0)+1;
+ if(!c.influence[me.code])
+  c.influence[me.code]={name:me.name,pts:0,week:wk};
+ else c.influence[me.code].name=me.name;
+ sl38Push(me.name+' håller tronen i finalen');
+ msg('👑 Final: du håller tronringen! '
+  +c.finalPts[me.code]+' finalpoäng.');
+}catch(e){}},1000);
+function sl40Board(body,btn,info){
+ const c=sl38Get(),me=sl40Identity();
+ info(body,'👑 Maktkampen: inflytande hela veckan (uppdrag, '
+  +'handel, förråd, medicin) + stor final söndag 20:00–21:00 '
+  +'vid tronen. Max 3 veckor i rad på tronen.');
+ info(body,c.ruler
+  ?('Styr kolonin: '+c.ruler.name+' (vecka '+(c.ruler.weeks|0)
+    +'/3) — porten, 10% skatt på handeln, bästa sovplatserna, '
+    +'gratis verkstad.')
+  :'Ingen styr kolonin ännu. Vinn veckan och finalen!');
+ info(body,sl40FinalActive()
+  ?'🔥 FINALEN PÅGÅR NU: stå i tronringen, rivaler blockerar.'
+  :'Final: söndag 20:00–21:00. Stå i tronringen för poäng.');
+ const rows=sl40Standings();
+ info(body,'Ställning '+sl40WeekKey()+':');
+ if(!rows.length)info(body,'· Inga poäng ännu — gör uppdrag!');
+ for(const r of rows.slice(0,8))
+  info(body,'· '+r.name+': '+r.total+' (inflytande '+r.inf
+   +' + final '+r.fin+'×2)'
+   +(r.code===me.code?' ← du/ditt lag':''));
+ if(sl40Ruling()){
+  info(body,'Du styr: porten är '+(c.gate.open?'öppen':'stängd')
+   +', läge: '+(c.gate.mode==='lag'
+     ?'bara tillåtna lag släpps in':'alla släpps in')+'.');
+  btn(body,c.gate.mode==='lag'
+   ?'🚪 Släpp in alla lag':'🚪 Bara tillåtna lag i porten',()=>{
+    c.gate.mode=c.gate.mode==='lag'?'alla':'lag';
+    sl38Push(me.name+' ändrade portläget');sl38Render()});
+  const taxTotal=Object.values(c.tax).reduce((a,b)=>a+(b|0),0);
+  btn(body,'💰 Ta ut skatten ur förrådet ('+taxTotal+' saker)',()=>{
+   let got=0;for(const k in c.tax){
+    const n=c.tax[k]|0;if(n>0){
+     SL2[sl38Counter(k)]=(SL2[sl38Counter(k)]|0)+n;
+     c.tax[k]=0;got+=n}}
+   sl38Push(me.name+' tog ut skatten ('+got+' saker)');
+   msg('💰 Skatt uttagen: '+got+' saker.');saveSL();drawHUD();
+   sl38Render()},taxTotal<=0);
+ }else if(c.ruler){
+  info(body,'Förhandla: betala 3 material för porttillstånd '
+   +'och skydd, eller vinn finalen på söndag.');
+  btn(body,'🤝 Förhandla: 3 material → porttillstånd',()=>{
+   if((SL2.mat|0)<3){msg('Du behöver 3 material.');return}
+   SL2.mat-=3;c.tax.mat=(c.tax.mat|0)+3;
+   c.gate.allow=c.gate.allow||{};c.gate.allow[me.code]=1;
+   sl38Push(me.name+' förhandlade porttillstånd (3 material)');
+   msg('🤝 Porttillstånd klart. Vakterna släpper in dig.');
+   saveSL();drawHUD();sl38Render()},(SL2.mat|0)<3);
+ }
+}
+window.SL40={week:sl40WeekKey,standings:sl40Standings,
+ ruling:sl40Ruling,taxRate:sl40TaxRate,gateAllowed:sl40GateAllowed,
+ addInfluence:sl40AddInfluence,finalActive:sl40FinalActive,
+ setFinalOverride:v=>{sl40FinalOverride=v;return sl40FinalActive()},
+ crown:sl40Crown,checkCrown:sl40CheckCrown,
+ state:()=>({ruler:sl38Get().ruler,standings:sl40Standings(),
+  final:sl40FinalActive(),me:sl40Identity(),ruling:sl40Ruling()})};
 
 })();
