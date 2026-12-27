@@ -10827,4 +10827,150 @@ window.SL34={sneak:()=>sl34Sneak,toggle:sl34Toggle,
  detectR:m=>Math.round(sl34DetectR(m)),quality:sl34Quality,
  facing:sl34Facing};
 
+
+/* ================= v35: REN MITTEN (Robin: för mycket text mitt på skärmen) =================
+   Regel: mitten av skärmen är ren under spel. Bara livsviktig varning
+   (grepp/block + död) syns centralt, kort. Allt annat är en liten
+   halvtransparent rad uppe vänster under staplarna, kort text, tonar
+   bort snabbt, en i taget (v33-kön kvar). Skadesiffror små vid
+   träffen, ord-popupar (KÄKEN LOSSNADE/MISS/Knuff m.fl.) bort,
+   eget namn över huvudet bort, interact-knappen vid attackknappen. */
+try{
+ const st35=document.createElement('style');st35.id='sl35Css';
+ st35.textContent=
+  /* meddelanden/inbrott/plundring: liten rad uppe vänster under staplarna */
+  '#msg,#slBreachWarn,#slRaidWarn{position:fixed!important;'
+  +'left:max(8px,env(safe-area-inset-left))!important;right:auto!important;'
+  +'transform:none!important;text-align:left!important;'
+  +'top:calc(max(6px,env(safe-area-inset-top)) + 114px)!important;'
+  +'max-width:min(52vw,250px)!important;width:auto!important;'
+  +'white-space:normal!important;overflow-wrap:anywhere!important;'
+  +'font:600 11px/1.35 system-ui!important;letter-spacing:0!important;'
+  +'background:rgba(10,12,10,.45)!important;border:1px solid rgba(255,255,255,.14)!important;'
+  +'color:rgba(240,238,230,.92)!important;border-radius:8px!important;'
+  +'padding:4px 8px!important;box-shadow:none!important;z-index:46!important}'
+  +'#slBreachWarn,#slRaidWarn{border-color:rgba(255,90,77,.55)!important;'
+  +'background:rgba(50,10,8,.5)!important;color:rgba(255,217,210,.95)!important}'
+  /* grepp = livsviktigt: centralt men kort och litet */
+  +'#slGrab{position:fixed!important;left:50%!important;transform:translateX(-50%)!important;'
+  +'top:16%!important;font:800 14px system-ui!important;'
+  +'padding:4px 14px!important;border-radius:999px!important;white-space:nowrap!important;z-index:47!important}'
+  /* tutorial-rutan ur mitten, liten uppe vänster */
+  +'#tut{left:max(8px,env(safe-area-inset-left))!important;transform:none!important;'
+  +'top:calc(max(6px,env(safe-area-inset-top)) + 204px)!important;'
+  +'max-width:min(52vw,250px)!important;font-size:11px!important;'
+  +'background:rgba(10,12,10,.55)!important;border-color:rgba(255,255,255,.2)!important}'
+  /* interact-knappen vid attackknappen nere höger, inte mitt på skärmen */
+  +'#act{left:auto!important;right:104px!important;transform:none!important;'
+  +'bottom:calc(max(6px,env(safe-area-inset-bottom)) + 30px)!important;'
+  +'min-height:34px!important;padding:0 12px!important;font-size:12px!important;'
+  +'max-width:36vw!important;background:rgba(14,16,12,.6)!important;'
+  +'border-color:rgba(255,255,255,.3)!important;box-shadow:none!important}'
+  /* väska-hinten ur mitten */
+  +'#slBagHint{left:10px!important;transform:none!important;text-align:left!important}'
+  +'#sl34Sneak{bottom:156px!important}'
+  /* chatten diskretare */
+  +'.chw{opacity:.7!important}';
+ document.head.append(st35);
+}catch(e){}
+/* --- msg: kort text, snabbt bort, inga upprepningar --- */
+let sl35MsgSeen={};
+function sl35Short(s){
+ s=String(s||'').trim();
+ if(/^Plundring 20:00/.test(s))return s; /* klock-trycket = beställd info */
+ if(s.length<=96)return s;
+ const cut=s.slice(0,96);
+ const dot=Math.max(cut.lastIndexOf('. '),cut.lastIndexOf(' — '),cut.lastIndexOf(' · '));
+ return (dot>40?cut.slice(0,dot+1):cut.trim())+' …';
+}
+try{const _msg35=msg;msg=function(s){
+ const raw=String(s||'');
+ const now=Date.now();
+ /* samma meddelande igen inom 9 s = tyst (stridsspam) */
+ if(sl35MsgSeen[raw]&&now-sl35MsgSeen[raw]<9000)return;
+ sl35MsgSeen[raw]=now;
+ _msg35(sl35Short(raw));
+ /* kortare visning: max ~1,7 s, kön dräneras snabbt */
+ try{
+  if(typeof msgCur!=='undefined'&&msgCur){
+   msgCur.d=Math.min(msgCur.d||1700,1700);
+   const left=msgCur.d-(performance.now()-msgCur.t0);
+   if(left>0&&typeof msgShow==='function'){
+    clearTimeout(msgT);msgT=setTimeout(msgShow,left)}
+  }
+  if(typeof msgQ!=='undefined')
+   for(const q of msgQ)q.d=Math.min(q.d||1500,1500);
+ }catch(e){}
+}}catch(e){}
+/* grepptexten kortas centralt (sätts på flera ställen) */
+setInterval(()=>{
+ try{
+  const ge=hudEl?hudEl.querySelector('#slGrab'):null;
+  if(ge&&ge.textContent.length>22)
+   ge.textContent=/kluster/i.test(ge.textContent)
+    ?'⚠️ GREPPAD — BLOCK!':'⚠️ Tryck BLOCK!';
+  /* msg-raden under varningsraden om den syns, annars direkt under staplarna */
+  const m=document.getElementById('msg');
+  if(m&&m.classList.contains('on')){
+   const w=document.getElementById('slWarn');
+   const wOn=w&&w.style.display!=='none'&&w.textContent.trim();
+   m.style.setProperty('top',wOn
+    ?(118+w.getBoundingClientRect().height+4)+'px':'114px','important');
+  }
+ }catch(e){}
+},150);
+/* --- popupar: siffror små vid träffen, ord bort --- */
+try{
+ const _push35=txt.push.bind(txt);
+ txt.push=function(o){
+  try{
+   if(o&&o.s!=null){
+    const s=String(o.s);
+    if(s==='🤫 Attack = tyst avslut'){sl35Hint('🤫 Attack = tyst avslut');return txt.length}
+    if(/^[+-]?\d+(?:!| HP)?$/.test(s)){
+     o.sm=Math.min(o.sm||1,.62);          /* ~12 px, kritisk ~15 px */
+     o.t=Math.min(o.t||1,.8);             /* tonar bort snabbare */
+    }else return txt.length;              /* ord/label/loot-popupar bort */
+   }
+  }catch(e){}
+  return _push35(o);
+ };
+}catch(e){}
+/* liten hint vid attackknappen (interact-hints hör hemma där) */
+let sl35HintT=0;
+function sl35Hint(s){
+ let el=document.getElementById('sl35Hint');
+ if(!el){
+  el=document.createElement('div');el.id='sl35Hint';
+  el.style.cssText='position:fixed;right:104px;'
+   +'bottom:calc(max(6px,env(safe-area-inset-bottom)) + 74px);z-index:46;'
+   +'pointer-events:none;padding:3px 9px;border-radius:999px;'
+   +'border:1px solid rgba(190,220,255,.4);background:rgba(10,14,18,.5);'
+   +'color:rgba(220,238,255,.94);font:700 11px system-ui;white-space:nowrap;'
+   +'transition:opacity .5s ease';
+  document.body.append(el);
+ }
+ el.textContent=s;el.style.opacity='1';el.style.display='block';
+ sl35HintT=Date.now();
+}
+setInterval(()=>{
+ const el=document.getElementById('sl35Hint');
+ if(el&&el.style.display!=='none'&&Date.now()-sl35HintT>2400)
+  el.style.opacity='0';
+},300);
+/* --- namn i världen: eget namn/klan bort, andras + skyltar mindre --- */
+try{const _tag35=tag;tag=function(x,y,name,col,hp,font){
+ try{
+  const n=String(name||'');
+  if(hero&&hero.name&&(n===hero.name||n.indexOf(hero.name+' ·')===0))
+   return;                                   /* eget namn behövs inte */
+  if(hero&&hero.guild&&n==='<'+hero.guild.n+'>')return;
+  if(font)font=font.replace(/(\d+(?:\.\d+)?)px/,
+   (m,v)=>Math.max(10,Math.round(+v*.75))+'px');
+  else font='600 11px "Alegreya Sans",sans-serif';
+ }catch(e){}
+ return _tag35(x,y,name,col,hp,font);
+}}catch(e){}
+window.SL35={short:sl35Short,hint:sl35Hint};
+
 })();

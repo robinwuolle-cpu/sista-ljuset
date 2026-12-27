@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 34,
- "version": 34,
- "label": "v34 — smyga hukad, tyst avslut bakifrån",
- "note": "SMYGA (Robin godkande 2026-12-27). Hukad smyggang: touch-knapp Smyg nere vanster, L3 pa handkontroll, C pa tangentbord. Langsammare gang (x0,42), hukad figur i 18 vinklar synlig for andra (lk.slSneak), ljudmataren nara noll. Zombies synradie mot smygande: framfor ansiktet nara upptacks man (90-120 px), sidan ~68 px dag, bakifran bara ~42 px, morker/dimma krymper ytterligare, tand ficklampa avslöjar. Panik och tung vaska forsamrar smygandet. Tyst avslut: attack bakom omedveten zombie (ej kluster) med narstridsvapen = dod direkt, lite ljud under gransen, blod, smygandet fortsatter. Vanligt slag/skott bryter smygandet. Smyga forbi grupp gar med avstand bakom/sidan."
+ "v": 35,
+ "version": 35,
+ "label": "v35 — ren mitten, text uppe vänster",
+ "note": "REN MITTEN (Robin: for mycket text mitt pa skarmen). Meddelanden/inbrott/plundring = liten halvtransparent rad uppe vanster under staplarna, kort text (max ~96 tecken), max ~1,7 s, en i taget, upprepningar tysta i 9 s. Bara grepp/block (kort: Tryck BLOCK!) och dod syns centralt. Skadesiffror sma vid traff (~12 px, kritisk ~15) och tonar snabbt; ord-popupar (KAKEN LOSSNADE/MISS/Knuff/loot) bort. Eget namn/klan over huvudet bort, andras namn och varldsskyltar mindre. Interact-knappen vid attackknappen nere hoger, tyst-avslut-hint liten vid attackknappen, tutorial/vaska-hint ur mitten, chatten diskretare."
 }

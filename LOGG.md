@@ -1,3 +1,12 @@
+## v35 — 2026-12-27 (Muse/Baxter) · REN MITTEN — text uppe vänster
+- Robin: för mycket text mitt på skärmen. Regel: mitten ren under spel, bara livsviktig varning (grepp/block + död) centralt och kort.
+- FLYTTAT: alla msg-meddelanden (213 anrop), inbrottsvarning och plundringsvarning från mitten uppe (top 15%/centrerade) till liten halvtransparent rad uppe vänster under staplarna (11 px, max 250 px bred, under varningsraden om den syns). Tutorial-rutan och väska-hinten ur mitten till vänster. Interact-knappen (#act) från mitten nere till vid attackknappen nere höger. Tyst-avslut-hinten från popup i världen till liten pill vid attackknappen.
+- KORTAT: msg-text max ~96 tecken (klipps vid mening/·/—), visning max ~1,7 s, samma meddelande tyst i 9 s (stridsspam), en i taget (v33-kön). Grepptexten kort: "⚠️ Tryck BLOCK!" / "⚠️ GREPPAD — BLOCK!" centralt. Klock-tryckets info undantagen från klippning (beställd info, radbryts vänster).
+- BORT: ord-popupar i världen (KÄKEN LOSSNADE/ARMEN AV/MISS/Knuff/HUVUDTRÄFF/KNOCKAD/loot +1 m.fl. via txt.push-filter), eget namn + klan över huvudet. Skadesiffror kvar små vid träffen (~12 px, kritisk ~15, tonar snabbare). Andras namn och världsskyltar (Verkstaden/regntunna m.fl.) ~25% mindre. Chatten diskretare (opacity .7). Smyg-knappen lite ner så msg-raden inte överlappar den.
+- Test headless mobil 844×390, FAILS [], inga pageerrors: msg left 8/top 114/right 258/font 11/kort, dubbletter ingen kö, ord-popupar filtrerade (bara '24'/'-14 HP' kvar sm 0,62), inga ord-popupar efter 4 slag, grepp "⚠️ Tryck BLOCK!" left 50%, tyst-avslut-hint nere höger (left 597/top 287) ingen pop i världen, interact left 602/top 320, jeep-grupp msg vänster kort ingen grepptext. Skärmbilder i ~/workspace/sista-ljuset-v35/.
+- Obevisat: Robins iPhone-känsla (om något viktigt nu missas uppe vänster), riktig multiplayer (andras namn mindre — mockad väg).
+- Filer: js/sista-ljuset.js (v35-sektion), js/10-v11.js (BUILD 35), index.html (?v=35), version.json, LOGG.md. Inga Firebase-regler, Spark.
+
 ## v34 — 2026-12-27 (Muse/Baxter) · SMYGA hukad + tyst avslut bakifrån
 - Robin godkände 2026-12-27 ("Bygg smyga nu"): hukad smyggång där zombies ser sämre bakifrån/mörker, smyga förbi grupp och tyst avslut bakifrån.
 - KONTROLLER: touch-knapp "🧎 Smyg"/"🤫 Smyger" nere vänster ovanför ficklampan, L3 på handkontroll, C på tangentbord. Hint "🤫 Attack = tyst avslut" visas när man står bakom en omedveten zombie inom räckvidd.
