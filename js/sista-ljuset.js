@@ -17,7 +17,7 @@ try{const r=localStorage.getItem(SL_KEY);if(r)SL2=Object.assign(SL2,JSON.parse(r
   SL2.hunger=p.hunger??82;SL2.thirst=p.thirst??76;SL2.food=p.food||0;SL2.water=p.water||0;
   SL2.med=p.med||0;SL2.mat=p.mat||0;SL2.book=p.book||0;SL2.skill=p.skill||1;SL2.barr=p.barr||0}}}catch(e){}
 SL2.store=Object.assign({food:0,water:0,med:0,mat:0},SL2.store||{});
-SL2.weapon=Object.assign({k:'hander',dur:100},SL2.weapon||{});SL2.arrows=SL2.arrows||0;SL2.cloth=SL2.cloth||0;
+SL2.weapon=Object.assign({k:'hander',dur:100},SL2.weapon||{});SL2.arrows=SL2.arrows||0;SL2.arrowsWood=SL2.arrowsWood||0; /* v58 träpilar */SL2.cloth=SL2.cloth||0;
 const saveSL=()=>{try{localStorage.setItem(SL_KEY,JSON.stringify(SL2))}catch(e){}};
 window.SL2=SL2;
 const START={x:34.5,y:176.5};
@@ -327,7 +327,7 @@ try{const _die=die;die=function(pvp){
   if(!Array.isArray(SL2.corpses))SL2.corpses=[];
   const corpse={z:Z?Z.z:'lindbyn',x:P.x,y:P.y,t:Date.now(),own:1,
    items:{food:SL2.food||0,water:SL2.water||0,med:SL2.med||0,mat:SL2.mat||0,
-    book:SL2.book||0,ammo:SL2.ammo||0,arrows:SL2.arrows||0,cloth:SL2.cloth||0,bandage:SL2.bandage||0,stick:SL2.stick||0,stone:SL2.stone||0,
+    book:SL2.book||0,ammo:SL2.ammo||0,arrows:SL2.arrows||0,arrowsWood:SL2.arrowsWood||0,cloth:SL2.cloth||0,bandage:SL2.bandage||0,stick:SL2.stick||0,stone:SL2.stone||0,
     fuelCan:SL2.fuelCan||0,torch:SL2.torch||0,battery:SL2.battery||0},
    weapon:SL2.weapon&&SL2.weapon.k!=='hander'?{k:SL2.weapon.k,dur:SL2.weapon.dur}:null,
    bag:(hero&&hero.bag)?hero.bag.splice(0):[]};
@@ -335,7 +335,7 @@ try{const _die=die;die=function(pvp){
   try{if(hero&&hero.eq&&hero.eq.vapen&&hero.eq.vapen.slW){
    corpse.bag.push(hero.eq.vapen);hero.eq.vapen=null;SL2.eqW=null;
    SL2.weapons=SL2.weapons.filter(x=>x.id!==corpse.bag[corpse.bag.length-1].id)}}catch(e){}
-  SL2.food=0;SL2.water=0;SL2.med=0;SL2.mat=0;SL2.book=0;SL2.ammo=0;SL2.arrows=0;
+  SL2.food=0;SL2.water=0;SL2.med=0;SL2.mat=0;SL2.book=0;SL2.ammo=0;SL2.arrows=0;SL2.arrowsWood=0;
   SL2.cloth=0;SL2.fuelCan=0;SL2.torch=0;SL2.battery=0;SL2.torchOn=0;SL2.bandage=0;SL2.stick=0;SL2.stone=0;SL2.wounds=0;SL2.weapon={k:'hander',dur:100};
   SL2.skill=1;SL2.inf=0; /* v19: död = inte infekterad */
   const partyAlive=!!(P.party&&P.party.mem&&P.party.mem.length>1);
@@ -525,20 +525,21 @@ try{const _atk=attack;attack=function(tg){
   const w=SLWEAPONS[SL2.weapon.k]||SLWEAPONS.hander;
   const know=1+Math.min(.4,(SL2.skill-1)*.04);
   if(w.ammo){
-   const have=w.ammo==='arrows'?SL2.arrows:SL2.ammo;
+   const have=w.ammo==='arrows'?((SL2.arrows||0)+(SL2.arrowsWood||0)):SL2.ammo;
    if(have<=0){msg('Ingen '+(w.ammo==='arrows'?'pil':'ammunition')+' kvar — '+w.n+' är tyst nu. Ammo kommer nästan aldrig tillbaka i Älvudden.');
     P.cd=.4;return}
-   if(w.ammo==='arrows')SL2.arrows--;else SL2.ammo--;
+   let slKind58='sten';
+   if(w.ammo==='arrows'){if((SL2.arrowsWood||0)>0){SL2.arrowsWood--;slKind58='tra'}else SL2.arrows--}else SL2.ammo--;
    /* v21: skott går åt aim-linjens håll, aldrig auto-träff närmaste */
    const ang21=(window.SLAim&&window.SLAim.on)?window.SLAim.ang:(aim(w.rng),P.face);
    P.face=ang21;P.lock=.35;
    P.cd=w.cd;P.swing=.25;P.swc++;actBreak();
-   const D=dmgNow()*w.dmg*know*(window.SLweakMul||1);
+   const D=dmgNow()*w.dmg*know*(window.SLweakMul||1)*(slKind58==='tra'?.55:1); /* v58 träpil 55%, stenpil 100% */
    const n=w.pellets||1;
    for(let i=0;i<n;i++){shoot(ang21+(n>1?(i-(n-1)/2)*.09:0),w.shot,D,'#ffd97a','#ff8a2e');
     const s21=shots[shots.length-1];
     if(s21){s21.l=w.rng/(w.shot==='pil'?640:560);s21.slWep=SL2.weapon.k;
-     if(w.ammo==='arrows')s21.slArrow=1}}
+     if(w.ammo==='arrows'){s21.slArrow=1;s21.slArrowKind=slKind58}}}
    try{if(w.ammo==='arrows'&&window.SLbowSound)window.SLbowSound()}catch(e){}
    slNoise(w.noise);slWear(w);drawHUD();return;
   }
@@ -2085,7 +2086,7 @@ function slAtkBtnSync(){
     try{b.innerHTML=atkSVG;b.setAttribute('aria-label','Attack');
      b.title='Attack'}catch(e){try{updAtkBtn()}catch(_){}}}return}
   const sig=k+'|'+Math.round(SL2.weapon.dur)
-   +(w.ammo==='arrows'?'|'+SL2.arrows:w.ammo==='ammo'?'|'+SL2.ammo:'');
+   +(w.ammo==='arrows'?'|'+((SL2.arrows||0)+(SL2.arrowsWood||0))+'|'+(SL2.arrowsWood||0):w.ammo==='ammo'?'|'+SL2.ammo:'');
   if(b.dataset.slWep===sig&&b.querySelector('canvas'))return;
   b.dataset.slWep=sig;
   const eqIt=hero&&hero.eq&&hero.eq.vapen;
@@ -2096,7 +2097,7 @@ function slAtkBtnSync(){
   b.replaceChildren(icEl,
    Object.assign(document.createElement('span'),
     {className:'al',textContent:Math.round(SL2.weapon.dur)+'%'
-     +(w.ammo==='arrows'?' · '+SL2.arrows+' pilar'
+     +(w.ammo==='arrows'?' · '+((SL2.arrows||0)+(SL2.arrowsWood||0))+' pilar'
       :w.ammo==='ammo'?' · '+SL2.ammo+' ammo':'')}));
   b.setAttribute('aria-label','Attack med '+w.n);
   b.title=w.n+' · skick '+Math.round(SL2.weapon.dur)+'%';
@@ -2355,21 +2356,22 @@ const SLITEMS={
  bandage:{n:'Bandage',icon:'🩹',use:'Bandagera',d:'Stoppar BLÖDNING från rivsår — hjälper inte mot infektion'},
  fuel:{n:'Bensindunk',icon:'⛽',use:'Fyll bensin',d:'Fyll jeepen vid bilen'},
  ammo:{n:'Ammunition',icon:'🔸',use:'',d:'Till pistol, hagelgevär och gevär'},
- arrows:{n:'Pilar',icon:'🏹',use:'',d:'Till pilbåge och armborst'},
+ arrows:{n:'Stenpilar',icon:'🏹',use:'',d:'Pilbåge/armborst · skada 100% (sten ger extra skada)'},
+ arrowsWood:{n:'Träpilar',icon:'🏹',use:'',d:'Pilbåge/armborst · skada 55% · craftas av bara pinne'},
  mat:{n:'Material',icon:'🧱',use:'',d:'Barrikader och reparationer'},
  book:{n:'Bok',icon:'📖',use:'Läs',d:'Kunskap — vapen slits långsammare'},
  cloth:{n:'Tjocka kläder',icon:'🧥',use:'Ta på/av',d:'Mindre bettrisk och skada'},
- stick:{n:'Pinnar',icon:'🪵',use:'',d:'Crafta pilar: 1 pinne + 1 sten = 2 pilar'},
- stone:{n:'Sten',icon:'🪨',use:'',d:'Crafta pilar: 1 pinne + 1 sten = 2 pilar'}};
+ stick:{n:'Pinnar',icon:'🪵',use:'',d:'1 pinne = 2 träpilar (55% skada) · 1 pinne + 1 sten = 2 stenpilar (100%)'},
+ stone:{n:'Sten',icon:'🪨',use:'',d:'1 pinne + 1 sten = 2 stenpilar (100% skada)'}};
 const SLITEM_COUNTER={food:'food',water:'water',med:'med',bandage:'bandage',fuel:'fuelCan',
- ammo:'ammo',arrows:'arrows',mat:'mat',book:'book',cloth:'cloth',stick:'stick',stone:'stone'};
+ ammo:'ammo',arrows:'arrows',arrowsWood:'arrowsWood',mat:'mat',book:'book',cloth:'cloth',stick:'stick',stone:'stone'};
 /* v17: loot-items är riktiga Mörkervalv-items (giltig plats/bas så de
    överlever fixItem/sparning) med kodritad ikon i samma stil överallt —
    väska, loot-ruta och världen. Inga stora emoji-föremål. */
 const SLITEM_SLOT={food:'ring',water:'ring',med:'ring',bandage:'ring',fuel:'ring',
- ammo:'ring',arrows:'ring',mat:'ring',book:'ring',cloth:'rustning',stick:'ring',stone:'ring'};
+ ammo:'ring',arrows:'ring',arrowsWood:'ring',mat:'ring',book:'ring',cloth:'rustning',stick:'ring',stone:'ring'};
 const SLITEM_BASE={food:'Amulett',water:'Amulett',med:'Amulett',bandage:'Amulett',fuel:'Amulett',
- ammo:'Amulett',arrows:'Amulett',mat:'Amulett',book:'Amulett',stick:'Amulett',stone:'Amulett',
+ ammo:'Amulett',arrows:'Amulett',arrowsWood:'Amulett',mat:'Amulett',book:'Amulett',stick:'Amulett',stone:'Amulett',
  cloth:'Läderrustning'};
 function slDrawThing(q,kind){
  const OL='#140b06';q.lineJoin='round';q.lineCap='round';
@@ -2400,7 +2402,7 @@ function slDrawThing(q,kind){
  else if(kind==='ammo'){R(-19,-2,38,20,'#4a5232',3);R(-19,-8,38,8,'#39402a',3);
   for(const x of[-11,0,11]){P([[x-3.4,-8],[x,-20],[x+3.4,-8]],'#c9a86a',1.8);
    q.fillStyle='#8a6a34';q.fillRect(x-3.4,-11,6.8,4)}}
- else if(kind==='arrows'){for(const x of[-9,0,9]){
+ else if(kind==='arrows'||kind==='arrowsWood'){for(const x of[-9,0,9]){
    L(x,18,x,-14,'#c9a86a',3.4);P([[x-4,-13],[x,-22],[x+4,-13]],'#c8d2dc',1.6);
    P([[x,10],[x-7,18],[x,15]],'#c22a3a',1.4);P([[x,10],[x+7,18],[x,15]],'#e8e0cc',1.4)}}
  else if(kind==='mat'){q.save();q.rotate(-.14);R(-24,-6,48,10,'#a87a48',2);
@@ -2624,7 +2626,7 @@ function slLootRows(){
   }
  }else if(slLootCtx.kind==='corpse'){
   const c=slLootCtx.c;
-  for(const k of['food','water','med','bandage','mat','book','ammo','arrows','fuelCan','cloth','stick','stone']){
+  for(const k of['food','water','med','bandage','mat','book','ammo','arrows','arrowsWood','fuelCan','cloth','stick','stone']){
    if(c.items[k]>0){
     const key=k==='fuelCan'?'fuel':k,def=SLITEMS[key];
     rows.push({kind:key,n:def.n,sub:'×'+c.items[k]+' · '+def.d,
@@ -5281,7 +5283,7 @@ function slStickIn21(target,isPeer){
    if(!s.slArrow||s.slStuck)continue;
    if(Math.hypot(target.x-s.x,target.y-12-s.y)<(target.r||16)+42){
     s.slStuck=1;
-    const rec={a:s.a,t0:Date.now(),
+    const rec={a:s.a,kind:s.slArrowKind||'sten',t0:Date.now(),
      dx:s.x-target.x,dy:(s.y)-(target.y-26)-16,x:s.x,y:s.y-16};
     if(isPeer)rec.peer=target;else rec.mob=target;
     slStuckArrows.push(rec);
@@ -5302,7 +5304,7 @@ setInterval(()=>{
   if(typeof shots==='undefined')return;
   const alive=new Set(shots);
   for(const s of shots)if(s.slArrow&&!s.slStuck)
-   slArrowTrack21.set(s,{x:s.x,y:s.y,a:s.a});
+   slArrowTrack21.set(s,{x:s.x,y:s.y,a:s.a,kind:s.slArrowKind||'sten'});
   for(const[s,last]of[...slArrowTrack21]){
    if(alive.has(s))continue;
    slArrowTrack21.delete(s);
@@ -5313,7 +5315,7 @@ setInterval(()=>{
     try{slNoiseBurst(.08,2400,'bandpass',.1,900)}catch(e){}
     continue;
    }
-   slStuckArrows.push({x:last.x,y:last.y,a:last.a,t0:Date.now(),wall});
+   slStuckArrows.push({x:last.x,y:last.y,a:last.a,kind:last.kind||'sten',t0:Date.now(),wall});
    if(slStuckArrows.length>60)slStuckArrows.shift();
    slArrowStickSound21();
   }
@@ -5335,9 +5337,9 @@ try{const _fa21=findAct;findAct=function(){
    if(best)return{k:'sl',l:'Plocka upp pil',f:()=>{
     const i=slStuckArrows.indexOf(best);
     if(i>=0)slStuckArrows.splice(i,1);
-    SL2.arrows=(SL2.arrows||0)+1;
+    if(best.kind==='tra')SL2.arrowsWood=(SL2.arrowsWood||0)+1;else SL2.arrows=(SL2.arrows||0)+1;
     try{slNoiseBurst(.06,1200,'bandpass',.07,1800)}catch(e){}
-    msg('🏹 Pil tillbaka i väskan ('+SL2.arrows+' pilar).');
+    msg('🏹 '+(best.kind==='tra'?'Träpil':'Stenpil')+' tillbaka i väskan (trä '+(SL2.arrowsWood||0)+' · sten '+(SL2.arrows||0)+').');
     try{slItemSync()}catch(e){}
     saveSL();drawHUD();slAtkBtnSync();
    }};
@@ -5455,7 +5457,7 @@ const slFin=(v,f)=>{v=+v;return Number.isFinite(v)?v:f};
 let slDmgMsgT=0;window.SLlastBlocked=null;window.SLlastDmg=null;
 function slSanitize22(){
  try{
-  for(const k of['hunger','thirst','inf','stam','skill','food','water','med','mat','book','ammo','arrows','cloth','fuelCan','barr'])
+  for(const k of['hunger','thirst','inf','stam','skill','food','water','med','mat','book','ammo','arrows','arrowsWood','cloth','fuelCan','barr'])
    if(SL2[k]!=null)SL2[k]=Math.max(0,Math.min(k==='hunger'||k==='thirst'||k==='inf'||k==='stam'?100:9999,slFin(SL2[k],k==='hunger'||k==='thirst'||k==='stam'?60:0)));
   if(Array.isArray(SL2.jeeps))for(const j of SL2.jeeps){j.fuel=Math.max(0,Math.min(100,slFin(j.fuel,35)));j.hp=Math.max(0,Math.min(100,slFin(j.hp,100)));j.x=slFin(j.x,START.x*T);j.y=slFin(j.y,START.y*T);j.a=slFin(j.a,0)}
   if(typeof S!=='undefined'&&S){S.mhp=120;S.mmp=0;S.dmg=10;S.def=0;S.res=0}
@@ -5611,7 +5613,7 @@ try{const _fa24=findAct;findAct=function(){
   if(!SL2.lootTaken[id]||Date.now()-SL2.lootTaken[id]>600e3)
    return{k:'sl',l:'Plocka sten vid älvstranden',f:()=>{
     SL2.lootTaken[id]=Date.now();SL2.stone+=2;
-    msg('🪨 Sten ×2 ('+SL2.stone+'). Crafta pilar i väskan: 1 pinne + 1 sten = 2 pilar.');
+    msg('🪨 Sten ×2 ('+SL2.stone+'). Crafta i väskan: 1 pinne = 2 träpilar (55% skada), + sten = stenpilar (100%).');
     try{snd('coin')}catch(e){}saveSL();drawHUD()}}}}catch(e){}
  const prev=_fa24.apply(this,arguments);
  try{
@@ -5624,28 +5626,33 @@ try{const _fa24=findAct;findAct=function(){
      if(!SL2.lootTaken[id]||Date.now()-SL2.lootTaken[id]>600e3)
       return{k:'sl',l:'Plocka pinnar vid trädet',f:()=>{
        SL2.lootTaken[id]=Date.now();SL2.stick+=2;
-       msg('🪵 Pinnar ×2 ('+SL2.stick+'). Crafta pilar i väskan: 1 pinne + 1 sten = 2 pilar.');
+       msg('🪵 Pinnar ×2 ('+SL2.stick+'). Crafta i väskan: 1 pinne = 2 träpilar (55% skada), + sten = stenpilar (100%).');
        try{snd('coin')}catch(e){}saveSL();drawHUD()}}}}
    if(slNearWater24()){
     const id='stone'+Math.round(P.x/T/4)+'_'+Math.round(P.y/T/4);
     if(!SL2.lootTaken[id]||Date.now()-SL2.lootTaken[id]>600e3)
      return{k:'sl',l:'Plocka sten vid älvstranden',f:()=>{
       SL2.lootTaken[id]=Date.now();SL2.stone+=2;
-      msg('🪨 Sten ×2 ('+SL2.stone+'). Crafta pilar i väskan: 1 pinne + 1 sten = 2 pilar.');
+      msg('🪨 Sten ×2 ('+SL2.stone+'). Crafta i väskan: 1 pinne = 2 träpilar (55% skada), + sten = stenpilar (100%).');
       try{snd('coin')}catch(e){}saveSL();drawHUD()}}}
   }
  }catch(e){}
  return prev}}catch(e){}
 /* crafta pilar: kunskap växer genom att göra, bok snabbar upp */
-function slCraftArrows(){
- if((SL2.stick||0)<1||(SL2.stone||0)<1){
-  msg('Crafta pilar behöver 1 pinne + 1 sten. Pinnar vid träd, sten vid älvstranden. (Har '
+function slCraftArrows(stone){
+ /* v58 Robin: pinnar räcker till pilar, sten ger ökad skada.
+    Bara pinne = träpilar 55% skada. Pinne+sten = stenpilar 100%. */
+ if((SL2.stick||0)<1||(stone&&(SL2.stone||0)<1)){
+  msg(stone?'Stenpilar behöver 1 pinne + 1 sten. Träpilar räcker med 1 pinne (55% skada).'
+   :'Träpilar behöver 1 pinne. Pinnar vid träd. (Har '
    +(SL2.stick||0)+' pinnar, '+(SL2.stone||0)+' sten)');return false}
- SL2.stick--;SL2.stone--;
+ SL2.stick--;if(stone)SL2.stone--;
  SL2.craftSkill=(SL2.craftSkill||0)+(SL2.book>0?.5:.25);
  const yld=SL2.craftSkill>=10?3:2;
- SL2.arrows=(SL2.arrows||0)+yld;
- msg('🏹 Du craftade '+yld+' pilar ('+SL2.arrows+' totalt). Kunskap '
+ if(stone)SL2.arrows=(SL2.arrows||0)+yld;
+ else SL2.arrowsWood=(SL2.arrowsWood||0)+yld;
+ msg('🏹 Du craftade '+yld+' '+(stone?'stenpilar (100% skada)':'träpilar (55% skada)')
+  +' (trä '+(SL2.arrowsWood||0)+' · sten '+(SL2.arrows||0)+'). Kunskap '
   +Math.min(10,Math.floor(SL2.craftSkill))+'/10'
   +(SL2.craftSkill>=10?' — mästerlig, 3 pilar per craft!':''));
  try{snd('coin')}catch(e){}
@@ -5677,7 +5684,7 @@ function slCraftBow(workshop,free){
  if(typeof sl26Gain==='function')sl26Gain('snick',.5);
  msg('🏹 Pilbåge craftad'+(workshop?' i vapenverkstaden':'')
   +' (skick '+dur+'%) — equipa den i väskan, pilar craftas '
-  +'1 pinne + 1 sten. Snickeri/pil-kunskap växer.');
+  +'1 pinne = träpilar, + sten = stenpilar med mer skada.');
  try{snd('coin')}catch(e){}
  dirty=1;try{slItemSync()}catch(e){}saveSL();drawHUD();
  try{if(typeof renderPnl==='function'
@@ -5692,22 +5699,27 @@ try{const _rp24=renderPnl;renderPnl=function(){
   if(pnlB.querySelector('#slCraftBag'))return r;
   const box=document.createElement('div');box.id='slCraftBag';
   box.style.cssText='margin:6px 0;padding:8px 10px;border:1px solid rgba(255,214,106,.5);border-radius:12px;background:rgba(24,18,8,.6);flex:none';
-  const can=(SL2.stick||0)>=1&&(SL2.stone||0)>=1;
+  const can=(SL2.stick||0)>=1;const canStone=can&&(SL2.stone||0)>=1;
   const h=document.createElement('h3');h.textContent='Crafting';
   h.style.cssText='margin:0 0 6px';box.append(h);
   const row=document.createElement('div');
   row.style.cssText='display:flex;align-items:center;gap:10px';
   const tx=document.createElement('div');tx.style.flex='1';
-  tx.innerHTML='<b>🏹 Pilar ×'+(SL2.craftSkill>=10?3:2)+'</b><br><small>Recept: 1 pinne + 1 sten'
-   +' · Har: 🪵 '+(SL2.stick||0)+' pinnar · 🪨 '+(SL2.stone||0)+' sten'
-   +' · Pilar: '+(SL2.arrows||0)+' · Kunskap '+Math.min(10,Math.floor(SL2.craftSkill||0))+'/10</small>';
+  tx.innerHTML='<b>🏹 Träpilar ×'+(SL2.craftSkill>=10?3:2)+' (55% skada)</b> · 1 pinne<br>'
+   +'<b>🏹 Stenpilar ×'+(SL2.craftSkill>=10?3:2)+' (100% skada)</b> · 1 pinne + 1 sten<br><small>Har: 🪵 '+(SL2.stick||0)+' pinnar · 🪨 '+(SL2.stone||0)+' sten'
+   +' · Träpilar: '+(SL2.arrowsWood||0)+' · Stenpilar: '+(SL2.arrows||0)+' · Kunskap '+Math.min(10,Math.floor(SL2.craftSkill||0))+'/10</small>';
   const btn=document.createElement('button');btn.type='button';
-  btn.textContent='Crafta pilar';
+  btn.textContent='Crafta träpilar';
   btn.style.cssText='min-height:48px;padding:0 18px;border:0;border-radius:10px;font-weight:800;font-size:15px;cursor:pointer;'
    +(can?'background:linear-gradient(#e8b34a,#b97f22);color:#241505'
         :'background:rgba(255,255,255,.14);color:#ffe9c4');
-  btn.onclick=e=>{e.stopPropagation();slCraftArrows()};
-  row.append(tx,btn);box.append(row);
+  btn.onclick=e=>{e.stopPropagation();slCraftArrows(false)};
+  const btn2=document.createElement('button');btn2.type='button';
+  btn2.textContent='Crafta stenpilar';
+  btn2.style.cssText=btn.style.cssText.replace(can?'linear-gradient(#e8b34a,#b97f22)':'rgba(255,255,255,.14)',
+   canStone?'linear-gradient(#e8b34a,#b97f22)':'rgba(255,255,255,.14)');
+  btn2.onclick=e=>{e.stopPropagation();slCraftArrows(true)};
+  row.append(tx,btn,btn2);box.append(row);
   const loot=pnlB.querySelector('#slLootBag');
   const wep=pnlB.querySelector('#slWepBag');
   if(loot)loot.before(box);else if(wep)wep.after(box);
@@ -7820,12 +7832,14 @@ function sl27RepairWeapon(){
  try{slAtkBtnSync()}catch(e){}
  return true;
 }
-function sl27CraftArrows4(){
- if((SL2.stick||0)<1||(SL2.stone||0)<1){
-  msg('Pilar i verkstaden kräver 1 pinne + 1 sten.');return false}
- SL2.stick--;SL2.stone--;SL2.arrows=(SL2.arrows||0)+4;
- msg('🏹 4 pilar craftade i vapenverkstaden (bättre verktyg, '
-  +'fler än för hand). Pilar: '+SL2.arrows+'.');
+function sl27CraftArrows4(stone){
+ if((SL2.stick||0)<1||(stone&&(SL2.stone||0)<1)){
+  msg(stone?'Stenpilar i verkstaden kräver 1 pinne + 1 sten.'
+   :'Träpilar i verkstaden kräver 1 pinne.');return false}
+ SL2.stick--;if(stone)SL2.stone--;
+ if(stone)SL2.arrows=(SL2.arrows||0)+4;else SL2.arrowsWood=(SL2.arrowsWood||0)+4;
+ msg('🏹 4 '+(stone?'stenpilar (100% skada)':'träpilar (55% skada)')
+  +' craftade i vapenverkstaden. Trä '+(SL2.arrowsWood||0)+' · sten '+(SL2.arrows||0)+'.');
  try{snd('coin')}catch(e){}
  if(typeof sl26Gain==='function')sl26Gain('snick',.3);
  slItemSync();saveSL();drawHUD();
@@ -7973,9 +7987,12 @@ try{const _rows27=slLootRows;slLootRows=function(){
    {weapon:'bage',n:'🏹 Crafta pilbåge',
     sub:'3 pinnar + 1 material (sträng) · skick 100% · tyst, pilar återanvänds · har pinnar '+(SL2.stick||0)+' · material '+(SL2.mat||0),
     take:()=>sl27CraftWeapon('bage')},
-   {kind:'arrows',n:'🏹 Crafta 4 pilar',
-    sub:'1 pinne + 1 sten · verkstaden ger fler än för hand (2)',
-    take:()=>sl27CraftArrows4()},
+   {kind:'arrowsWood',n:'🏹 Crafta 4 träpilar (55% skada)',
+    sub:'1 pinne · verkstaden ger fler än för hand (2) · har pinnar '+(SL2.stick||0),
+    take:()=>sl27CraftArrows4(false)},
+   {kind:'arrows',n:'🏹 Crafta 4 stenpilar (100% skada)',
+    sub:'1 pinne + 1 sten · sten ger ökad skada · har pinnar '+(SL2.stick||0)+' · sten '+(SL2.stone||0),
+    take:()=>sl27CraftArrows4(true)},
   ];
  }
  if(ctx&&ctx.kind==='med27'){
@@ -9113,7 +9130,7 @@ const SL28_CAT={
  mat:['food','water','safeWater','rawWater','cooked','rawFood','berry','mushroom','fish'],
  medicin:['med','bandage'],
  material:['mat','stick','stone','fuel','sheet','cloth','backpack'],
- vapenItems:['arrows','ammo']};
+ vapenItems:['arrowsWood','arrows','ammo']};
 function sl28BagCss(){
  if(document.querySelector('#sl28BagCss'))return;
  const st=document.createElement('style');st.id='sl28BagCss';
@@ -9242,11 +9259,17 @@ function sl28BagBuild(){
     :'Inget material — pinnar vid träd, sten vid älven, material i verkstad/industri.');
    for(const k of keys)sl28ItemRow(list,k);
   }else if(sl28BagTab==='crafting'){
+   sl28Row(list,slItemIconEl('arrowsWood',SL2.arrowsWood||0,42),
+    '🏹 Träpilar ×'+((SL2.craftSkill||0)>=10?3:2)+' · skada 55%',
+    'Recept: 1 pinne (räcker med pinnar) · Har 🪵 '+(SL2.stick||0)+' pinnar'
+     +' · Träpilar '+(SL2.arrowsWood||0)+' · används först, sparar stenpilarna',
+    'Crafta träpilar',()=>slCraftArrows(false),false,
+    !((SL2.stick||0)>=1));
    sl28Row(list,slItemIconEl('arrows',SL2.arrows||0,42),
-    '🏹 Pilar ×'+((SL2.craftSkill||0)>=10?3:2),
-    'Recept: 1 pinne + 1 sten · Har 🪵 '+(SL2.stick||0)+' pinnar · 🪨 '
-     +(SL2.stone||0)+' sten · Pilar '+(SL2.arrows||0),
-    'Crafta pilar',()=>slCraftArrows(),false,
+    '🏹 Stenpilar ×'+((SL2.craftSkill||0)>=10?3:2)+' · skada 100%',
+    'Recept: 1 pinne + 1 sten · sten ger ökad skada · Har 🪵 '+(SL2.stick||0)+' pinnar · 🪨 '
+     +(SL2.stone||0)+' sten · Stenpilar '+(SL2.arrows||0),
+    'Crafta stenpilar',()=>slCraftArrows(true),false,
     !((SL2.stick||0)>=1&&(SL2.stone||0)>=1));
    sl28Row(list,itemIconEl({n:'Pilbåge',b:'Båge',s:'vapen',slW:'bage',dur:85,r:0,lv:1},42),'🏹 Pilbåge',
     'Recept: 4 pinnar + 1 material (sträng) · skick 85% (verkstaden: 3 pinnar, 100%) · Har 🪵 '+(SL2.stick||0)+' pinnar · 🧱 '+(SL2.mat||0)+' material · pilar '+(SL2.arrows||0),
@@ -12137,10 +12160,16 @@ function sl38Render(){
   sl38Btn(body,'Crafta pilbåge — '+(free?'gratis':'3 pinnar + 1 material'),()=>{
     if(slCraftBow(true,free))sl38Render()},
    !free&&((SL2.stick|0)<3||(SL2.mat|0)<1));
-  sl38Btn(body,'Crafta 4 pilar — '+(free?'gratis':'1 pinne + 1 sten'),()=>{
+  sl38Btn(body,'Crafta 4 träpilar (55% skada) — '+(free?'gratis':'1 pinne'),()=>{
+    if(!free&&((SL2.stick|0)<1))return;
+    if(!free)SL2.stick--;
+    SL2.arrowsWood=(SL2.arrowsWood|0)+4;msg('🏹 4 träpilar craftade (55% skada).');
+    saveSL();drawHUD();sl38Render()},
+   !free&&((SL2.stick|0)<1));
+  sl38Btn(body,'Crafta 4 stenpilar (100% skada) — '+(free?'gratis':'1 pinne + 1 sten'),()=>{
     if(!free&&((SL2.stick|0)<1||(SL2.stone|0)<1))return;
     if(!free){SL2.stick--;SL2.stone--}
-    SL2.arrows=(SL2.arrows|0)+4;msg('🏹 4 pilar craftade.');
+    SL2.arrows=(SL2.arrows|0)+4;msg('🏹 4 stenpilar craftade (100% skada).');
     saveSL();drawHUD();sl38Render()},
    !free&&((SL2.stick|0)<1||(SL2.stone|0)<1));
  }else if(sl38View==='board'){

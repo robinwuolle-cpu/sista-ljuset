@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 57,
- "version": 57,
- "label": "v57 — Pilbåge headshot + zombie över bilen eller mosad i full fart",
- "note": "Robin: headshot pilbåge dödar på ett skott. Full fart mot zombie: mitt på fronten rullar den över bilen och överlever oftast knockad, hjullinjen mosas den under hjulen och dör."
+ "v": 58,
+ "version": 58,
+ "label": "v58 — Träpilar av bara pinnar (55% skada), stenpilar med sten (100%)",
+ "note": "Robin: skapa pilar räcker med pinnar, ökad damage med sten. Träpilar används först, headshot dödar oavsett piltyp."
 }
