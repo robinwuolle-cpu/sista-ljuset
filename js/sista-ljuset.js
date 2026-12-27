@@ -13305,7 +13305,9 @@ function sl44DrawHouse(i,tm){
     (gardin/barrikad = ingen insyn genom den öppningen). */
  const cones=inside?[]:sl59Cones(i);
  const reveal=inside||cones.length>0;
- if(!reveal)return;
+ /* v60: interiören bara inne/i konen; fönster/dörr/plankor nedan
+    ritas alltid så öppen dörr/barrikad syns utifrån utan insyn */
+ if(reveal){
  g.save();
  if(cones.length){
   g.beginPath();
@@ -13366,7 +13368,8 @@ function sl44DrawHouse(i,tm){
  g.fillStyle='rgba(232,220,192,.26)';
  g.fillRect(X,Y+Hd-10,Wd,10);g.fillRect(X,Y,10,Hd);
  g.fillRect(X+Wd-10,Y,10,Hd);
- g.restore(); /* v59: kon-klipp slut; fönster/dörr/plankor ritas alltid */
+ g.restore(); /* v59: kon-klipp slut */
+ } /* reveal slut; fönster/dörr/plankor ritas alltid */
  const e=sl27House(i);
  for(const win of H.wins){
   const wx=(win.tx+.5)*T,wy=(win.ty+.5)*T;
@@ -13829,8 +13832,9 @@ window.SL44={houses:()=>HOUSES.length,at:()=>sl44At(),
 /* ===== v59 · INGEN INSYN UTIFRÅN + TITTA GENOM FÖNSTER (Robin
    2026-12-27 skärmbild: interiören syntes utifrån) =====
    Ute: fasaden opakt, golv/möbler/loot/zombies/spelare inne dolda.
-   Står man vid ett fönster (eller öppen dörr) ser man in i ett
-   konformat synfält genom öppningen — bara konen, resten dolt.
+   Står man nära ett fönster (~1 ruta, v60) ser man in i ett
+   konformat synfält genom fönstret — bara konen, klippt till
+   interiören, resten dolt. Dörren ger ingen kon (v60).
    Gardin eller barrikad på öppningen = ingen insyn alls genom den.
    Inne: fasaden genomskinlig som förut (v44/v47). */
 function sl59Openings(i){
@@ -13841,13 +13845,34 @@ function sl59Openings(i){
   const side=win.key==='w1'?'vast':win.key==='w2'?'ost':'soder';
   out.push({x:(win.tx+.5)*T,y:(win.ty+.5)*T,side,key:win.key,half:17});
  }
- if(sl44Open(i)&&!((e.barr.door|0)>0)){    /* öppen, obarrikaderad dörr */
-  const d=sl44DoorPx(i);
-  out.push({x:d.x,y:d.y,side:'soder',key:'door',half:19});
+ /* v60 (Robin): dörren ger INGEN insynskon, bara fönster.
+    Öppen dörr visar bara dörröppningen som vanligt. */
+ return out;
+}
+/* klipp polygon mot rektangel (Sutherland-Hodgman) */
+function sl59ClipRect(poly,x0,y0,x1,y1){
+ const edges=[
+  [pt=>pt.x>=x0,(a,b)=>{const t=(x0-a.x)/((b.x-a.x)||1e-9);
+   return{x:x0,y:a.y+(b.y-a.y)*t}}],
+  [pt=>pt.x<=x1,(a,b)=>{const t=(x1-a.x)/((b.x-a.x)||1e-9);
+   return{x:x1,y:a.y+(b.y-a.y)*t}}],
+  [pt=>pt.y>=y0,(a,b)=>{const t=(y0-a.y)/((b.y-a.y)||1e-9);
+   return{x:a.x+(b.x-a.x)*t,y:y0}}],
+  [pt=>pt.y<=y1,(a,b)=>{const t=(y1-a.y)/((b.y-a.y)||1e-9);
+   return{x:a.x+(b.x-a.x)*t,y:y1}}]];
+ let out=poly;
+ for(const[inside,isect]of edges){
+  const inp=out;out=[];
+  for(let k=0;k<inp.length;k++){
+   const cur=inp[k],prev=inp[(k+inp.length-1)%inp.length];
+   if(inside(cur)){if(!inside(prev))out.push(isect(prev,cur));out.push(cur)}
+   else if(inside(prev))out.push(isect(prev,cur));
+  }
+  if(!out.length)break;
  }
  return out;
 }
-/* koner (polygoner) från spelaren genom öppningar han står vid */
+/* koner (polygoner) från spelaren genom fönster han står nära */
 function sl59Cones(i){
  try{
   if(!Z||!slOutdoor()||!P||sl44At()>=0)return[];
@@ -13855,7 +13880,7 @@ function sl59Cones(i){
   const cones=[];
   for(const o of sl59Openings(i)){
    const dx=P.x-o.x,dy=P.y-o.y,d=Math.hypot(dx,dy);
-   if(d>150)continue;                        /* måste stå vid öppningen */
+   if(d>1.35*T)continue;                     /* v60: måste stå nära fönstret (~1 ruta), inte långt ifrån */
    /* spelaren på utsidan av väggen */
    if(o.side==='soder'&&P.y<o.y+6)continue;
    if(o.side==='vast'&&P.x>o.x-6)continue;
@@ -13867,7 +13892,10 @@ function sl59Cones(i){
    const ext=pt=>{
     const vx=pt.x-P.x,vy=pt.y-P.y,L=Math.hypot(vx,vy)||1;
     return{x:pt.x+vx/L*900,y:pt.y+vy/L*900}};
-   cones.push([a,b,ext(b),ext(a)]);
+   /* v60: skenet/konen klipps till husets interiör, aldrig utanför väggarna */
+   const clipped=sl59ClipRect([a,b,ext(b),ext(a)],
+    H.x0*T,H.y0*T,(H.x0+H.w)*T,(H.y0+H.h)*T);
+   if(clipped.length>=3)cones.push(clipped);
   }
   return cones;
  }catch(e){return[]}
@@ -13907,8 +13935,7 @@ try{const _dmi59=drawMobIcons;drawMobIcons=function(){
    for(let i=a;i<b;i++){
     const c=sl44Center(i);
     if(Math.hypot(P.x-c.x,P.y-c.y)>700)continue;
-    if(!sl59Cones(i).length)continue;
-    sl44DrawHouse(i,tm); /* klippt till konen inuti */
+    sl44DrawHouse(i,tm); /* interiör bara i konen; fönster/dörr/plankor alltid */
     /* varm ljuskon sa insynen syns tydligt aven pa natten */
     g.save();
     for(const poly of sl59Cones(i)){

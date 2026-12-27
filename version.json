@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 59,
- "version": 59,
- "label": "v59 — Ingen insyn utifrån, titta genom fönster i kon",
- "note": "Robin: står man utanför huset ska man ej kunna se in. Vid fönster/öppen dörr ser man in i konformat synfält; gardin/barrikad blockerar insyn helt."
+ "v": 60,
+ "version": 60,
+ "label": "v60 — Fönsterkon bara nära fönstret, skenet klippt till interiören, ingen kon genom dörr",
+ "note": "Robin: man måste stå nära fönstret, skenet ska inte gå utanför huset, och dörren ska det ej fungera på — bara fönster ger insynskon."
 }
