@@ -763,8 +763,8 @@ if(!Array.isArray(SL2.jeeps)||!SL2.jeeps.length){
 if(!SL2.jeeps.some(j=>Math.hypot(j.x-START.x*T,j.y-START.y*T)<12*T))
  SL2.jeeps.push({x:39*T,y:174*T,a:0,col:0,fuel:65,hp:100});
 let slInJeep=-1,slJeepV=0,slJeepLat=0,slHandHeld=false; /* v52 sladd: sidofart px/s */
-let slDrift=false,slDriftDir=0,slDriftK=0,slNoGasT=0; /* v54 drift bara pa handbromsryck/för hard sväng, K=mjuk inbrytning */
-window.SL53={drift:()=>slDrift,dir:()=>slDriftDir,k:()=>Math.round(slDriftK*100)/100,slip:()=>Math.round(Math.atan2(slJeepLat,Math.max(1,slJeepV))*57.3),speed:()=>Math.round(Math.hypot(slJeepV,slJeepLat)),lat:()=>Math.round(slJeepLat)};window.SL54=window.SL53;
+let slDrift=false,slDriftDir=0,slDriftK=0,slNoGasT=0,slHardT55=0,slGasAmt55=0,slBrakeAmt55=0; /* v54 drift bara pa handbromsryck/för hard sväng, K=mjuk inbrytning */
+window.SL53={drift:()=>slDrift,dir:()=>slDriftDir,k:()=>Math.round(slDriftK*100)/100,slip:()=>Math.round(Math.atan2(slJeepLat,Math.max(1,slJeepV))*57.3),speed:()=>Math.round(Math.hypot(slJeepV,slJeepLat)),lat:()=>Math.round(slJeepLat)};window.SL54=window.SL53;window.SL55={gas:()=>Math.round(slGasAmt55*100)/100,brake:()=>Math.round(slBrakeAmt55*100)/100,hard:()=>Math.round(slHardT55*100)/100,drift:()=>slDrift,slip:()=>window.SL53.slip(),speed:()=>window.SL53.speed()};
 window.SLjeepLat=()=>Math.round(slJeepLat);window.SLhandHeld=()=>slHandHeld;window.SLjeepV=()=>slJeepV;
 window.SLskidSnd=spd=>{try{slNoiseBurst(.38,1700+Math.min(900,spd*2),'bandpass',.11,1100);slCarLog('handbroms-sladd')}catch(e){}};
 window.SLskidNoise=()=>{try{slNoise(520)}catch(e){}};
@@ -1155,7 +1155,7 @@ try{const _fa2=findAct;findAct=function(){
       try{snd('coin')}catch(e){}saveSL();drawHUD()}};
     return{k:'sl',l:'Sätt dig i jeepen ('+SLJEEP_COLS[j.col][0]+') · ⛽ '+Math.round(j.fuel)+'%',f:()=>{
      slInJeep=best;slJeepV=0;P.x=j.x;P.y=j.y;
-     msg(j.fuel>0?'Jeep igång — vänster spak styr, X/A gasar, Cirkel/B bromsar/backar (touch: GAS/BROMS). Den låter mycket, zombies hör den!'
+     msg(j.fuel>0?'Jeep igång — vänster spak styr, R2 gasar analogt, L2 bromsar analogt, Kryss/Cirkel reserv (touch: GAS/BROMS). Den låter mycket, zombies hör den!'
       :'Tanken är tom! Hämta en bensindunk i verkstad/industri/hamn/bondgård eller vid macken.');
      saveSL();drawHUD()}}}
   }
@@ -1173,29 +1173,36 @@ let slJeepLastT=0,slJeepSaveT=0,slScrapeT=0;
   /* v19 körning (Robin): vänster joystick styr (sväng), X/A gasar,
      Cirkel/B bromsar/backar. Touch: joystick + GAS/BROMS-knappar.
      Tangentbord: A/D/pilar styr, W gas, S broms/back. */
-  let steer=0,gas=false,brake=false,hand=false;
+  let steer=0,gas=false,brake=false,hand=false,gasAmt=0,brakeAmt=0;
   try{const gp=navigator.getGamepads?[...navigator.getGamepads()].find(g=>g&&g.connected):null;
    if(gp){
     const ax=(gp.axes&&gp.axes[0])||0;
     if(Math.abs(ax)>.14)steer=Math.max(-1,Math.min(1,ax));
     const BT=gp.buttons||[];
-    gas=!!(BT[10]&&BT[10].pressed);   /* X(PS)/A(Xbox) intern 10 */
-    brake=!!(BT[1]&&BT[1].pressed);   /* Cirkel/B intern 1 */
+    /* v55 Robin: R2/RT analog gas (intern 5, value 0-1), L2/LT analog
+       broms (intern 2). Kryss/A (intern 10) full gas som reserv,
+       Cirkel/B (intern 1) full broms som reserv. */
+    const _r2v=BT[5]?Math.max(BT[5].value||0,BT[5].pressed?.12:0):0;
+    const _l2v=BT[2]?Math.max(BT[2].value||0,BT[2].pressed?.12:0):0;
+    gasAmt=Math.max(_r2v,(BT[10]&&BT[10].pressed)?1:0);
+    brakeAmt=Math.max(_l2v,(BT[1]&&BT[1].pressed)?1:0);
     hand=!!(BT[0]&&BT[0].pressed);    /* v52 Fyrkant(PS)/X(Xbox) intern 0 = handbroms */
    }}catch(e){}
   if(typeof joy!=='undefined'&&joy&&joy.id!=='pad'){
    const sx=joy.dx/56;if(Math.abs(sx)>.14)steer=Math.max(-1,Math.min(1,sx));
   }
-  if(slGasTouch)gas=true;
-  if(slBrakeTouch)brake=true;
+  if(slGasTouch)gasAmt=1;
+  if(slBrakeTouch)brakeAmt=1;
   if(typeof slHandTouch!=='undefined'&&slHandTouch)hand=true;
   if(window.__slHandKey)hand=true;
   if(typeof keys!=='undefined'){
    if(keys.has('a')||keys.has('arrowleft'))steer=-1;
    if(keys.has('d')||keys.has('arrowright'))steer=1;
-   if(keys.has('w')||keys.has('arrowup'))gas=true;
-   if(keys.has('s')||keys.has('arrowdown'))brake=true;
+   if(keys.has('w')||keys.has('arrowup'))gasAmt=1;
+   if(keys.has('s')||keys.has('arrowdown'))brakeAmt=1;
   }
+  gas=gasAmt>.08;brake=brakeAmt>.08;
+  slGasAmt55=gasAmt;slBrakeAmt55=brakeAmt;
   const dmgMul=j.hp<25?.55:j.hp<45?.78:1; /* skadad motor orkar mindre */
   /* v53 BAKHJULSDRIFT (Robin): gas+styrning i fart eller handbroms
      initierar drift, gas trycker ut baken (bakhjulen driver/spinner),
@@ -1209,9 +1216,15 @@ let slJeepLastT=0,slJeepSaveT=0,slScrapeT=0;
      Drift startas bara av handbromsryck i fart med styrning, eller
      för hård sväng: nästan fullt rattutslag nära toppfart med gas.
      K rampas mjukt in (~0,35 s) så inbrytningen inte rycker. */
+  /* v55 Robin: driftar direkt -> hård sväng ~50% svårare: kräver
+     nära toppfart (>405 mot 345), nästan fullt utslag (>.95 mot .9),
+     nästan full gas (>.85) HÅLLET ~0,45 s. Vanlig körning aldrig.
+     Handbromsryck = drift direkt, oförändrat. */
+  const _hard55=!slDrift&&gasAmt>.85&&slJeepV>405&&Math.abs(steer)>.95;
+  slHardT55=_hard55?slHardT55+dt:0;
   if(!slDrift&&j.fuel>0&&((hand&&slJeepV>150&&Math.abs(steer)>.32)
-     ||(gas&&slJeepV>345&&Math.abs(steer)>.9))){
-   slDrift=true;slDriftDir=Math.sign(steer);slNoGasT=0;
+     ||slHardT55>.45)){
+   slDrift=true;slDriftDir=Math.sign(steer);slNoGasT=0;slHardT55=0;
   }
   if(slDrift){
    slNoGasT=(gas||hand)?0:slNoGasT+dt;
@@ -1233,11 +1246,15 @@ let slJeepLastT=0,slJeepSaveT=0,slScrapeT=0;
    const dec=(Math.abs(steer)>.3?128:255)*dt;
    slJeepV=Math.abs(slJeepV)<=dec?0:slJeepV-Math.sign(slJeepV)*dec;
   }else if(gas&&j.fuel>0){
-   if(slDrift)slJeepV=slJeepV<335?Math.min(360,slJeepV+170*dmgMul*dt):slJeepV-26*dt; /* fart behålls lagom i drift */
-   else slJeepV=Math.min(430,slJeepV+(slJeepV<0?620:315*dmgMul)*dt);
+   if(slDrift)slJeepV=slJeepV<335?Math.min(360,slJeepV+170*dmgMul*gasAmt*dt):slJeepV-26*dt; /* fart behålls lagom i drift */
+   else{ /* analog R2: halvgas = halva toppfarten, mjuk acceleration */
+    const _cap=430*Math.max(.16,gasAmt);
+    if(slJeepV<_cap)slJeepV=Math.min(_cap,slJeepV+(slJeepV<0?620:315*dmgMul*(.3+.7*gasAmt))*dt);
+    else slJeepV=Math.max(_cap,slJeepV-180*dt);
+   }
   }else if(brake){
-   if(slJeepV>8)slJeepV=Math.max(0,slJeepV-680*dt);       /* broms */
-   else if(j.fuel>0)slJeepV=Math.max(-150,slJeepV-235*dmgMul*dt); /* back */
+   if(slJeepV>8)slJeepV=Math.max(0,slJeepV-680*(.35+.65*brakeAmt)*dt); /* analog L2-broms */
+   else if(j.fuel>0)slJeepV=Math.max(-150*Math.max(.25,brakeAmt),slJeepV-235*dmgMul*brakeAmt*dt); /* back */
    else slJeepV=Math.min(0,slJeepV+300*dt);
   }else{
    /* rullar ut mjukt */
@@ -1271,7 +1288,7 @@ let slJeepLastT=0,slJeepSaveT=0,slScrapeT=0;
   /* bakhjulsdrift: gas i kurva trycker ut baken — sidofarten
      växer åt driftens håll, bakhjulen spinner (extra hjulsnurr) */
   if(slDrift&&gas&&j.fuel>0&&slJeepV>80){
-   const _push=(steer*slDriftDir>.15?195:steer*slDriftDir<-.15?0:35)*dmgMul*slDriftK;
+   const _push=(steer*slDriftDir>.15?195:steer*slDriftDir<-.15?0:35)*dmgMul*slDriftK*gasAmt;
    slJeepLat-=slDriftDir*_push*dt;
    j.spin=(j.spin||0)+dt*14;
   }
@@ -1462,7 +1479,7 @@ setInterval(()=>{
   slPruneCorpses();
   const c=(typeof hero!=='undefined'&&hero&&typeof P!=='undefined'&&P&&P.dead<=0&&
    document.body.classList.contains('playing')&&Z)?
-   SL2.corpses.filter(x=>x.own&&!slCorpseEmpty(x))
+   SL2.corpses.filter(x=>x.own&&!x.visited&&!slCorpseEmpty(x)) /* v55 besökt kropp: pil/text borta */
     .sort((a,b)=>Math.hypot(a.x-P.x,a.y-P.y)-Math.hypot(b.x-P.x,b.y-P.y))[0]:null;
   if(!c){if(slArrowEl)slArrowEl.style.display='none';return}
   if(!slArrowEl){slArrowEl=document.createElement('div');slArrowEl.id='slCorpseArrow';
@@ -1470,6 +1487,10 @@ setInterval(()=>{
    document.body.append(slArrowEl)}
   const sameZone=c.z===Z.z;
   const dx=sameZone?c.x-P.x:0,dy=sameZone?c.y-P.y:-1;
+  /* v55 Robin: har man besökt sin döda kropp försvinner rutan/
+     texten om var den är — pil+meter+nedräkning bara tills dess */
+  if(sameZone&&Math.hypot(dx,dy)<85){c.visited=1;try{saveSL()}catch(e){}
+   if(slArrowEl)slArrowEl.style.display='none';return}
   const d=Math.hypot(dx,dy),a=Math.atan2(dy,dx);
   const cx=innerWidth/2,cy=innerHeight/2;
   const rx=Math.min(innerWidth/2-86,330),ry=Math.min(innerHeight/2-64,190);
@@ -4977,8 +4998,8 @@ function slCarToggle20(){
  const best=slNearJeep20();if(best<0)return false;
  const j=SL2.jeeps[best];slInJeep=best;slJeepV=0;P.x=j.x;P.y=j.y;
  const n=slPadNames();
- msg(j.fuel>0?'Jeep igång — vänster spak styr, '+n.confirm+' gasar, '
-   +n.brake+' bromsar/backar, '+n.takeAll+' går ur. Den låter mycket, zombies hör den!'
+ msg(j.fuel>0?'Jeep igång — vänster spak styr, R2 gasar analogt, L2 bromsar analogt, '
+   +n.attack+' handbroms, '+n.takeAll+' går ur. Den låter mycket, zombies hör den!'
   :'Tanken är tom! Hämta en bensindunk i verkstad/industri/hamn/bondgård eller vid macken.');
  saveSL();drawHUD();return true;
 }
@@ -13918,7 +13939,7 @@ function sl51Enter(idx){
  if(seat===0){
   const n=typeof slPadNames==='function'?slPadNames():null;
   msg(j.fuel>0?'🚙 Du kör jeepen ('+occ.length+'/4 i bilen) — '
-    +'vänster spak styr, '+(n?n.confirm+' gasar, '+n.brake+' bromsar/backar, '+n.attack+' handbroms/sladd, '+n.takeAll+' går ur':'GAS/BROMS/HANDBROMS på touch')
+    +'vänster spak styr, '+(n?'R2 gasar analogt, L2 bromsar analogt, '+n.attack+' handbroms/drift, '+n.takeAll+' går ur':'GAS/BROMS/HANDBROMS på touch')
     +'. Laget kan sitta med som passagerare. Den låter mycket, zombies hör den!'
    :'Tanken är tom! Hämta en bensindunk i verkstad/industri/hamn/bondgård eller vid macken.');
  }else{
@@ -14383,7 +14404,7 @@ setInterval(()=>{
   if(window.SL51&&window.SL51.seat()>0)return;
   if(el.style.display==='none')return;
   const n=window.SLpadNames();
-  const want='🎮 '+n.attack+': Handbromsryck = drift, motstyr + släpp gas = fäste · '+n.takeAll+': Gå ur';
+  const want='🎮 R2 gas · L2 broms · '+n.attack+' handbromsryck = drift, motstyr + släpp gas = fäste · '+n.takeAll+': Gå ur';
   if(Math.abs(window.SLjeepV()||0)>60&&el.dataset.txt!==want){
    el.dataset.txt=want;el.textContent=want;el.style.opacity='1';
    el.dataset.since=Date.now();}
@@ -14551,4 +14572,27 @@ window.SL52gfx=()=>({
  perf:typeof perfText==='function'?perfText():'',
  dpr:typeof DPR!=='undefined'?DPR:0,
  saved:(()=>{try{return JSON.parse(localStorage.getItem('mv-set')||'{}').gfx||null}catch(e){return null}})()});
+
+/* ===== v55 · DRIFT 50% SVÅRARE + R2 ANALOG GAS + PILBÅGE R2/L2/KRYSS
+   (Robin 2026-12-27) =====
+   Drift via hård sväng kräver nu nära toppfart + nästan fullt
+   utslag + nästan full gas hållet ~0,45 s (se jeep-loopen);
+   handbromsryck = drift direkt. R2/RT analog gas, L2/LT analog
+   broms, Kryss/Cirkel reserv. Pilbåge (alla distansvapen): håll
+   R2 = sikta (v21), skjut med L2 eller Kryss/A. Fyrkant/X attack
+   fungerar som förut. */
+let sl55FirePrev=false;
+setInterval(()=>{
+ try{
+  const gp=typeof padPick==='function'?padPick():null;
+  const BT=gp&&gp.buttons?gp.buttons:[];
+  const fire=!!((BT[2]&&BT[2].pressed)||(BT[10]&&BT[10].pressed)); /* L2 intern 2, Kryss/A intern 10 */
+  if(fire&&!sl55FirePrev&&window.SLAim&&window.SLAim.on&&window.SLAim.src==='kontroll'){
+   try{attack()}catch(e){}
+  }
+  sl55FirePrev=fire;
+ }catch(e){}
+},30);
+window.SL55fire=()=>sl55FirePrev;
+
 })();
