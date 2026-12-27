@@ -5193,10 +5193,7 @@ function lindHouse(i,tm){
  g.fillStyle=S.wall;g.beginPath();g.moveTo(x+26,wallTop);g.lineTo(cx,roofTop+52);g.lineTo(x+wd-26,wallTop);g.closePath();g.fill();
  g.strokeStyle='rgba(107,74,46,.7)';g.lineWidth=4;g.beginPath();
  g.moveTo(cx,roofTop+52);g.lineTo(cx,wallTop);g.moveTo(x+26,wallTop);g.lineTo(x+wd-26,wallTop);g.stroke();
- g.fillStyle='#fff6e0';g.beginPath();g.arc(cx,wallTop-42,17,0,7);g.fill();
- g.fillStyle=S.dead?'#3a4450':'#ffd98a';g.beginPath();g.arc(cx,wallTop-42,13,0,7);g.fill();
- g.strokeStyle='#6b4a2e';g.lineWidth=2.5;g.beginPath();
- g.moveTo(cx-13,wallTop-42);g.lineTo(cx+13,wallTop-42);g.moveTo(cx,wallTop-55);g.lineTo(cx,wallTop-29);g.stroke();
+ /* v72: runt gavelfönster borttaget (dekor) */
  const rg=g.createLinearGradient(x,roofTop,x+wd,wallTop);
  rg.addColorStop(0,S.roof);rg.addColorStop(1,'#e89a5a');
  g.fillStyle=rg;g.beginPath();
@@ -5214,11 +5211,8 @@ function lindHouse(i,tm){
  if(!S.dead)for(let k=0;k<5;k++){const p=((tm*.14+k/5)%1);
   g.fillStyle='rgba(255,246,235,'+(.5*(1-p))+')';g.beginPath();
   g.arc(chx+13+Math.sin(tm+k*2)*6-p*34,chy-58-p*74,7+p*17,0,7);g.fill()}
- const wy1=wallTop+34*sc,wy2=base-118*Math.min(sc,1.15);
- if(S.floors===3){lindWin(x+wd*.14,(wy1+wy2)/2,34,42,S,!S.dead);
-  lindWin(x+wd*.80-34,(wy1+wy2)/2,34,42,S,!S.dead)}
- lindWin(x+wd*.14,wy1,34,42,S,!S.dead);
- lindWin(x+wd*.80-34,wy1,34,42,S,!S.dead);
+ /* v72 (Robin): inga dekorfönster i fasaden — enda fönstren är de
+    logiska slWinRect (w1/w0/w2) med kon/gardin/barrikad, inga dubbla */
  for(const wk of['w1','w0','w2']){
   const wr=slWinRect(H0[0],H0[1],H0[2],H0[3],sc,wk);
   lindWin(wr.x,wr.y,wr.w,wr.h,S,!S.dead)}

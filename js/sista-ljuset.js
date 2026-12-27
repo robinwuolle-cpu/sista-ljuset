@@ -11882,7 +11882,10 @@ try{
   [392,301,6,5,'Sovhus','villa'],[400,301,6,5,'Sovhus','villa'],
   [408,301,6,5,'Sovhus','villa'],[417,301,7,5,'Styrandehuset','villa'],
   [431,310,8,6,'Verkstaden','verkstad'],[431,334,8,6,'Förrådet','lager'],
-  [392,314,6,5,'Sjukstugan','med'],[400,314,6,5,'Matboden','mat']);
+  [392,314,6,5,'Sjukstugan','med'],[400,314,6,5,'Matboden','mat'],
+  /* v72 (Robin): tälten blir hus — inga tält kvar i kolonin */
+  [394,334,7,6,'Handelsboden','affar'],[412,337,8,6,'Kokhuset','mat'],
+  [408,347,4,4,'Vaktkur','villa'],[420,347,4,4,'Vaktkur','villa']);
  for(const h of SL37_VAGEN_HOUSES.concat(SL37_NH_HOUSES)){
   HOUSES.push(h);
   LIND_HOUSES.push(h.slice(0,5));
@@ -11931,7 +11934,7 @@ try{
  /* v69: ingen loot i kolonihusen (kolonisternas hem/stationer) */
  for(let i=LOOT.length-1;i>=0;i--){
   const z=String(LOOT[i].z);
-  if(z.startsWith('lindhus:')&&+z.slice(8)>=HOUSES.length-8)LOOT.splice(i,1);
+  if(z.startsWith('lindhus:')&&+z.slice(8)>=HOUSES.length-12)LOOT.splice(i,1); /* v72: 12 kolonihus */
  }
  ZN.vagen='Vägen mot Norrhamn';ZN.norrhamn='Norrhamn';
  ZLV.vagen=[1,4];ZLV.norrhamn=[3,8];
@@ -13859,6 +13862,8 @@ setInterval(()=>{
     &&Date.now()-SL2.houseZom44[i]<20*60e3)continue;
    if(SL2.baseHouse===i&&!SL2.baseLocked)continue;
    const H=SL44_H[i];
+   /* v72 (Robin): absolut inga zombies i kolonin eller kolonihusen */
+   if(H.zone==='norrhamn'&&H.x0>386&&H.x0<447&&H.y0>292&&H.y0<360)continue;
    const nz=(H.kind==='sjukhus'||H.kind==='mat'
     ||H.kind==='kopcentrum'||H.kind==='polis')?2:(i%2===0?1:0);
    if(!nz){SL2.houseZom44[i]=Date.now();continue}
@@ -15330,11 +15335,7 @@ try{const _dmi63=drawMobIcons;drawMobIcons=function(){
 (function(){
 'use strict';
 /* v69: husen är riktiga HOUSES (v37-listan); här bara små tält/kurer */
-const STRUCTS=[
- {x0:394,y0:334,x1:401,y1:340,k:'talt',n:'Handelsbod'},
- {x0:412,y0:337,x1:420,y1:343,k:'talt',n:'Koktält'},
- {x0:408,y0:347,x1:412,y1:351,k:'kur',n:'Vaktkur'},
- {x0:420,y0:347,x1:424,y1:351,k:'kur',n:'Vaktkur'}];
+const STRUCTS=[]; /* v72: inga tält kvar — handelsbod/kokhus/vaktkurer är riktiga hus */
 /* väggkollision: perimeter stoppar, dörrgap söder mitten öppet */
 function applyStructCollision(){
  try{
@@ -15889,3 +15890,42 @@ try{const _mini71=mini;mini=function(){
   mc.restore();
  }catch(e){}
 }}catch(e){}
+
+/* ===== v72 · KOLONIN ABSOLUT ZOMBIE-FRI (Robin: varken i zonen
+   eller husen; såg zombies i kolonihusen). Ingen spawn inne
+   (husspawn-spärr ovan + camps rensas), inga vandrar in genom
+   porten (barriär vid mur/port), befintliga inne tas bort. ===== */
+(function(){
+'use strict';
+const inCol=(x,y)=>{const tx=x/T,ty=y/T;
+ return tx>386&&tx<447&&ty>292&&ty<360};
+let purged=0;
+setInterval(()=>{
+ try{
+  if(typeof Z==='undefined'||!Z||Z.z!=='norrhamn'
+   ||typeof mobs==='undefined')return;
+  if(Z.camps)Z.camps=Z.camps.filter(c=>!inCol(c.x,c.y));
+  for(const m of mobs){
+   if(!m||m.dead||m.t>1)continue;
+   if(inCol(m.x,m.y)){m.dead=1;m.gone=1;m.hp=0;purged++;continue}
+   /* barriär: zombie nära mur/port knuffas utåt, tappar aggro mot
+      spelare inne i kolonin — vandrar aldrig in genom öppen port */
+   const tx=m.x/T,ty=m.y/T;
+   const nearWall=tx>382&&tx<451&&ty>288&&ty<364;
+   if(nearWall){
+    const cx=416.5*T,cy=326.5*T;
+    const dx=m.x-cx,dy=m.y-cy,d=Math.hypot(dx,dy)||1;
+    m.hx=m.x+dx/d*320;m.hy=m.y+dy/d*320;
+    if(typeof P!=='undefined'&&P&&inCol(P.x,P.y))m.aggro=0;
+    /* portgapet söderut: håll dem söder om porten */
+    if(tx>410&&tx<423&&ty>348&&ty<362){m.y=362.5*T;m.hy=m.y+300}
+   }
+  }
+  mobs=mobs.filter(m=>!m.gone);
+ }catch(e){}
+},300);
+window.SL72={purged:()=>purged,
+ inside:()=>typeof mobs==='undefined'?-1:
+  mobs.filter(m=>m&&!m.dead&&m.t<=1&&inCol(m.x,m.y)).length,
+ inCol};
+})();

@@ -1,3 +1,12 @@
+## v72 — 2026-12-28 (Muse/Baxter) · KOLONIN ZOMBIE-FRI, TÄLT BLIR HUS, INGA DEKORFÖNSTER
+- Robin: kolonin får absolut inte ha zombies, varken i zonen eller husen (såg zombies i kolonihusen). Gör om tälten till hus. Husdesignen har fönster — ta bort dem, vår fönsterfunktion gäller, undvik dubbla fönster.
+- Rotorsak hus-zombies: generiska husspawnen (v44) spawnade zombies i alla hus inkl kolonihusen. Nu spawn-spärr för alla hus i koloniområdet, camps inne rensas, befintliga zombies inne tas bort direkt, barriär vid mur/port: zombies nära muren knuffas utåt, tappar aggro mot spelare inne och hålls söder om portgapet — vandrar aldrig in genom öppen port.
+- Tält→hus: Handelsboden 7x6, Kokhuset 8x6 och två Vaktkurer 4x4 är nu riktiga enterbara hus i samma system (dörr/fönster/kon/möbler), totalt 12 kolonihus, inga tält/structs kvar. Ingen loot i kolonihusen som förut.
+- Fönster: fasadens dekorfönster (övervåning + runt gavelfönster) borttagna i lindHouse — enda fönstren är logiska slWinRect w1/w0/w2 med kon/gardin/barrikad, alla hus inkl kolonihus, inga dubbla.
+- Test headless mobil 844x390, FAILS [], inga pageerrors: 12 kolonihus, structs tom, 3 zombies placerade inne togs bort, 5 aggro utanför öppen port 12 s — 0 inne, handelsboden zombie-fri, fasadskärmbild utan dekorfönster. Skärmbilder i ~/workspace/sista-ljuset-v71/.
+- Obevisat: Robins iPhone-test i kolonin.
+- Filer: js/sista-ljuset.js, js/11-start.js, js/10-v11.js (BUILD 72), index.html (?v=72), version.json, LOGG.md. Inga nya Firebase-regler, Spark.
+
 ## v71 — 2026-12-28 (Muse/Baxter) · MJUK JEEPROTATION, DELAR FLYGER AV, VÄGAR I MINIMAPEN
 - Robin video: jeepen hackar mellan vinklarna. Motorhuv och dörr som sitter löst flyger till slut av/lossnar vid fortsatt skada/fart, ligger kvar på marken, bilen utan huv/dörr synligt. Skick 0% i videon, reparerbar. Skärmbild: vägen syns ej i minimap Norrhamn.
 - Rotorsak hack: sprite byttes hårt var 20:e grad (18 vinklar) och residualrotationen nollställdes vid bytet, geometrin poppade. Nu crossfade mellan de två närmaste vinkelsprites viktat efter vinkelfraktionen, båda roterade till exakt vinkel — mjuk rotation alla vinklar utan hack/flimmer. Hjul/dörr/huv ritades redan kontinuerligt.
