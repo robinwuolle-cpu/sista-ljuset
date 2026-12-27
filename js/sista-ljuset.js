@@ -1367,7 +1367,50 @@ let slJeepLastT=0,slJeepSaveT=0,slScrapeT=0;
       &&Date.now()-(m.slJeepHitT||0)>1700){
       m.slJeepHitT=Date.now();
       const _sp=Math.abs(slJeepV);
+      /* v57 Robin: full fart (>300) + träffpunkt avgör: mitt på
+         fronten/huven (|ly|<=11) = zombien rullar över bilen och
+         överlever oftast knockad; hjullinjen (|ly|>=12) = mosad
+         under hjulen och dör. Lägre fart = kastas omkull som förut. */
+      const _lx57=_dx*ca+_dy*sa,_ly57=-_dx*sa+_dy*ca;
+      const _full57=slJeepV>300&&_lx57>0;
       window._slHitKind='jeep';
+      if(_full57&&Math.abs(_ly57)<=11){
+       const _dmg57=m.slCluster?Math.round(m.mhp/8*.6)
+        :Math.round(m.mhp*(.35+Math.random()*.25));
+       hitMob(m,_dmg57,{nocrit:1});
+       if(!m.dead&&typeof sl57RollOver==='function')sl57RollOver(m,j,_ly57);
+       const d=slJeepDmg(j);d.front=Math.min(100,d.front+5);
+       d.hood=Math.min(100,(d.hood||0)+7);d.glass=Math.min(100,d.glass+4);
+       slJeepHpSync(j);slJeepCrashFx(j,42,_ly57,.5);
+       try{slCarCrashSound(.5,false,false)}catch(e){}
+       slNoiseBurst(.2,260,'lowpass',.4,80);slCarLog('zombie-over-bilen');
+       slJeepV*=.92;
+       msg(m.dead?'Zombien rullade över jeepen och dog av smällen!'
+        :'Zombien rullade över jeepen! Den ligger knockad bakom bilen. Skick '
+        +Math.round(j.hp)+'%');
+       saveSL();window._slHitKind=null;continue;
+      }
+      if(_full57&&Math.abs(_ly57)>=12){
+       if(m.slCluster){
+        const _cnt57=(typeof slzCount==='function')?slzCount(m):8;
+        if(_cnt57<=1)hitMob(m,m.hp+999,{nocrit:1});
+        else{const _t57=(_cnt57-1)/8*m.mhp-1;
+         hitMob(m,Math.max(1,m.hp-_t57),{nocrit:1});
+         if(!m.dead)m.hp=_t57}
+       }else hitMob(m,m.hp+999,{nocrit:1});
+       if(typeof sl57Crushed==='function')sl57Crushed(m,j,_ly57);
+       const d=slJeepDmg(j);d.front=Math.min(100,d.front+3);
+       if(_ly57>0)d.right=Math.min(100,(d.right||0)+5);
+       else d.left=Math.min(100,(d.left||0)+5);
+       slJeepHpSync(j);slJeepCrashFx(j,42,_ly57,.35);
+       try{slCarCrashSound(.35,false,true)}catch(e){}
+       slNoiseBurst(.25,180,'lowpass',.5,60);slCarLog('zombie-mosad');
+       slJeepV*=.88;
+       msg(m.slCluster&&!m.dead
+        ?'En zombie mosades under hjulen! Klustret är en mindre. Skick '+Math.round(j.hp)+'%'
+        :'Zombien mosades under hjulen! Skick '+Math.round(j.hp)+'%');
+       saveSL();window._slHitKind=null;continue;
+      }
       hitMob(m,Math.round(10+_sp*.045));window._slHitKind=null;
       const d=slJeepDmg(j);d.front=Math.min(100,d.front+2+_sp/130);
       d.glass=Math.min(100,d.glass+1.2);slJeepHpSync(j);
@@ -4349,7 +4392,7 @@ setInterval(()=>{
    document.body.appendChild(el);
   }
   el.style.display='';
-  el.textContent=warn.join(' · ');
+  el.innerHTML=warn.map(w=>'<div class="slWarnRow">'+w+'</div>').join('');
  }catch(e){}
 },600);
 /* --- 4. Dricka ur älven vid strandkanten + fylla flaskan --- */
@@ -10951,8 +10994,9 @@ setInterval(()=>{
     (el.textContent||'').trim().length>0);
   const win=cand.length?cand[0][0]:null;
   sl33BannerShown=win;
-  for(const [k,el] of cand)
-   el.style.visibility=(k===win)?'visible':'hidden';
+  /* v57: stapeln (sl57WarnStack) lägger raderna under varandra —
+     göm inte längre raid/inbrott/msg för varandra, alla ska läsas */
+  for(const [k,el] of cand)el.style.visibility='visible';
   /* kropp-pilen: kläm in den så den aldrig ligger över bilknapparna
      (Gå ur/BROMS/GAS) eller attack/block nere till höger */
   const ar=document.getElementById('slCorpseArrow');
@@ -11286,14 +11330,8 @@ setInterval(()=>{
   if(ge&&ge.textContent.length>22)
    ge.textContent=/kluster/i.test(ge.textContent)
     ?'⚠️ GREPPAD — BLOCK!':'⚠️ Tryck BLOCK!';
-  /* msg-raden under varningsraden om den syns, annars direkt under staplarna */
-  const m=document.getElementById('msg');
-  if(m&&m.classList.contains('on')){
-   const w=document.getElementById('slWarn');
-   const wOn=w&&w.style.display!=='none'&&w.textContent.trim();
-   m.style.setProperty('top',wOn
-    ?(118+w.getBoundingClientRect().height+4)+'px':'114px','important');
-  }
+  /* v57: msg-raden placeras av varningsstapeln (sl57WarnStack),
+     inte här — två placeringar slogs om samma rad och överlappade */
  }catch(e){}
 },150);
 /* --- popupar: siffror små vid träffen, ord bort --- */
@@ -14181,6 +14219,153 @@ window.SL56={headR:HEAD_R,last:()=>lastHead,
  lined:ang=>{const h=headTarget56(ang==null?(window.SLAim?window.SLAim.ang:0):ang);
   return h?{perp:Math.round(h.perp*10)/10,cluster:!!h.mob.slCluster}:null}};
 })();
+
+
+/* ===== v57 · ZOMBIE ÖVER BILEN ELLER MOSAD (Robin 2026-12-27) =====
+   Full fart: mitt på fronten = rullar över huv/tak, landar bakom
+   knockad, överlever oftast. Hjullinjen = mosad platt under
+   hjulen, dör, mos/blod under bilen. Se jeep-loopen för utfallen. */
+let sl57Last=null;
+function sl57RollOver(m,j,ly){
+ m.slRoll57={t0:Date.now(),dur:950,jeep:j,ly:ly||0,h:0,p:0};
+ m.acd=Math.max(m.acd||0,1.6);m.aggro=1;
+ m.slMem={x:j.x,y:j.y,t:Date.now(),k:'jeep'};
+ sl57Last={outcome:'over',ly:Math.round(ly||0),t:Date.now()};
+ try{slBloodSpray(m,j.a,10,false)}catch(e){}
+}
+function sl57Crushed(m,j,ly){
+ sl57Last={outcome:'mosad',ly:Math.round(ly||0),t:Date.now()};
+ /* platt lik under hjullinjen + mos/blod under bilen */
+ try{
+  const c=[...slCorpses].reverse().find(x=>Math.hypot(x.x-m.x,x.y-m.y)<90);
+  if(c){c.flat57=1;c.ang=j.a;c.f=j.a}
+  else if(m.dead)slCorpses.push({x:m.x,y:m.y,ang:j.a,f:j.a,
+   t0:Date.now(),seed:Math.random(),flat57:1,
+   slVar:(typeof slzVariantFor==='function')?slzVariantFor(m):'vanlig_man'});
+  const ca=Math.cos(j.a),sa=Math.sin(j.a);
+  for(let i=0;i<7;i++){
+   const lx=34-i*13,px=j.x+lx*ca-(ly||18)*sa,py=j.y+lx*sa+(ly||18)*ca;
+   slStains.push({x:px,y:py+4,r:7+Math.random()*9,t0:Date.now(),life:24000});
+  }
+  while(slStains.length>90)slStains.shift();
+  if(typeof slBloodSpray==='function')slBloodSpray(m,j.a,20,true);
+ }catch(e){}
+}
+setInterval(()=>{
+ try{
+  if(typeof mobs==='undefined')return;
+  const now=Date.now();
+  for(const m of mobs){
+   const r=m&&m.slRoll57;if(!r)continue;
+   const p=Math.min(1,(now-r.t0)/r.dur);r.p=p;
+   const j=r.jeep,ca=Math.cos(j.a),sa=Math.sin(j.a);
+   const lx=58-(58+95)*p; /* front -> över taket -> bakom */
+   m.x=j.x+lx*ca-r.ly*sa;m.y=j.y+lx*sa+r.ly*ca;
+   r.h=Math.sin(p*Math.PI)*66; /* båge över taket */
+   m.acd=Math.max(m.acd||0,.4);
+   if(p>=1){
+    delete m.slRoll57;
+    if(!m.dead){
+     m.slDown={until:now+2600,ang:j.a,t0:now}; /* knockad bakom bilen */
+     m.aggro=1;
+     try{slBloodSpray(m,j.a,12,false)}catch(e){}
+     try{slNoiseBurst(.14,220,'lowpass',.3,70)}catch(e){}
+     try{pop(m.x,m.y-88,'⬇ Knockad bakom bilen!','#ffe38a')}catch(e){}
+    }
+   }
+  }
+ }catch(e){}
+},30);
+/* rullande zombie: figuren lyfts i båge och roterar över taket */
+try{const _dm57=drawMob;drawMob=function(m,tm){
+ const r=m&&m.slRoll57;
+ if(!r)return _dm57.apply(this,arguments);
+ g.save();
+ /* skugga på taket/mark under den rullande kroppen */
+ g.fillStyle='rgba(0,0,0,.35)';g.beginPath();
+ g.ellipse(m.x,m.y+4,26,9,0,0,7);g.fill();
+ g.translate(m.x,m.y-34-(r.h||0));
+ g.rotate((r.p||0)*5.6);
+ g.translate(-m.x,-(m.y-34));
+ const out=_dm57.apply(this,arguments);
+ g.restore();return out}}catch(e){}
+/* mosat lik: platt figur + mos under hjullinjen, ovanpå vanliga liket */
+try{const _dmi57=drawMobIcons;drawMobIcons=function(){
+ const out=_dmi57.apply(this,arguments);
+ try{
+  const now=Date.now();
+  for(const c of slCorpses){
+   if(!c.flat57)continue;
+   const age=(now-c.t0)/1000;
+   const fade=age>9?Math.max(0,1-(age-9)/3):1;
+   g.save();g.globalAlpha=fade;
+   g.fillStyle='rgba(70,4,10,.72)';g.beginPath();
+   g.ellipse(c.x,c.y+5,44,15,c.ang||0,0,7);g.fill();
+   g.fillStyle='rgba(96,6,14,.6)';g.beginPath();
+   g.ellipse(c.x+Math.cos(c.ang||0)*30,c.y+Math.sin(c.ang||0)*30+5,26,10,c.ang||0,0,7);g.fill();
+   g.translate(c.x,c.y);g.rotate((c.ang||0)+Math.PI/2);
+   g.scale(1.15,.16); /* platt */
+   const idx=((9-Math.round((c.f||0)/(Math.PI/9)))%18+18)%18;
+   g.drawImage(slzZombieSprite(c.slVar||'vanlig_man',idx,2,false),-72,-122);
+   g.restore();
+  }
+ }catch(e){}
+ return out}}catch(e){}
+window.SL57={last:()=>sl57Last,
+ rolling:()=>typeof mobs!=='undefined'?mobs.filter(m=>m.slRoll57).length:0};
+
+
+
+/* ===== v57b · VARNINGSRADER UTAN ÖVERLAPP (Robin skärmbild) =====
+   Rotorsak: #slWarn (top 112), #msg/#slBreachWarn/#slRaidWarn
+   (alla top 114 sedan v35) och statusikonerna (top 96) delade
+   samma plats uppe vänster — rivsår/plundring/törst/infektion/
+   tung väska låg på varandra oläsligt. Nu: prydlig stapel under
+   staplarna, en rad i taget i prioritetsordning, liten
+   halvtransparent, ren mitten kvar (bara BLOCK centralt). */
+try{
+ const st57=document.createElement('style');st57.id='sl57WarnCss';
+ st57.textContent=
+  '#slWarn,#slStatus26,#msg,#slBreachWarn,#slRaidWarn{position:fixed!important;'
+  +'left:max(8px,env(safe-area-inset-left))!important;right:auto!important;'
+  +'transform:none!important;text-align:left!important;'
+  +'max-width:min(60vw,262px)!important;width:auto!important;'
+  +'white-space:normal!important;overflow-wrap:anywhere!important;'
+  +'font:600 11px/1.35 system-ui!important;letter-spacing:0!important;'
+  +'background:rgba(10,12,10,.48)!important;border:1px solid rgba(255,255,255,.15)!important;'
+  +'color:rgba(240,238,230,.94)!important;border-radius:8px!important;'
+  +'padding:4px 8px!important;box-shadow:none!important;z-index:46!important;'
+  +'pointer-events:none!important}'
+  +'#slWarn .slWarnRow{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+  +'#slWarn .slWarnRow+.slWarnRow{margin-top:2px}'
+  +'#slBreachWarn,#slRaidWarn{border-color:rgba(255,90,77,.55)!important;'
+  +'background:rgba(50,10,8,.52)!important;color:rgba(255,217,210,.96)!important}'
+  +'#slStatus26{font-size:12px!important;line-height:1.4!important;padding:2px 7px!important}';
+ document.head.append(st57);
+}catch(e){}
+function sl57WarnStack(){
+ try{
+  if(!document.body.classList.contains('playing'))return;
+  const ids=['slStatus26','slWarn','slRaidWarn','slBreachWarn','msg','tut'];
+  let y=112; /* direkt under hunger/törst-staplarna */
+  for(const id of ids){
+   const el=document.getElementById(id);
+   if(!el)continue;
+   const cs=getComputedStyle(el);
+   const vis=cs.display!=='none'&&cs.visibility!=='hidden'
+    &&!el.hidden&&el.textContent.trim()
+    &&(id!=='msg'||el.classList.contains('on'));
+   if(!vis)continue;
+   el.style.setProperty('top',y+'px','important');
+   const h=el.getBoundingClientRect().height;
+   if(h>0)y+=h+4;
+  }
+  window.SL57warnBottom=y;
+ }catch(e){}
+}
+setInterval(sl57WarnStack,120);
+window.SL57stack=sl57WarnStack;
+
 
 })();
 

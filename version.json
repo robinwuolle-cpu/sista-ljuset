@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 56,
- "version": 56,
- "label": "v56 — Pilbåge headshot dödar zombie på ett skott",
- "note": "Robin: headshot med pilbåge dödar zombie på ett skott. Aim-linjen mitt genom huvudet (inom 8px) = direkt död, kroppsträff vanlig skada, kluster tappar en medlem. Guldmarkör när headshot inriktad."
+ "v": 57,
+ "version": 57,
+ "label": "v57 — Pilbåge headshot + zombie över bilen eller mosad i full fart",
+ "note": "Robin: headshot pilbåge dödar på ett skott. Full fart mot zombie: mitt på fronten rullar den över bilen och överlever oftast knockad, hjullinjen mosas den under hjulen och dör."
 }
