@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 66,
- "version": 66,
- "label": "v66 — Kolonister ser likadana ut i/ur bil, ingen grön silhuett på dem",
- "note": "Robin: kolonisternas grafik ändrades i bilen, Karim försvann/fick grön silhuett. Kolonisterna ärvde spelarens look (slInf/slCar) — nu egen ren look per kolonist."
+ "v": 67,
+ "version": 67,
+ "label": "v67 — Inga osynliga väggar bakom hus: fasaden tonar när jeepen är bakom",
+ "note": "Robin körde in i osynliga väggar bakom hus med jeepen. Fasaden/taket gömde jeepen och norrväggen — nu tonar huset när man är bakom så man ser jeepen och exakt var väggen är."
 }

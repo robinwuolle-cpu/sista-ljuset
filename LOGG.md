@@ -1,3 +1,11 @@
+## v67 — 2026-12-27 (Muse/Baxter) · INGA OSYNLIGA VÄGGAR BAKOM HUS (FASAD TONAR BAKOM)
+- Robin: ibland bakom hus kör man in i osynliga väggar med jeepen.
+- Rotorsak: kollisionen i sig är exakt husets fotavtryck (svep alla 182 hus: 0 blocked-punkter strax utanför fotavtrycket N/S/V/Ö), men fasaden/taket ritas 340*sc px uppåt från basen och var opak ute sedan v59 — bakom huset gömdes jeepen helt av fasaden och norrväggens kant (fotavtryckets norrkant) syntes inte alls, så träff mot husets hörn/sida kändes som osynlig vägg. occludes-räkningen fanns kvar men användes inte.
+- Fix: fasaden tonar till alpha 0,32 när spelaren/jeepen är bakom huset (marginal en jeeplängd i sidled så den tonar före hörnträff), opak igen när man lämnat baksidan. Interiören avslöjas inte — den ritas bara inne/i fönsterkonen som förut (v59 orörd), man ser jeepen och marken/norrkanten genom den tonade fasaden.
+- Test headless mobil 844x390, FAILS [], inga pageerrors: svep 182 hus alla zoner ingen kollision utanför fotavtryck; jeep österut längs villans baksida nära norrväggen stoppas av väggen med fasaden tonad 0,32-0,34 mitt i körningen (förut alpha 1, jeepen gömd); fasad opak igen efter att ha lämnat; toning verifierad bakom villa/mataffär/sjukhus/höghus/lägenhet. Skärmbilder bakom start/mitt/efter i ~/workspace/sista-ljuset-v67/, granskade visuellt.
+- Obevisat: Robins iPhone-körning bakom hus i fart.
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 67), index.html (?v=67), version.json, LOGG.md. Inga nya Firebase-regler, Spark.
+
 ## v66 — 2026-12-27 (Muse/Baxter) · KOLONISTER LIKADANA I/UR BIL, INGEN GRÖN SILHUETT
 - Robin (skärmbilder): sitter i bilen ändras grafiken på kolonisterna i staden, Karim försvinner/ändras i bil mot synlig ute med grön silhuett.
 - Rotorsak: kolonisternas look kopierade spelarens LKF rakt av (bara dy byttes, slSneak/slBlk/ins/mo/gx togs bort). slInf (spelarens infektion) gav kolonisterna spelarens gröna Poison-silhuett, och slCar — som sätts i looken när spelaren sitter i jeepen för att dölja föraren — dolde kolonistfiguren helt i bil. Även spelarens vapen/blod/utrustning/form ärvdes.

@@ -13322,9 +13322,16 @@ try{const _lh44=lindHouse;lindHouse=function(i,tm){
    const hi=sl44At(),H=SL44_H[i],c=sl44Center(i);
    const sc=(STYLES[H.kind]||STYLES.villa).sc||1;
    const base=(H.y0+H.h)*T+8,roofTop=base-340*sc;
-   const occludes=P.x>H.x0*T-24&&P.x<(H.x0+H.w)*T+24
-    &&P.y<base&&P.y>roofTop;
-   const target=(hi===i)?0.05:1; /* v59: fasad genomskinlig BARA inne i egna huset; ute opakt, ingen insyn */
+   const occludes=P.x>H.x0*T-96&&P.x<(H.x0+H.w)*T+96
+    &&P.y<base&&P.y>roofTop-48; /* v67 marginal = jeeplängd, tonar före hörnträff */
+   /* v59: fasad genomskinlig inne i egna huset, ute opakt (ingen
+      insyn — interiören ritas ändå bara inne/i konen).
+      v67 (Robin: osynliga väggar bakom hus med jeepen): bakom huset
+      gömdes jeepen/spelaren helt av den opaka fasaden, så kollision
+      med husets sida/dekor kändes som osynlig vägg. Nu tonar fasaden
+      när man är bakom huset så man ser jeepen och exakt var väggen
+      är — interiören avslöjas inte (reveal=false ute). */
+   const target=(hi===i)?0.05:(occludes?0.32:1);
    const cur=sl44Alpha[i]==null?1:sl44Alpha[i];
    sl44Alpha[i]=cur+(target-cur)*0.18;
    if(sl44Alpha[i]<0.98){
