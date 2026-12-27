@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 36,
- "version": 36,
- "label": "v36 — smyg med joystick + droppa saker",
- "note": "SMYG MED JOYSTICK (Robin 2026-12-27): dra inte hela vagen = hukad smyggang (touch + handkontroll spak analogt), fullt drag = normal gang, PC hall Shift = smyg. Smygknappen/L3/C bort. Analog fart/ljud mellan smyg och gang, hukad figur + liten synradie i smygzonen, tyst avslut bakifran kvar. DROPPA SAKER: Slapp i vaskan lagger saken pa marken, synlig for alla spelare (event/sl36_drops, befintliga regler), vem som helst plockar upp med interact, ligger kvar 2 timmar. Vapen slapps med skick."
+ "v": 37,
+ "version": 37,
+ "label": "v37 — Norrhamn steg 1: storstaden + vägen norrut",
+ "note": "NORRHAMN STEG 1 (Robin valde 1,1,1,1,1): stor tät zon 660x660 (~10x Älvudden) som bara laddas runt spelaren (chunk-urval decor/facklor/labels, zombies spawnar bara nära, max 32). Väg norrut genom skog med enstaka hus + bensinmack, till fots eller jeep (jeepen följer med över gränsen). Höghus/gator/torg/hamn/sjukhus/polisstation/köpcentrum, enterbara byggnader med loot (gevär/ammo i polisstation + jaktbutik), fler zombies + kluster. PvP överallt utom kolonin (mur/port/säker zon uppmärkt, kolonister steg 2). Spawn aldrig i staden."
 }

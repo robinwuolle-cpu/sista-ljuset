@@ -21,6 +21,8 @@ SL2.weapon=Object.assign({k:'hander',dur:100},SL2.weapon||{});SL2.arrows=SL2.arr
 const saveSL=()=>{try{localStorage.setItem(SL_KEY,JSON.stringify(SL2))}catch(e){}};
 window.SL2=SL2;
 const START={x:34.5,y:176.5};
+const slOutdoor=()=>!!(typeof Z!=='undefined'&&Z&&(Z.z==='lindbyn'||Z.z==='vagen'||Z.z==='norrhamn'));
+const slHouseZone=i=>i<30?'lindbyn':i<34?'vagen':'norrhamn';
 const HOUSES=[
  [52,52,7,5,'Villa','villa'],[64,50,7,5,'Villa','villa'],[76,52,7,5,'Villa','villa'],
  [52,64,7,5,'Villa','villa'],[64,66,7,5,'Villa','villa'],[76,64,7,5,'Villa','villa'],
@@ -147,7 +149,7 @@ try{GEN11.lindbyn=(Z,R,carve,P2)=>{
 let slOutMobs=null,slOutHouse=-1,slOutAt=0;
 try{const _tr=travel;travel=function(to,o){
  const fromZ=typeof Z!=='undefined'&&Z?Z.z:null;
- if(fromZ==='lindbyn'&&typeof to==='string'&&to.startsWith('lindhus:')){
+ if(['lindbyn','vagen','norrhamn'].includes(fromZ)&&typeof to==='string'&&to.startsWith('lindhus:')){
   /* Robin bugg v4: jagande zombies försvann vid husin/ut — travel() nollar mobs.
      Spara utomhus-zombies (position/hälsa/aggro) och återställ vid dörren. */
   slOutMobs=(typeof mobs!=='undefined'?mobs:[]).filter(m=>m&&!m.dead&&m.t<=1);
@@ -158,20 +160,24 @@ try{const _tr=travel;travel=function(to,o){
   if(!ZONES[to]||!ZONES[to].slIn){
    const Zi=lindInterior(i);Zi.slIn=1;Zi.safe=null;Zi.gm=1;Zi.pvp=1;
    const kind=(HOUSES[i]||[])[5];
-   const nz=kind==='sjukhus'||kind==='mat'?2:(i%2===0?1:0);
+   const nz=(kind==='sjukhus'||kind==='mat'||kind==='kopcentrum'||kind==='polis')?2:(i%2===0?1:0);
    for(let k=0;k<nz;k++)Zi.camps.push({id:'alv:hus'+i+':'+k,x:(5+k*8)*T,y:6*T,t:1,lv:2});
    Zi.labels.push({x:10*T,y:2.62*T,t:(HOUSES[i]||[])[4]||'Hus'});
    if(SL2.baseHouse===i&&!SL2.baseLocked)Zi.camps=[]; /* säkrad bas: inga nya zombies inne */
    ZONES[to]=Zi;
   }
  }
- if(typeof to==='string'&&to!=='lindbyn'&&!to.startsWith('lindhus:')){
-  try{msg('Vägen mot Norrhamn är låst ännu. Älvudden är världen — tills vidare.')}catch(e){}
+ if(to==='lindbyn'&&fromZ&&String(fromZ).startsWith('lindhus:')){
+  const hi0=+String(fromZ).slice(8);
+  if(hi0>=30)to=slHouseZone(hi0); /* hus på vägen/i Norrhamn: ut i rätt zon */
+ }
+ if(typeof to==='string'&&!['lindbyn','vagen','norrhamn'].includes(to)&&!to.startsWith('lindhus:')){
+  try{msg('Dit går ingen väg. Älvudden, vägen norrut och Norrhamn är världen.')}catch(e){}
   return _tr.call(this,'lindbyn',{x:START.x*T,y:START.y*T});
  }
- const r=_tr.apply(this,arguments);
+ const r=_tr.call(this,to,o);
  try{
-  if(fromZ&&String(fromZ).startsWith('lindhus:')&&to==='lindbyn'&&slOutMobs&&slOutMobs.length){
+  if(fromZ&&String(fromZ).startsWith('lindhus:')&&['lindbyn','vagen','norrhamn'].includes(to)&&slOutMobs&&slOutMobs.length){
    const hi=slOutHouse>=0?slOutHouse:+String(fromZ).slice(8);
    const h=HOUSES[hi];
    const doorX=h?(h[0]+Math.floor(h[2]/2)+.5)*T:P.x, doorY=h?(h[1]+h[3])*T+46:P.y;
@@ -202,7 +208,7 @@ try{const _nh=newHero;newHero=function(){const h=_nh.apply(this,arguments);
    Startplats bara för ny hjälte eller efter död enligt reglerna. */
 function slSavePos(){
  try{if(!hero||!P||P.dead>0||!Z||!document.body.classList.contains('playing'))return;
-  if(Z.z!=='lindbyn'&&inHouse()<0)return;
+  if(!slOutdoor()&&inHouse()<0)return;
   SL2.pos={z:Z.z,x:Math.round(P.x),y:Math.round(P.y),t:Date.now(),
    jeep:(typeof slInJeep!=='undefined'?slInJeep:-1)};
   hero.loc={z:Z.z,x:Math.round(P.x),y:Math.round(P.y)};dirty=1;saveSL();
@@ -218,7 +224,7 @@ try{const _bg=begin;begin=function(h){
  try{if(h){h.cls='krigare';h.slSurvivor=1;if(h.tal)h.tal.spec=''}}catch(e){}
  const r=_bg.apply(this,arguments);
  try{if(h)h.tut=99;
-  if(saved&&(saved.z==='lindbyn'||String(saved.z).startsWith('lindhus:'))){
+  if(saved&&(['lindbyn','vagen','norrhamn'].includes(saved.z)||String(saved.z).startsWith('lindhus:'))){
    travel(saved.z,{x:saved.x,y:saved.y});
    if(saved.jeep>=0&&SL2.jeeps&&SL2.jeeps[saved.jeep]&&
       Math.hypot(SL2.jeeps[saved.jeep].x-P.x,SL2.jeeps[saved.jeep].y-P.y)<160)
@@ -242,11 +248,11 @@ function nearLoot(){if(!Z)return null;
   if(Math.hypot(l.x*T-P.x,l.y*T-P.y)<70)return l}return null}
 try{const _fa=findAct;findAct=function(){
  try{
-  if(hero&&P.dead<=0&&Z&&(Z.z==='lindbyn'||inHouse()>=0)){
+  if(hero&&P.dead<=0&&Z&&(slOutdoor()||inHouse()>=0)){
    const l=nearLoot();
    if(l)return{k:'sl',l:'Sök: '+l.n.replace(/^Ta |^Plocka |^Fyll /,''),f:()=>{
      slLootOpen('loot',{},'Loot — '+l.n.replace(/^Ta |^Plocka |^Fyll /,''))}};
-   if(SL2.weapon.k==='yxa'&&Z.z==='lindbyn'&&Z.decor){
+   if(SL2.weapon.k==='yxa'&&slOutdoor()&&Z.decor){
     const tr=Z.decor.find(d=>(d.k==='barr'||d.k==='pil')&&Math.hypot(d.x-P.x,d.y-P.y)<76);
     if(tr){const id='tree'+Math.round(tr.x)+'_'+Math.round(tr.y);
      if(!SL2.lootTaken[id]||Date.now()-SL2.lootTaken[id]>3600e3)
@@ -505,7 +511,7 @@ function slWear(w){
 }
 try{const _atk=attack;attack=function(tg){
  try{
-  if(!hero||!Z||(Z.z!=='lindbyn'&&inHouse()<0))return _atk.apply(this,arguments);
+  if(!hero||!Z||(!slOutdoor()&&inHouse()<0))return _atk.apply(this,arguments);
   if(P.cd>0||P.dead>0||P.db.freeze||P.db.stun||P.db.fear)return;
   const w=SLWEAPONS[SL2.weapon.k]||SLWEAPONS.hander;
   const know=1+Math.min(.4,(SL2.skill-1)*.04);
@@ -707,7 +713,7 @@ setInterval(()=>{
 setInterval(()=>{
  try{
   if(!hero||!P||P.dead>0||!document.body.classList.contains('playing')
-   ||typeof mobs==='undefined'||!Z||(Z.z!=='lindbyn'&&inHouse()<0)
+   ||typeof mobs==='undefined'||!Z||(!slOutdoor()&&inHouse()<0)
    ||(typeof slInJeep!=='undefined'&&slInJeep>=0)){slGrabT=0;return} /* v33 aldrig grepp i jeep */
   const now=Date.now();
   let speed=999;
@@ -944,17 +950,17 @@ function drawJeep(j){
 }
 window.SLjeepSprite=slJeepSprite;
 try{const _ve=v5Ents;v5Ents=function(ents,vis,tm){_ve.apply(this,arguments);
- try{if(Z&&Z.z==='lindbyn')for(const j of SL2.jeeps)
-  if(vis({x:j.x,y:j.y},140))ents.push({y:j.y+22,d:()=>drawJeep(j)})}catch(e){}}}catch(e){}
+ try{if(Z&&slOutdoor())for(const j of SL2.jeeps)
+  if((j.z||'lindbyn')===Z.z&&vis({x:j.x,y:j.y},140))ents.push({y:j.y+22,d:()=>drawJeep(j)})}catch(e){}}}catch(e){}
 try{const _fa2=findAct;findAct=function(){
  try{
-  if(hero&&P.dead<=0&&Z&&Z.z==='lindbyn'){
+  if(hero&&P.dead<=0&&Z&&slOutdoor()){
    if(slInJeep>=0){const j=SL2.jeeps[slInJeep];
     return{k:'sl',l:'Gå ur jeepen ('+SLJEEP_COLS[j.col][0]+') · ⛽ '+Math.round(j.fuel)+'%',f:()=>{
      slInJeep=-1;slJeepV=0;P.x=j.x+Math.cos(j.a+Math.PI/2)*52;P.y=j.y+Math.sin(j.a+Math.PI/2)*52;
      msg('Du gick ur jeepen. Den står kvar här med '+Math.round(j.fuel)+'% bensin.');saveSL();drawHUD()}}}
    let best=-1,bd=1e9;
-   SL2.jeeps.forEach((j,i)=>{const d=Math.hypot(j.x-P.x,j.y-P.y);if(d<bd){bd=d;best=i}});
+   SL2.jeeps.forEach((j,i)=>{if((j.z||'lindbyn')!==Z.z)return;const d=Math.hypot(j.x-P.x,j.y-P.y);if(d<bd){bd=d;best=i}});
    if(best>=0&&bd<95){const j=SL2.jeeps[best];
     if(SL2.fuelCan>0&&j.fuel<85)
      return{k:'sl',l:'Fyll bensin från dunk ('+SL2.fuelCan+' dunkar) · tank '+Math.round(j.fuel)+'%',f:()=>{
@@ -974,7 +980,7 @@ let slJeepLastT=0,slJeepSaveT=0,slScrapeT=0;
 (function slJeepLoop(ts){requestAnimationFrame(slJeepLoop);
  const dt=Math.min(.05,Math.max(.001,((ts||0)-slJeepLastT)/1000||.016));slJeepLastT=ts||0;
  try{
-  if(slInJeep<0||!hero||!P||P.dead>0||!Z||Z.z!=='lindbyn')return;
+  if(slInJeep<0||!hero||!P||P.dead>0||!Z||!slOutdoor())return;
   const j=SL2.jeeps[slInJeep];if(!j){slInJeep=-1;return}
   slJeepDmg(j);
   /* v19 körning (Robin): vänster joystick styr (sväng), X/A gasar,
@@ -1100,9 +1106,9 @@ try{addEventListener('beforeunload',()=>saveSL());
 /* v11 jeep-markörer på minimapen (Robin frågade vart jeeparna är):
    🚙 i jeepens färg, klämd till minimap-kanten om den är utanför vyn */
 try{const _mini=mini;mini=function(){_mini.apply(this,arguments);
- try{if(!Z||Z.z!=='lindbyn'||typeof mc==='undefined')return;
+ try{if(!Z||!slOutdoor()||typeof mc==='undefined')return;
   const s=208,tx=P.x/T,ty=P.y/T,span=40,k=s/span;
-  for(const j of SL2.jeeps){
+  for(const j of SL2.jeeps){if((j.z||'lindbyn')!==Z.z)continue;
    const bx=Math.max(13,Math.min(s-13,(j.x/T-tx)*k+s/2));
    const by=Math.max(13,Math.min(s-13,(j.y/T-ty)*k+s/2));
    mc.beginPath();mc.arc(bx,by,12,0,7);
@@ -2770,7 +2776,7 @@ try{const _dmi3=drawMobIcons;drawMobIcons=function(){
    const wins=slHouseWindows(slBreach.house);
    wins.forEach((w,i)=>{if(i===0)drawWindow(w.x*T,w.y*T,w.wall);
     else slDrawWindowPlain(w.x*T,w.y*T,w.wall)});
-  }else if(Z.z==='lindbyn'){
+  }else if(slOutdoor()&&Z.z===slHouseZone(slBreach.house)){
    const h=HOUSES[slBreach.house];
    if(h){drawDoor((h[0]+h[2]/2+.5)*T,(h[1]+h[3])*T+16,false);
     /* fönster på sydfasaden, bredvid dörren — inte på taket */
@@ -3387,7 +3393,7 @@ setInterval(()=>{
      m.hx=m.slHome.x;m.hy=m.slHome.y}
     if(m.aggro&&d>950){m.aggro=0;m.hx=m.slHome.x;m.hy=m.slHome.y}
    }
-   if(Z.z!=='lindbyn')continue;
+   if(!slOutdoor())continue;
    /* mur: spelaren kan inte gå rakt igenom klustret */
    if(slInJeep<0&&d<46&&d>.01){
     const a=Math.atan2(P.y-m.y,P.x-m.x);
@@ -3698,6 +3704,7 @@ function slDeadMap(){SL2.deadCamps=SL2.deadCamps||{};return SL2.deadCamps}
 function slCampCalmMs(c){
  if(!c)return 9*6e4;
  if(c.id&&c.id.startsWith('alv:kluster'))return 10*6e4;
+ if(c.id&&(c.id.startsWith('nh:')||c.id.startsWith('vag:')))return 6*6e4;
  if(c.id&&c.id.startsWith('alv:hus'))return 20*6e4;
  const tx=c.x/T,ty=c.y/T;
  if(Math.hypot(tx-97,ty-105)<20)return 4*6e4;          /* centrum */
@@ -3708,7 +3715,7 @@ function slCampCalmMs(c){
 }
 {const _k=kill;kill=function(m,quiet){
   const r=_k.apply(this,arguments);
-  try{if(m&&m.cid&&m.t<=1&&Z&&(Z.z==='lindbyn'||String(Z.z).startsWith('lindhus:'))){
+  try{if(m&&m.cid&&m.t<=1&&Z&&(slOutdoor()||String(Z.z).startsWith('lindhus:'))){
    const c=(Z.camps||[]).find(x=>x.id===m.cid);
    const until=Date.now()+slCampCalmMs(c||{id:m.cid,x:m.x,y:m.y});
    slDeadMap()[m.cid]=until;
@@ -3718,7 +3725,7 @@ function slCampCalmMs(c){
   return r}}
 /* spawn-regler: ersätter campTick i Älvudden/hus */
 {const _ct=campTick;campTick=function(){
- if(!Z||(Z.z!=='lindbyn'&&!String(Z.z).startsWith('lindhus:')))return _ct.apply(this,arguments);
+ if(!Z||(!slOutdoor()&&!String(Z.z).startsWith('lindhus:')))return _ct.apply(this,arguments);
  if(!wild())return;
  const now=Date.now(),dead=slDeadMap();
  for(const k in dead)if(dead[k]<now-36e5)delete dead[k];
@@ -3738,7 +3745,9 @@ function slCampCalmMs(c){
   const wasDead=!!dead[c.id];
   if(wasDead&&!c.id.startsWith('alv:kluster')){
    /* ersättaren vandrar in från stadens kant/skogen mot sitt område */
-   const edges=[[24,120],[24,60],[105,18],[185,40],[192,120],[150,188],[70,192],[30,180]];
+   const edges=Z.z==='norrhamn'?[[330,646],[52,330],[620,330],[330,24],[120,620],[560,620]]
+    :Z.z==='vagen'?[[105,196],[105,14],[100,110]]
+    :[[24,120],[24,60],[105,18],[185,40],[192,120],[150,188],[70,192],[30,180]];
    let best=null,bd=1e18;
    for(const e of edges){const ex=e[0]*T,ey=e[1]*T;
     if(Math.hypot(ex-P.x,ey-P.y)<700)continue;
@@ -4044,7 +4053,7 @@ setInterval(()=>{
 /* --- 4. Dricka ur älven vid strandkanten + fylla flaskan --- */
 function slNearRiver(){
  try{
-  if(!Z||Z.z!=='lindbyn'||!Z.M)return false;
+  if(!Z||!slOutdoor()||!Z.M)return false;
   const tx=Math.floor(P.x/T),ty=Math.floor(P.y/T);
   if(Z.M[ty*Z.N+tx]===3)return true;
   for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
@@ -4659,9 +4668,9 @@ window.SLcar19=()=>({
 let slTriPrev20=false,slBrakeHintT20=0;
 function slNearJeep20(){
  try{
-  if(!hero||P.dead>0||!Z||Z.z!=='lindbyn')return -1;
+  if(!hero||P.dead>0||!Z||!slOutdoor())return -1;
   let best=-1,bd=1e9;
-  SL2.jeeps.forEach((j,i)=>{const d=Math.hypot(j.x-P.x,j.y-P.y);
+  SL2.jeeps.forEach((j,i)=>{if((j.z||'lindbyn')!==Z.z)return;const d=Math.hypot(j.x-P.x,j.y-P.y);
    if(d<bd){bd=d;best=i}});
   return bd<95?best:-1;
  }catch(e){return -1}
@@ -4835,7 +4844,7 @@ window.SLStuckArrows=slStuckArrows;
 window.SLAim={on:false,ang:0,src:'',cancel:false};
 const slRanged21=()=>{try{const w=SLWEAPONS[SL2.weapon.k];
  return w&&w.ammo?w:null}catch(e){return null}};
-const slAimOk21=()=>!!(hero&&P&&P.dead<=0&&Z&&(Z.z==='lindbyn'||inHouse()>=0)
+const slAimOk21=()=>!!(hero&&P&&P.dead<=0&&Z&&(slOutdoor()||inHouse()>=0)
  &&!(typeof slInJeep!=='undefined'&&slInJeep>=0)&&slRanged21()
  &&document.body.classList.contains('playing'));
 function slBowDraw21(){try{slTone(180,320,.28,'sine',.035);
@@ -5117,7 +5126,7 @@ function slSanitize22(){
   }}catch(e){}
   /* mob-sanering i Älvudden: bara zombies, alla fält ändliga */
   try{if(typeof mobs!=='undefined'&&Array.isArray(mobs)&&typeof Z!=='undefined'&&Z
-      &&(Z.z==='lindbyn'||String(Z.z).startsWith('lindhus:'))){
+      &&(slOutdoor()||String(Z.z).startsWith('lindhus:'))){
    for(let i=mobs.length-1;i>=0;i--){const m=mobs[i];
     if(!m||m.t>1||m.arb||m.boss||m.wb||m.rare){mobs.splice(i,1);continue}
     m.lv=Math.max(1,Math.min(5,slFin(m.lv,2)));
@@ -5243,14 +5252,14 @@ function slNoRange24(){
 window.SLnoRange24=slNoRange24;slNoRange24();setInterval(slNoRange24,400);
 /* 2) Pinnar vid träd, sten vid älvstrand/mark — interact, touch+kontroll */
 function slNearWater24(){
- try{if(!Z||Z.z!=='lindbyn'||!Z.M)return false;
+ try{if(!Z||!slOutdoor()||!Z.M)return false;
   const cx=Math.round(P.x/T),cy=Math.round(P.y/T);
   for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)
    if(Z.M[(cy+dy)*Z.N+(cx+dx)]===3)return true;
  }catch(e){}return false}
 try{const _fa24=findAct;findAct=function(){
  /* sten före drick-act när pinnar finns (annars nås aldrig stenen) */
- try{if(hero&&P.dead<=0&&Z&&Z.z==='lindbyn'&&(SL2.stick||0)>0&&slNearWater24()){
+ try{if(hero&&P.dead<=0&&Z&&slOutdoor()&&(SL2.stick||0)>0&&slNearWater24()){
   const id='stone'+Math.round(P.x/T/4)+'_'+Math.round(P.y/T/4);
   if(!SL2.lootTaken[id]||Date.now()-SL2.lootTaken[id]>600e3)
    return{k:'sl',l:'Plocka sten vid älvstranden',f:()=>{
@@ -5260,7 +5269,7 @@ try{const _fa24=findAct;findAct=function(){
  const prev=_fa24.apply(this,arguments);
  try{
   if(prev&&prev.k==='sl')return prev;
-  if(hero&&P.dead<=0&&Z&&Z.z==='lindbyn'){
+  if(hero&&P.dead<=0&&Z&&slOutdoor()){
    if(Z.decor){
     const tr=Z.decor.find(d=>(d.k==='barr'||d.k==='pil')
      &&Math.hypot(d.x-P.x,d.y-P.y)<76);
@@ -6143,12 +6152,12 @@ try{const _fa25=findAct;findAct=function(){
     }
     return a;
    }
-   if(Z.z==='lindbyn'){
+   if(slOutdoor()){
     const a=_fa25.apply(this,arguments);
     if(a&&/jeepen|bensin från dunk/i.test(a.l)){
      if(/^Sätt dig/.test(a.l)){
       let best=-1,bd=1e9;
-      SL2.jeeps.forEach((j,i)=>{const dd=Math.hypot(j.x-P.x,j.y-P.y);
+      SL2.jeeps.forEach((j,i)=>{if((j.z||'lindbyn')!==Z.z)return;const dd=Math.hypot(j.x-P.x,j.y-P.y);
        if(dd<bd){bd=dd;best=i}});
       const r=best>=0&&sl25JeepsRemote&&sl25JeepsRemote[best];
       if(r&&r.driver&&r.driver!==uid&&Date.now()-(r.t||0)<6000)
@@ -6470,7 +6479,7 @@ setInterval(()=>{
    /* annan spelare kör: jeepen följer hens position mjukt */
    try{for(const q of peers.values()){
     const idx=q.lk&&q.lk.slCarJeep;
-    if(typeof idx==='number'&&q.z==='lindbyn'&&SL2.jeeps[idx]&&
+    if(typeof idx==='number'&&['lindbyn','vagen','norrhamn'].includes(q.z)&&SL2.jeeps[idx]&&
        !(typeof slInJeep!=='undefined'&&slInJeep===idx)){
      SL2.jeeps[idx].x=q.x;SL2.jeeps[idx].y=q.y;
     }
@@ -6682,7 +6691,7 @@ function sl26Fish(){
 function sl26ForageSpots(){
  const spots=[];
  try{
-  if(!Z||Z.z!=='lindbyn'||!Z.decor)return spots;
+  if(!Z||!slOutdoor()||Z.z==='norrhamn'||!Z.decor)return spots;
   Z.decor.forEach((d,i)=>{
    if(d.k!=='barr'&&d.k!=='pil')return;
    if(i%7===3)spots.push({k:'berry',x:d.x+34,y:d.y+18,id:'berry'+i});
@@ -6859,9 +6868,9 @@ try{const _fa26=findAct;findAct=function(){
     return{k:'sl',l:'🔥 Eldplats · brinner ~'+mins+' min · lägg på pinnar',
      f:()=>sl26LightFire()};
    }
-   if(Z.z==='lindbyn'&&!(typeof slInJeep!=='undefined'&&slInJeep>=0)){
+   if(slOutdoor()&&!(typeof slInJeep!=='undefined'&&slInJeep>=0)){
     /* regntunna vid husdörr */
-    for(let i=0;i<HOUSES.length;i++){
+    for(let i=0;i<HOUSES.length;i++){if(slHouseZone(i)!==Z.z)continue;
      const bp=sl26BarrelPos(i),amt=SL2.barrels[i]||0;
      if(amt>=1&&Math.hypot(bp.x-P.x,bp.y-P.y)<80)
       return{k:'sl',l:'🛢️ Regntunna · '+Math.floor(amt)
@@ -7001,7 +7010,7 @@ try{const _dmi26=drawMobIcons;drawMobIcons=function(){
    }
    g.restore();
   }
-  if(Z.z==='lindbyn'){
+  if(slOutdoor()){
    g.save();
    for(const s of sl26ForageSpots()){
     if(Math.hypot(s.x-P.x,s.y-P.y)>900)continue;
@@ -7292,7 +7301,7 @@ function sl27Curtain(hi,idx){
 }
 /* --- spikfälla --- */
 function sl27PlaceTrap(){
- if(!Z||Z.z!=='lindbyn'){msg('Spikfällan sätts utomhus — '
+ if(!Z||!slOutdoor()){msg('Spikfällan sätts utomhus — '
   +'utanför basens dörr är bäst.');return false}
  let paid=null;
  if((SL2.stick||0)>=2&&(SL2.stone||0)>=1){
@@ -7327,7 +7336,7 @@ let sl27TrapCd=0,sl27StuckUntil=0;
 setInterval(()=>{
  try{
   if(typeof hero==='undefined'||!hero||!P||P.dead>0||!Z
-   ||Z.z!=='lindbyn'
+   ||!slOutdoor()
    ||!document.body.classList.contains('playing'))return;
   const now=Date.now();
   for(const {tr,hi} of sl27AllTraps()){
@@ -7654,7 +7663,7 @@ try{const _fa27=findAct;findAct=function(){
       return{k:'sl',l:'🩹 Sjukvårdshörna · bandage/medicin',
        f:()=>slLootOpen('med27',{},'Sjukvårdshörna i basen')};
     }
-   }else if(Z.z==='lindbyn'&&SL2.baseHouse>=0){
+   }else if(slOutdoor()&&SL2.baseHouse>=0&&Z.z===slHouseZone(SL2.baseHouse)){
     const h=HOUSES[SL2.baseHouse];
     const dx=(h[0]+Math.floor(h[2]/2)+.5)*T,dy=(h[1]+h[3])*T+16;
     if(Math.hypot(dx-P.x,dy-P.y)<95){
@@ -7799,7 +7808,7 @@ try{const _dw27=drawWeather;drawWeather=function(){
  const r=_dw27.apply(this,arguments);
  try{
   if(!hero||!Z)return r;
-  if(Z.z==='lindbyn'||inHouse()>=0){
+  if(slOutdoor()||inHouse()>=0){
    g.fillStyle='rgba(66,74,78,.34)';g.fillRect(0,0,W,H);
    const vg=g.createRadialGradient(W/2,H/2,H*.42,W/2,H/2,W*.78);
    vg.addColorStop(0,'rgba(10,12,10,0)');
@@ -8057,7 +8066,7 @@ try{const _dmi27=drawMobIcons;drawMobIcons=function(){
     sl27DrawGen(SL27_GEN.x*T,SL27_GEN.y*T,tm);
    }
   }
-  if(Z.z==='lindbyn'){
+  if(slOutdoor()){
    /* spikfällor ute */
    for(const {tr} of sl27AllTraps())
     if(tr.hp>0&&Math.abs(tr.x-P.x)<900&&Math.abs(tr.y-P.y)<640)
@@ -8348,7 +8357,7 @@ function sl28Knockdown(m,ang,why){
 try{const _atk28=attack;attack=function(tg){
  try{
   const w0=SLWEAPONS[SL2.weapon.k]||SLWEAPONS.hander;
-  if(w0.ammo||!hero||!Z||(Z.z!=='lindbyn'&&inHouse()<0))
+  if(w0.ammo||!hero||!Z||(!slOutdoor()&&inHouse()<0))
    return _atk28.apply(this,arguments);
   if(P.cd>0||P.dead>0||P.db.freeze||P.db.stun||P.db.fear)return;
   const wk=SL2.weapon.k,w=w0,now=Date.now();
@@ -10178,7 +10187,7 @@ setInterval(()=>{
   }
   /* fler i centrum på natten: vandrar in från mörkret, aldrig
      synligt (<520 px), tak så det inte blir orimligt */
-  if(band==='natt'&&Z&&Z.z==='lindbyn'&&sl31Tick%2===0){
+  if(band==='natt'&&Z&&slOutdoor()&&sl31Tick%2===0){
    const dCentre=Math.hypot(P.x-SL31_CENTRE.x,P.y-SL31_CENTRE.y);
    const inCentre=mobs.filter(m=>!m.dead&&m.t<=1
     &&Math.hypot(m.x-SL31_CENTRE.x,m.y-SL31_CENTRE.y)<520).length;
@@ -10742,9 +10751,26 @@ try{const _ai34=mobAI;mobAI=function(m,dt){
 try{const _dh34=drawHero;drawHero=function(x,y,cls,race,lk,f,wk,sw,spin,hurt,dead,tm,ref){
  const crouch=!dead&&(ref===P?sl34Sneak:(lk&&lk.slSneak));
  if(!crouch)return _dh34.apply(this,arguments);
+ /* v37 Robin: huvudet blev mindre vid smyg — rotorsaken var att hela
+    figuren skalades 0,72 vertikalt. Nu samma proportioner/huvudstorlek:
+    benen komprimeras (knäböj), överkropp+huvud ritas oskalade men
+    sänkta och framåtlutade åt nosens håll, i alla 18 vinklar. */
+ const bob=Math.sin((wk||0)*2)*2.2;
+ const hipDrop=21+bob;
+ const leanX=Math.cos(f||0)*10,leanY=Math.sin(f||0)*5;
+ /* pass 1: benen, knäböjda (komprimerade mot fötterna) */
  g.save();
- g.translate(x,y+2);g.scale(1,.72);g.translate(-x,-y);
- const r=_dh34.apply(this,arguments);
+ g.beginPath();g.rect(x-80,y-42,160,52);g.clip();
+ g.translate(x,y+2);g.scale(1,.56);g.translate(-x,-y);
+ let r=_dh34.apply(this,arguments);
+ g.restore();
+ /* pass 2: överkropp + huvud, oskalade, sänkta + framåtlutade */
+ g.save();
+ g.beginPath();g.rect(x-100,y-200,200,174);g.clip();
+ g.translate(x+leanX,y+hipDrop+leanY);
+ g.rotate(.12*Math.cos(f||0));
+ g.translate(-x,-y);
+ r=_dh34.apply(this,arguments);
  g.restore();
  return r}}catch(e){}
 try{const _lk34=lkFull;lkFull=function(){
@@ -10758,7 +10784,7 @@ try{const _fl34=fixLook;fixLook=function(l){
 /* tyst avslut bakifrån; vanligt slag/skott bryter smygandet */
 try{const _atk34=attack;attack=function(tg){
  try{
-  if(sl34Sneak&&hero&&Z&&(Z.z==='lindbyn'||inHouse()>=0)
+  if(sl34Sneak&&hero&&Z&&(slOutdoor()||inHouse()>=0)
      &&P.cd<=0&&P.dead<=0){
    const w=SLWEAPONS[SL2.weapon.k]||SLWEAPONS.hander;
    if(!w.ammo){
@@ -11294,5 +11320,303 @@ window.SL36={mag:()=>Math.round(sl36Mag*100)/100,
  dropItem:sl36DropItem,dropWeapon:sl36DropWeapon,
  pickup:sl36Pickup,subscribe:sl36SubscribeDrops};
 
+
+/* ===== v37 · NORRHAMN steg 1 (Robin valde 1,1,1,1,1 2026-12-27) =====
+   En stor tät zon 660x660 (~10x Älvuddens yta 210x210) som bara laddas
+   runt spelaren: motorn ritar bara synliga rutor, zombie-camps spawnar
+   bara 520-1250 px bort (max 32 mobs), och decor/facklor/labels byts
+   till chunk-urval (3x3 chunks à 80 rutor) runt spelaren var 600 ms.
+   Väg norrut från Älvudden genom skog (egen zon 'vagen') med enstaka
+   hus + bensinmack, till fots eller jeep (jeepen följer med över
+   zongränsen med exakt bensin/skada). Höghus/gator/torg/hamn/sjukhus/
+   polisstation/köpcentrum, enterbara byggnader med loot (gevär och
+   ammunition i polisstation/jaktbutik), fler zombies + kluster.
+   PvP överallt utom kolonin: kolonikvarteret är uppmärkt med mur/port
+   och säker zon redan nu, kolonister/maktkamp byggs steg 2-4.
+   Spawn aldrig i staden: ny hjälte/död vaknar i Älvudden/basen. */
+const SL37_VAGEN_HOUSES=[
+ [112,96,11,6,'Bensinmacken','mack'],[88,140,8,5,'Öde hus','villa'],
+ [114,52,8,5,'Jaktstugan','jakt'],[86,168,8,5,'Öde hus','villa']];
+const SL37_SPECIALS=[
+ [452,120,20,12,'Sjukhuset Norrhamn','sjukhus'],
+ [300,196,16,10,'Polisstationen Norrhamn','polis'],
+ [196,300,24,14,'Köpcentrumet','kopcentrum'],
+ [452,452,16,10,'Polisstationen Hamnen','polis'],
+ [120,452,18,11,'Jaktbutiken','jakt'],
+ [76,196,16,10,'Hamnhuset','hamn'],
+ [516,300,18,11,'Lagret','lager'],
+ [300,516,18,11,'Verkstaden','verkstad'],
+ [196,120,14,9,'Apoteket','med'],
+ [516,120,16,10,'Mataffären','mat']];
+const SL37_FILLER=[];
+const SL37_NH_HOUSES=SL37_SPECIALS.slice();
+try{
+ const R37=rng(37037);
+ const blocked37=(x,y,w,h)=>{
+  const rects=[[286,286,88,88],[382,292,68,68],[317,350,26,310],
+   [0,0,72,660],[440,108,44,36],[288,184,40,34],[184,288,52,38],
+   [440,440,40,34],[108,440,40,34],[64,184,40,34],[504,288,42,35],
+   [288,504,42,35],[184,108,38,33],[504,108,40,34]];
+  return rects.some(([rx,ry,rw,rh])=>x<rx+rw&&x+w>rx&&y<ry+rh&&y+h>ry)};
+ for(let by=36;by<612;by+=60)for(let bx=76;bx<612;bx+=60){
+  const spots=[[bx+3,by+4],[bx+29,by+30]];
+  for(const [hx,hy] of spots){
+   const w=16+(R37()*5|0),h=10+(R37()*4|0);
+   if(blocked37(hx,hy,w,h))continue;
+   const dc=Math.hypot(hx-330,hy-330);
+   if(SL37_NH_HOUSES.length<104&&R37()<.82){
+    const roll=R37();
+    const kind=dc<190?(roll<.45?'hoghus':roll<.7?'lagenhet':roll<.85?'affar':'mat')
+     :(roll<.4?'hoghus':roll<.65?'lagenhet':roll<.8?'verkstad':roll<.9?'lager':'affar');
+    const name=kind==='hoghus'?'Höghus':kind==='lagenhet'?'Lägenhetshus'
+     :kind==='affar'?'Affär':kind==='mat'?'Mataffär'
+     :kind==='verkstad'?'Verkstad':'Lager';
+    SL37_NH_HOUSES.push([hx,hy,w,h,name,kind]);
+   }else SL37_FILLER.push([hx,hy,w,h]);
+  }
+ }
+}catch(e){}
+const SL37_FIRST_NH=30+SL37_VAGEN_HOUSES.length;
+try{
+ Object.assign(STYLES,{
+  hoghus:{wall:'#9aa0a6',roof:'#4a4e54',door:'#2e3238',acc:'#7a8894',sc:2.3,floors:3,dead:1},
+  lagenhet:{wall:'#b8a894',roof:'#5e4a3a',door:'#3e2e20',acc:'#8a7a5a',sc:1.7,floors:3,dead:1},
+  affar:{wall:'#a8b4b8',roof:'#3e4e56',door:'#24343c',acc:'#c9a03a',sc:1.1,dead:1},
+  kopcentrum:{wall:'#c2c8cc',roof:'#46525a',door:'#2a363e',acc:'#3a9ac9',sc:1.5,floors:3,dead:1},
+  jakt:{wall:'#a89878',roof:'#4e3e28',door:'#32261a',acc:'#5a7a3a',sc:1,dead:1},
+  mack:{wall:'#d8d4c8',roof:'#8a3a2e',door:'#4a2a20',acc:'#c93a2e',sc:1.05,dead:1}});
+ Object.assign(FURN,{
+  hoghus:FURN.villa,lagenhet:FURN.villa,affar:FURN.mat,
+  kopcentrum:FURN.mat,jakt:FURN.polis,mack:FURN.verkstad});
+ for(const h of SL37_VAGEN_HOUSES.concat(SL37_NH_HOUSES)){
+  HOUSES.push(h);
+  LIND_HOUSES.push(h.slice(0,5));
+  LIND_STYLE.push(STYLES[h[5]]||STYLES.villa);
+  LIND_IN.push({f:FURN[h[5]]||FURN.villa});
+  try{LIND_SIGN.push(h[4])}catch(e){}
+ }
+ /* loot i väg- och Norrhamnshusen: gevär/ammunition där det hör hemma */
+ const add37=(i,k,n,x,y,w)=>LOOT.push({id:'nh'+i+'_'+k+'_'+LOOT.length,
+  z:'lindhus:'+i,x,y,k,n,w});
+ for(let i=30;i<HOUSES.length;i++){
+  const kind=HOUSES[i][5],nm=HOUSES[i][4];
+  if(kind==='mack'){add37(i,'fuel','Ta bensindunk · '+nm,7,7);
+   add37(i,'fuel','Ta bensindunk · '+nm,12,8);add37(i,'food','Plocka mat · '+nm,9,9)}
+  else if(kind==='jakt'){add37(i,'weapon','Ta gevär · '+nm,12,7,'gevar');
+   add37(i,'ammo','Ta ammunition · '+nm,10,8);add37(i,'arrows','Ta pilar · '+nm,8,9);
+   add37(i,'weapon','Ta pilbåge · '+nm,6,7,'bage')}
+  else if(kind==='polis'){add37(i,'ammo','Ta ammunition · '+nm,12,7);
+   add37(i,'ammo','Ta ammunition · '+nm,13,8);
+   add37(i,'weapon','Ta gevär · '+nm,10,7,'gevar');
+   add37(i,'weapon','Ta hagelgevär · '+nm,11,9,'hagel');
+   add37(i,'weapon','Ta pistol · '+nm,8,8,'pistol')}
+  else if(kind==='sjukhus'){add37(i,'med','Ta medicin · '+nm,6,7);
+   add37(i,'med','Ta antibiotika · '+nm,12,7);add37(i,'bandage','Ta bandage · '+nm,9,9);
+   add37(i,'food','Plocka mat · '+nm,10,10)}
+  else if(kind==='kopcentrum'||kind==='mat'){add37(i,'food','Plocka mat · '+nm,7,7);
+   add37(i,'food','Plocka mat · '+nm,12,7);add37(i,'water','Ta vatten · '+nm,9,9);
+   add37(i,'cloth','Ta tjocka kläder · '+nm,13,9)}
+  else if(kind==='med'){add37(i,'med','Ta medicin · '+nm,7,7);
+   add37(i,'bandage','Ta bandage · '+nm,12,8)}
+  else if(kind==='verkstad'||kind==='lager'){add37(i,'mat','Ta material · '+nm,7,7);
+   add37(i,'weapon','Ta kofot · '+nm,11,8,'kofot');
+   if(i%2===0)add37(i,'fuel','Ta bensindunk · '+nm,13,9);
+   if(kind==='lager')add37(i,'ammo','Ta ammunition · '+nm,9,10)}
+  else if(kind==='hamn'){add37(i,'food','Plocka mat · '+nm,8,7);
+   add37(i,'mat','Ta material · '+nm,12,8);add37(i,'fuel','Ta bensindunk · '+nm,10,9)}
+  else if(kind==='affar'){add37(i,'food','Plocka mat · '+nm,8,7);
+   add37(i,'cloth','Ta tjocka kläder · '+nm,12,8);add37(i,'mat','Ta material · '+nm,6,9)}
+  else{add37(i,'food','Plocka mat · '+nm,8,7);
+   if(i%3===0)add37(i,'med','Ta medicin · '+nm,12,8);
+   if(i%3===1)add37(i,'bandage','Ta bandage · '+nm,6,8);
+   add37(i,'weapon',i%4===0?'Ta machete · '+nm:(i%2===0?'Ta kniv · '+nm:'Ta baseballträ · '+nm),
+    10,8,i%4===0?'machete':(i%2===0?'kniv':'tra'));
+   if(i%4===2)add37(i,'cloth','Ta tjocka kläder · '+nm,13,9)}
+ }
+ ZN.vagen='Vägen mot Norrhamn';ZN.norrhamn='Norrhamn';
+ ZLV.vagen=[1,4];ZLV.norrhamn=[3,8];
+ ZMOB.vagen=[1,1,1];ZMOB.norrhamn=[1,1,1];
+ RARES.vagen=[];RARES.norrhamn=[];
+ PAL.vagen=PAL.lindbyn;
+ PAL.norrhamn={f:['#6d7168','#686c63','#73776c','#64685f'],
+  w:['#4a4d47','#454842','#4f524b','#41443e'],top:'#7d8078',
+  face:'#2c2e29',fog:.12,wat:'#2a4a56'};
+}catch(e){}
+/* Älvudden-gen får aldrig se väg/Norrhamnshusen (koordinater utanför 210) */
+try{const _gen37=GEN11.lindbyn;GEN11.lindbyn=function(Z,R,carve,P2){
+ const keep=HOUSES.splice(30),keepL=LIND_HOUSES.splice(30);
+ try{_gen37.apply(this,arguments)}finally{
+  HOUSES.push(...keep);LIND_HOUSES.push(...keepL)}
+ for(const lb of Z.labels)if(/låst/.test(lb.t))lb.t='Vägen mot Norrhamn ↑';
+ Z.labels.push({x:97.5*T,y:6.5*T,t:'Till Norrhamn · norrut'});
+}}catch(e){}
+GEN11.vagen=(Z,R,carve,P2)=>{
+ const N=Z.N,M=Z.M;M.fill(1);
+ const roadX=y=>105+Math.round(Math.sin(y/23)*9);
+ for(let y=2;y<N-2;y++){const cx=roadX(y);
+  for(let x=cx-4;x<=cx+4;x++)M[y*N+x]=0}
+ const rect=(x0,y0,x1,y1,v=0)=>{for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)
+  if(x>0&&y>0&&x<N-1&&y<N-1)M[y*N+x]=v};
+ rect(96,2,114,16);rect(96,194,114,208);
+ for(const [x0,y0,w,h,n] of SL37_VAGEN_HOUSES){
+  rect(x0-4,y0-3,x0+w+4,y0+h+5);
+  for(let y=y0;y<y0+h;y++)for(let x=x0;x<x0+w;x++)M[y*N+x]=2;
+  Z.labels.push({x:(x0+w/2)*T,y:y0*T-26,t:n})}
+ Z.doors=SL37_VAGEN_HOUSES.map(([x0,y0,w,h,n],k)=>({
+  x:(x0+Math.floor(w/2)+.5)*T,y:(y0+h)*T+10,to:'lindhus:'+(30+k),
+  l:'Gå in · '+n,n,i:30+k}));
+ Z.labels.push({x:105.5*T,y:20*T,t:'Vägen mot Norrhamn'},
+  {x:105.5*T,y:186*T,t:'← Älvudden'},
+  {x:105.5*T,y:8*T,t:'Norrhamn ↑'});
+ for(let y=14;y<N-8;y+=16)Z.torches.push({x:(roadX(y)-5)*T,y:y*T,post:1});
+ for(let k=0,tries=0;k<760&&tries<9000;tries++){
+  const x=2+R()*(N-4)|0,y=2+R()*(N-4)|0;
+  if(M[y*N+x]!==1)continue;
+  if(Math.abs(x-roadX(y))<7&&R()<.8)continue;
+  Z.decor.push({x:(x+.5)*T+(R()-.5)*20,y:(y+.5)*T,
+   k:R()<.8?'barr':'pil',s:.85+R()*.6,ph:R()*6});k++}
+ let cid=0;
+ for(let y=26;y<N-14;y+=17){
+  const cx=roadX(y)+(R()<.5?-3:3);
+  if(M[y*N+cx]!==0)continue;
+  Z.camps.push({id:'vag:'+(cid++),x:(cx+.5)*T,y:(y+.5)*T,t:1,lv:2+(R()<.4?1:0)})}
+ Z.camps.push({id:'alv:kluster:vagmack',x:108.5*T,y:106.5*T,t:1,lv:4,slCluster:1});
+ Z.npcs=[];Z.st=[];Z.portals=[];Z.wps=[];
+ Z.sx=105.5*T;Z.sy=200.5*T;Z.safe=null;Z.gm=1;Z.pvp=1;
+};
+GEN11.norrhamn=(Z,R,carve,P2)=>{
+ const N=Z.N,M=Z.M;M.fill(0);
+ const rect=(x0,y0,x1,y1,v=0)=>{for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)
+  if(x>0&&y>0&&x<N-1&&y<N-1)M[y*N+x]=v};
+ /* hamn västerut: vatten + kaj */
+ rect(1,1,30,N-2,3);rect(31,1,44,N-2,0);
+ for(const fy of [120,300,470])Z.fish.push({x:33*T,y:fy*T,f:'gadda',cd:0});
+ /* torg i centrum + koloni-kvarter öster om torget (mur + port söder) */
+ rect(292,292,368,368,0);
+ rect(386,296,446,296,1);rect(386,356,446,356,1);
+ rect(386,296,386,356,1);rect(446,296,446,356,1);
+ rect(412,356,420,356,0); /* porten */
+ rect(390,300,442,352,0);
+ /* byggnader: enterbara + fyllnadskvarter */
+ for(const [x0,y0,w,h] of SL37_FILLER)
+  for(let y=y0;y<y0+h;y++)for(let x=x0;x<x0+w;x++)M[y*N+x]=2;
+ for(const [x0,y0,w,h,n] of SL37_NH_HOUSES){
+  for(let y=y0;y<y0+h;y++)for(let x=x0;x<x0+w;x++)M[y*N+x]=2;
+  Z.labels.push({x:(x0+w/2)*T,y:y0*T-26,t:n})}
+ Z.doors=SL37_NH_HOUSES.map(([x0,y0,w,h,n],k)=>({
+  x:(x0+Math.floor(w/2)+.5)*T,y:(y0+h)*T+10,to:'lindhus:'+(SL37_FIRST_NH+k),
+  l:'Gå in · '+n,n,i:SL37_FIRST_NH+k}));
+ for(const [tx,ty] of [[396,306],[436,306],[396,346],[436,346],[416,326]])
+  Z.torches.push({x:tx*T,y:ty*T,post:1});
+ Z.labels.push({x:330.5*T,y:288*T,t:'Norrhamn · Stortorget'},
+  {x:416.5*T,y:292*T,t:'Kolonin · säker plats'},
+  {x:416.5*T,y:362*T,t:'Koloniporten'},
+  {x:38.5*T,y:180*T,t:'Hamnen'},
+  {x:462.5*T,y:112*T,t:'Sjukhusområdet'},
+  {x:330.5*T,y:640*T,t:'Vägen till Älvudden ↓'});
+ for(let k=0;k<12;k++){const a=k/12*Math.PI*2;
+  Z.torches.push({x:(330.5+Math.cos(a)*30)*T,y:(330.5+Math.sin(a)*30)*T,post:1})}
+ /* gatlyktor längs avenyerna */
+ for(let a=76;a<640;a+=60)for(let y=50;y<640;y+=34)
+  Z.torches.push({x:(a-3)*T,y:y*T,post:1});
+ for(let a=76;a<640;a+=60)for(let x=90;x<640;x+=34)
+  Z.torches.push({x:x*T,y:(a-3)*T,post:1});
+ /* parkträd på torget + spridda */
+ for(let k=0;k<130;k++){
+  const x=296+R()*64,y=296+R()*64;
+  if(M[Math.round(y)*N+Math.round(x)]!==0)continue;
+  Z.decor.push({x:x*T,y:y*T,k:R()<.6?'pil':'barr',s:.8+R()*.5,ph:R()*6})}
+ for(let k=0,tries=0;k<260&&tries<4000;tries++){
+  const x=46+R()*(N-56)|0,y=8+R()*(N-16)|0;
+  if(M[y*N+x]!==0)continue;
+  if(x>382&&x<450&&y>292&&y<360)continue;
+  Z.decor.push({x:(x+.5)*T,y:(y+.5)*T,k:'dodtrad',s:.7+R()*.5,ph:R()*6});k++}
+ /* zombies: tätare i centrum, glesare i utkanten; aldrig i kolonin */
+ let cid=0;
+ for(let gy=24;gy<N-16;gy+=18)for(let gx=52;gx<N-16;gx+=18){
+  const x=gx+Math.round((R()-.5)*16),y=gy+Math.round((R()-.5)*16);
+  if(x<2||y<2||x>=N-2||y>=N-2||M[y*N+x]!==0)continue;
+  if(x>382&&x<450&&y>292&&y<360)continue; /* kolonin */
+  const dc=Math.hypot(x-330,y-330);
+  const dens=dc<170?.9:dc<300?.68:.42;
+  if(R()>dens)continue;
+  Z.camps.push({id:'nh:'+(cid++),x:(x+.5)*T,y:(y+.5)*T,t:1,
+   lv:dc<170?4+(R()<.5?1:0):3+(R()<.4?1:0)})}
+ const cluster=(id,tx,ty)=>{if(M[ty*N+tx]===0)
+  Z.camps.push({id:'alv:kluster:'+id,x:(tx+.5)*T,y:(ty+.5)*T,t:1,lv:5,slCluster:1})};
+ cluster('nh-torg',330,376);cluster('nh-sjukhus',462,142);
+ cluster('nh-kopcentrum',208,326);cluster('nh-hamn',52,300);
+ cluster('nh-polis',308,218);
+ Z.npcs=[];Z.st=[];Z.portals=[];Z.wps=[];
+ Z.sx=330.5*T;Z.sy=648.5*T;
+ Z.safe={x:416.5,y:326.5,r:27}; /* kolonin: PvP av, zombies kommer inte in */
+ Z.gm=1;Z.pvp=1;
+};
+/* byggnader ritas som hus i väg/Norrhamn (chunk-urval via vis) */
+try{const _ve37=v6Ents;v6Ents=function(ents,vis,tm){
+ const r=_ve37.apply(this,arguments);
+ try{if(Z&&(Z.z==='vagen'||Z.z==='norrhamn')){
+  const from=Z.z==='vagen'?30:SL37_FIRST_NH;
+  const to=Z.z==='vagen'?SL37_FIRST_NH:HOUSES.length;
+  for(let i=from;i<to;i++){const H0=HOUSES[i];if(!H0)continue;
+   const y=(H0[1]+H0[3])*T+8;
+   if(vis({x:(H0[0]+H0[2]/2)*T,y},1150))
+    ents.push({y,d:(()=>{const ii=i;return()=>lindHouse(ii,tm)})()})}
+ }}catch(e){}
+ return r}}catch(e){}
+/* chunk-strömning: decor/facklor/labels i Norrhamn/vägen byts till
+   urval runt spelaren (3x3 chunks à 80 rutor), resten avlastas */
+let sl37ChunkKey='';
+setInterval(()=>{
+ try{
+  if(!Z||!P||(Z.z!=='norrhamn'&&Z.z!=='vagen'))return;
+  if(!Z.sl37full)Z.sl37full={decor:Z.decor,torches:Z.torches,labels:Z.labels,camps:Z.camps};
+  const cx=Math.floor(P.x/T/80),cy=Math.floor(P.y/T/80);
+  const key=Z.z+':'+cx+','+cy;
+  if(key===sl37ChunkKey)return;sl37ChunkKey=key;
+  const near=o=>Math.abs(Math.floor(o.x/T/80)-cx)<=1
+   &&Math.abs(Math.floor(o.y/T/80)-cy)<=1;
+  Z.decor=Z.sl37full.decor.filter(near);
+  Z.torches=Z.sl37full.torches.filter(near);
+  Z.labels=Z.sl37full.labels.filter(near);
+  Z.camps=Z.sl37full.camps.filter(near);
+ }catch(e){}
+},600);
+/* zongränser: Älvudden <-> vägen <-> Norrhamn, till fots eller jeep */
+let sl37CrossCd=0;
+function sl37Cross(to,x,y,ang,note){
+ const inJeep=typeof slInJeep!=='undefined'&&slInJeep>=0;
+ const j=inJeep?SL2.jeeps[slInJeep]:null;
+ travel(to,{x:x*T,y:y*T});
+ if(j){j.z=to;j.x=x*T;j.y=y*T;j.a=ang;P.x=j.x;P.y=j.y;
+  saveSL() /* farten behålls som den var över gränsen */}
+ sl37CrossCd=Date.now()+2500;
+ if(note)msg(note);
+}
+setInterval(()=>{
+ try{
+  if(!hero||!P||P.dead>0||!Z||Date.now()<sl37CrossCd)return;
+  if(!document.body.classList.contains('playing'))return;
+  const tx=P.x/T,ty=P.y/T;
+  if(Z.z==='lindbyn'&&ty<11&&tx>90&&tx<104)
+   sl37Cross('vagen',105.5,196.5,-Math.PI/2,
+    'Vägen mot Norrhamn. Skog, enstaka hus — och zombies längs vägen.');
+  else if(Z.z==='vagen'&&ty>202)
+   sl37Cross('lindbyn',97.5,14.5,Math.PI/2,'Älvudden igen.');
+  else if(Z.z==='vagen'&&ty<11)
+   sl37Cross('norrhamn',330.5,646.5,-Math.PI/2,
+    'Norrhamn. Staden är öppen — och livsfarlig. Kolonin vid torget är enda säkra platsen.');
+  else if(Z.z==='norrhamn'&&ty>652&&tx>314&&tx<346)
+   sl37Cross('vagen',105.5,14.5,Math.PI/2,'Vägen tillbaka mot Älvudden.');
+ }catch(e){}
+},300);
+window.SL37={lootFor:i=>LOOT.filter(l=>l.z==='lindhus:'+i).map(l=>l.k+':'+(l.w||'')),houses:()=>HOUSES.length,nh:()=>SL37_NH_HOUSES.length,
+ firstNH:SL37_FIRST_NH,cross:sl37Cross,
+ chunk:()=>({key:sl37ChunkKey,
+  decor:Z&&Z.decor?Z.decor.length:0,
+  decorFull:Z&&Z.sl37full?Z.sl37full.decor.length:0,
+  torches:Z&&Z.torches?Z.torches.length:0,
+  camps:Z&&Z.camps?Z.camps.length:0,
+  campsFull:Z&&Z.sl37full?Z.sl37full.camps.length:0})};
 
 })();
