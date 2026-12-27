@@ -15907,6 +15907,7 @@ setInterval(()=>{
   if(Z.camps)Z.camps=Z.camps.filter(c=>!inCol(c.x,c.y));
   for(const m of mobs){
    if(!m||m.dead||m.t>1)continue;
+   if(window.SL73Breach)continue; /* v73: lång förfallskedja, mur nere+vakter borta */
    if(inCol(m.x,m.y)){m.dead=1;m.gone=1;m.hp=0;purged++;continue}
    /* barriär: zombie nära mur/port knuffas utåt, tappar aggro mot
       spelare inne i kolonin — vandrar aldrig in genom öppen port */
@@ -15928,4 +15929,588 @@ window.SL72={purged:()=>purged,
  inside:()=>typeof mobs==='undefined'?-1:
   mobs.filter(m=>m&&!m.dead&&m.t<=1&&inCol(m.x,m.y)).length,
  inCol};
+
+/* ===== v73 · KOLONIRANSIONER + UTVECKLING + LAGHUS/HYRA +
+   ODLINGAR/DJUR (Robin val 1 + tillägg)
+   Lager mat/vatten/bensin/ammo räknas per person: kolonister
+   (8 + fler vid utveckling − lämnade) + styrande lagets
+   medlemmar + gästande lag med laghus. Daglig förbrukning per
+   speldygn (2 h). Överskott (>=3 dygn kvar på allt) 3 dygn =
+   nivå upp (fler kolonister, starkare mur/vakter, större
+   förråd, fler laghus, nya byggen låses upp). Underskott 2 dygn
+   = nivå ner, kolonist lämnar, sjuka, vakter utan ammo,
+   generator slocknar utan bensin.
+   Laghus: andra lag hyr eget hus + förråd; styrande laget
+   sätter dagshyra i ransoner till kolonilagret, höjning gäller
+   först nästa dygn, obetalt = varningsdygn sedan vräkning.
+   Odlingar/djur låses upp av nivån men KOSTAR att bygga
+   (material ur koloniförrådet + ransoner ur lagret, val vid
+   anslagstavlan) och material att underhålla varje dygn —
+   obetalt underhåll = förfall synligt, produktionen stannar.
+   Potatisfält ger mat, regntunnor vatten (dubbelt i regn),
+   kycklingar ägg, kor mjölk; djur äter mat/vatten.
+   Delat via event/sl38_colony (befintliga regler, Spark).
+   Klientstyrt som resten. Mitten ren: panel + liten rad. */
+(function(){
+const RES=[['food','🍗 Mat','food',1],['water','🧴 Vatten','water',1],
+ ['fuel','⛽ Bensin','fuelCan',5],['ammo','🔸 Ammo','ammo',1]];
+const DAYMS=2*60*60*1000;
+const dayNow=()=>Math.floor(Date.now()/DAYMS);
+const BUILD={
+ potato:{nm:'🥔 Potatisfält',lvl:2,max:3,cost:{mat:6,food:2},maint:1,
+  yield:{food:3},feed:{},desc:'+3 mat/dygn per fält'},
+ rain:{nm:'🌧️ Regntunnor',lvl:2,max:3,cost:{mat:4},maint:1,
+  yield:{water:3},feed:{},desc:'+3 vatten/dygn (dubbelt i regn)'},
+ chicken:{nm:'🐔 Kycklingar',lvl:3,max:2,cost:{mat:8,food:4,water:2},
+  maint:1,yield:{food:3},feed:{food:1,water:1},
+  desc:'ägg +3 mat/dygn, äter 1 mat + 1 vatten'},
+ cow:{nm:'🐄 Kor',lvl:4,max:2,cost:{mat:12,food:6,water:4},
+  maint:2,yield:{food:4},feed:{food:2,water:2},
+  desc:'mjölk +4 mat/dygn, äter 2 mat + 2 vatten'}};
+function def(){return{level:1,stock:{food:32,water:32,fuel:10,ammo:16},
+ lastDay:dayNow(),surplus:0,deficit:0,sick:0,left:0,genOn:1,guardAmmo:1,
+ rulerMembers:1,rent:{food:1,water:1,fuel:0,ammo:0},rentNext:null,
+ houses:{},invited:{},neglect:0,wall:100,guardsGone:0,built:{potato:0,rain:0,chicken:0,cow:0},
+ decay:{potato:0,rain:0,chicken:0,cow:0}}}
+const col=()=>window.SL38.get();
+function get(){const c=col();
+ if(!c.r73||typeof c.r73!=='object')c.r73=def();
+ const r=c.r73,d=def();
+ r.stock=Object.assign({},d.stock,r.stock||{});
+ r.rent=Object.assign({},d.rent,r.rent||{});
+ r.built=Object.assign({},d.built,r.built||{});
+ r.decay=Object.assign({},d.decay,r.decay||{});
+ r.houses=r.houses||{};r.invited=r.invited||{};
+ r.level=Math.max(1,Math.min(5,r.level|0||1));
+ if(r.lastDay==null)r.lastDay=dayNow();
+ return r}
+let cache73=null,cacheMat73=null;
+const push=n=>{try{const r=get();r.rev73=(r.rev73||0)+1;
+ cache73=JSON.parse(JSON.stringify(r));
+ cacheMat73=col().store?col().store.mat:undefined;
+ window.SL38.push(n)}catch(e){}};
+setInterval(()=>{try{if(!cache73)return;const c=col();
+ if(!c.r73||(c.r73.rev73||0)<(cache73.rev73||0)){
+  c.r73=JSON.parse(JSON.stringify(cache73));
+  if(cacheMat73!==undefined&&c.store)c.store.mat=cacheMat73}
+ else{cache73=JSON.parse(JSON.stringify(c.r73));
+  cacheMat73=c.store?c.store.mat:undefined}
+}catch(e){}},400);
+const me=()=>window.SL40.state().me;
+const ruling=()=>!!window.SL40.ruling();
+const myMembers=()=>{try{return Math.max(1,
+ window.SL25.state().members.length)}catch(e){return 1}};
+const colonists=()=>{const r=get();
+ return Math.max(2,8+(r.level-1)*2-(r.left|0))};
+function persons(){const c=col(),r=get();let p=colonists();
+ if(c.ruler)p+=Math.max(1,r.rulerMembers|0||1);
+ for(const code in r.houses)p+=Math.max(1,r.houses[code].members|0||1);
+ return p}
+function feedNeed(){const r=get(),f={food:0,water:0};
+ for(const k in BUILD)for(const rk in BUILD[k].feed)
+  f[rk]+=BUILD[k].feed[rk]*(r.built[k]|0);
+ return f}
+function need(){const p=persons(),f=feedNeed();
+ return{food:p+f.food,water:p+f.water,
+  fuel:Math.max(1,Math.round(p/4)),
+  ammo:Math.max(1,Math.round(p/3))}}
+function daysLeft(){const r=get(),n=need(),o={};
+ for(const[k]of RES)o[k]=Math.floor((r.stock[k]|0)/Math.max(1,n[k]));
+ return o}
+const cap=()=>40+get().level*40;
+const slots=()=>1+get().level;
+const houseIdx=slot=>(HOUSES.length-12)+[0,1,2,7,8,9][slot%6];
+const myHouse=()=>get().houses[me().code]||null;
+function rentText(rent){const parts=[];
+ for(const[k,nm]of RES)if(rent[k]>0)parts.push(rent[k]+' '+nm);
+ return parts.length?parts.join(' + '):'gratis'}
+function rentDue(h){const r=get(),m=Math.max(1,h.members|0||1);
+ /* per medlem (egen förbrukning) + trygghetsavgift per lag */
+ return{food:(r.rent.food|0)*m+1,water:(r.rent.water|0)*m,
+  fuel:(r.rent.fuel|0)*m,ammo:(r.rent.ammo|0)*m+1}}
+function payRent(code){const r=get(),h=r.houses[code];
+ if(!h)return false;const day=dayNow();
+ if(h.paidDay>=day)return true;
+ const due=rentDue(h);
+ for(const[k]of RES)if((h.store[k]|0)<due[k])return false;
+ for(const[k]of RES){h.store[k]-=due[k];
+  r.stock[k]=Math.min(cap(),(r.stock[k]|0)+due[k])}
+ h.paidDay=day;h.warnDay=0;return true}
+function production(){const r=get(),out={food:0,water:0};
+ const raining=(()=>{try{return window.SL31.weather()==='regn'}
+  catch(e){return false}})();
+ for(const k in BUILD){const n=r.built[k]|0;if(!n)continue;
+  const dec=r.decay[k]|0;if(dec>=2)continue;
+  const mul=dec===1?.5:1;
+  for(const rk in BUILD[k].yield){
+   let y=BUILD[k].yield[rk]*n*mul;
+   if(k==='rain'&&raining)y*=2;
+   out[rk]+=y}}
+ out.food=Math.floor(out.food);out.water=Math.floor(out.water);
+ return out}
+function processDay(day){const c=col(),r=get(),notes=[];
+ for(const code in r.invited){const iv=r.invited[code];
+  if(iv.day!==day){iv.day=day;iv.paid={food:0,water:0,fuel:0,ammo:0}}}
+ if(r.rentNext){r.rent=r.rentNext;r.rentNext=null;
+  notes.push('Hyran ändrades till '+rentText(r.rent)+'/medlem/dygn + trygghetsavgift')}
+ for(const code of Object.keys(r.houses)){const h=r.houses[code];
+  if(h.paidDay>=day)continue;
+  /* betaldag räknas mot processat dygn, inte klockan */
+  const save=h.paidDay;h.paidDay=Math.min(h.paidDay,day-1);
+  const due=rentDue(h);
+  const ok=(()=>{for(const[k]of RES)
+    if((h.store[k]|0)<due[k])return false;
+   for(const[k]of RES){h.store[k]-=due[k];
+    r.stock[k]=Math.min(cap(),(r.stock[k]|0)+due[k])}
+   h.paidDay=day;h.warnDay=0;return true})();
+  if(ok)notes.push(h.name+' betalade hyran');
+  else if(h.warnDay&&day>h.warnDay){
+   for(const[k]of RES)r.stock[k]=Math.min(cap(),
+    (r.stock[k]|0)+(h.store[k]|0));
+   delete r.houses[code];
+   notes.push(h.name+' förlorade laghuset (obetald hyra)')}
+  else{h.warnDay=day;h.paidDay=save;
+   notes.push('⚠️ '+h.name+': hyran obetald — varningsdygn!')}}
+ let unpaidMaint=false;
+ /* underhåll: material ur koloniförrådet, annars förfall */
+ c.store=c.store||{};
+ for(const k in BUILD){const n=r.built[k]|0;if(!n)continue;
+  const cost=BUILD[k].maint; /* platt per typ, inte per enhet */
+  if((c.store.mat|0)>=cost){c.store.mat-=cost;
+   if(r.decay[k]>0){r.decay[k]--;
+    notes.push(BUILD[k].nm+' reparerades (underhåll betalt)')}}
+  else{unpaidMaint=true;r.decay[k]=Math.min(3,(r.decay[k]|0)+1);
+   notes.push('⚠️ '+BUILD[k].nm+' förfaller — materialunderhåll '
+    +'obetalt ('+cost+' material/dygn), produktion '
+    +(r.decay[k]>=2?'stoppad':'halverad'))}}
+ /* skörd till lagret */
+ const prod=production();
+ for(const k in prod)if(prod[k]>0)
+  r.stock[k]=Math.min(cap(),(r.stock[k]|0)+prod[k]);
+ if(prod.food||prod.water)notes.push('Skörd: +'+prod.food
+  +' mat, +'+prod.water+' vatten till lagret');
+ /* förbrukning per person + djurfoder */
+ const nd=need();let short=[];
+ for(const[k]of RES){
+  if((r.stock[k]|0)>=nd[k])r.stock[k]-=nd[k];
+  else{short.push(k);r.stock[k]=0}}
+ r.genOn=short.includes('fuel')?0:1;
+ r.guardAmmo=short.includes('ammo')?0:1;
+ const days=daysLeft();
+ const surplusAll=RES.every(([k])=>days[k]>=2);
+ if(short.length){r.deficit=(r.deficit|0)+1;r.surplus=0;
+  r.sick=Math.min(colonists(),(r.sick|0)+1);
+  notes.push('Underskott ('+short.join(', ')+') — '
+   +r.sick+' kolonister sjuka');
+  if(r.deficit>=2){r.deficit=0;
+   if(r.level>1){r.level--;
+    notes.push('📉 Koloni sjunker till nivå '+r.level)}
+   r.left=(r.left|0)+1;r.sick=Math.max(0,r.sick-1);
+   notes.push('En kolonist lämnade koloniområdet ('
+    +colonists()+' kvar)')}} 
+ else if(surplusAll){r.surplus=(r.surplus|0)+1;r.deficit=0;
+  r.sick=Math.max(0,(r.sick|0)-1);
+  if(r.surplus>=3&&r.level<5){r.level++;r.surplus=0;
+   notes.push('📈 Koloni utvecklas till nivå '+r.level
+    +'! Fler kolonister, starkare mur/vakter, större förråd, '
+    +'fler laghus, nya byggen upplåsta vid anslagstavlan')}}
+ else{r.surplus=0;r.deficit=0;r.sick=Math.max(0,(r.sick|0)-1)}
+ /* lång förfallskedja: bara vid lång inaktivitet/underskott,
+    aldrig vid aktivt spel — varningar långt innan */
+ if(short.length||unpaidMaint){r.neglect=(r.neglect|0)+1;
+  if(r.neglect===2)notes.push('⚠️ Koloni försummas: muren '
+   +'behöver underhåll, vakterna tröttnar');
+  if(r.neglect>=3){r.wall=Math.max(0,(r.wall==null?100:r.wall)-15);
+   notes.push('🧱 Muren förfaller ('+r.wall+'% kvar)')}
+  if(r.neglect===5)notes.push('⚠️ Vakterna är på väg att '
+   +'lämna porten om inget görs');
+  if(r.neglect>=8&&r.wall<=0&&!r.guardsGone){r.guardsGone=1;
+   notes.push('🚨 Vakterna är borta och muren nere — zombies '
+    +'kan ta sig in i koloniområdet!')}}
+ else{if(r.neglect>0)notes.push('Koloni sköts igen — förfallet '
+   +'stannar, muren lagas');
+  r.neglect=0;r.guardsGone=0;
+  r.wall=Math.min(100,(r.wall==null?100:r.wall)+15)}
+ window.SL73Breach=!!r.guardsGone;
+ r.lastDay=day;return notes}
+function tick(){try{const r=get(),day=dayNow();
+ if(day<=r.lastDay)return;
+ let notes=[],guard=0;
+ while(r.lastDay<day&&guard++<14)
+  notes=notes.concat(processDay(r.lastDay+1));
+ push('Kolonidygn: '+notes.join(' · ').slice(0,180));
+ if(notes.length&&window.SL38.inColony())
+  msg('🏰 '+notes[notes.length-1]);
+ refreshPanel();
+}catch(e){}}
+setInterval(tick,5000);
+setInterval(()=>{try{
+ if(ruling()){const n=myMembers(),r=get();
+  if(r.rulerMembers!==n){r.rulerMembers=n;push()}}
+ const h=myHouse();
+ if(h&&h.members!==myMembers()){h.members=myMembers();push()}
+}catch(e){}},8000);
+/* uppdrag klart -> ransoner (poll på quest/inflytande) */
+let lastQuest=undefined,lastInf=0;
+setInterval(()=>{try{
+ const q=SL2.quest39?SL2.quest39.id:null,inf=SL2.infPts|0;
+ if(lastQuest&&!q&&inf>lastInf){const r=get();
+  const add={food:3,water:3,fuel:1,ammo:4};
+  for(const k in add)r.stock[k]=Math.min(cap(),(r.stock[k]|0)+add[k]);
+  push('Uppdrag gav ransoner till kolonin');
+  msg('🏰 Kolonilagret fick ransoner: +3 mat, +3 vatten, '
+   +'+1 bensin, +4 ammo.')}
+ lastQuest=q;lastInf=inf;
+}catch(e){}},1500);
+/* bygg */
+function canBuild(k){const c=col(),r=get(),b=BUILD[k];
+ if(r.level<b.lvl)return 'låst till nivå '+b.lvl;
+ if((r.built[k]|0)>=b.max)return 'max antal byggt';
+ for(const rk in b.cost){
+  const have=rk==='mat'?(c.store.mat|0):(r.stock[rk]|0);
+  if(have<b.cost[rk])return 'saknas '+rk+' ('+have+'/'+b.cost[rk]+')'}
+ return null}
+function build(k){const err=canBuild(k);
+ if(err){msg('🏗️ Kan inte bygga: '+err);return false}
+ const c=col(),r=get(),b=BUILD[k];
+ for(const rk in b.cost){
+  if(rk==='mat')c.store.mat-=b.cost[rk];
+  else r.stock[rk]-=b.cost[rk]}
+ r.built[k]=(r.built[k]|0)+1;r.decay[k]=0;
+ push(me().name+' byggde '+b.nm+' i koloniområdet');
+ msg('🏗️ '+b.nm+' byggt! '+b.desc
+  +'. Underhåll '+b.maint+' material/dygn.');
+ refreshPanel();return true}
+function costText(b){return Object.keys(b.cost).map(rk=>
+ b.cost[rk]+' '+(rk==='mat'?'🧱 material':
+  (RES.find(x=>x[0]===rk)||[])[1]||rk)).join(' + ')}
+/* ritning: extra kolonister, laghus-skyltar, odlingar/djur */
+const EXTRA=['Elin','Viktor','Mira','Jonas','Sofia','Erik','Lena','Omar'];
+function drawFarm(ents,vis,tm){
+ const r=get(),now=Date.now();
+ const add=(x,y,d)=>{if(vis({x,y},950))ents.push({y:y+6,d})};
+ const label=(x,y,t,col)=>{g.font='800 12px system-ui';
+  g.textAlign='center';g.lineWidth=3;g.strokeStyle='#000';
+  g.strokeText(t,x,y);g.fillStyle=col||'#ffe9a8';g.fillText(t,x,y)};
+ /* potatisfält väster */
+ for(let i=0;i<3;i++){const fx=(391+i*3.2)*T,fy=324*T;
+  const built=i<(r.built.potato|0),dec=r.decay.potato|0;
+  add(fx,fy+2*T,()=>{g.save();
+   g.fillStyle=built?'#4a3626':'rgba(74,54,38,.35)';
+   g.fillRect(fx,fy,3*T,4*T);
+   g.strokeStyle='rgba(20,11,6,.6)';g.strokeRect(fx,fy,3*T,4*T);
+   if(built)for(let row=0;row<4;row++)for(let s=0;s<5;s++){
+    const px=fx+12+s*26,py=fy+16+row*44;
+    g.strokeStyle=dec>=2?'#6d5a3a':dec===1?'#7a8a4a':'#4a7a34';
+    g.lineWidth=3;g.beginPath();
+    g.moveTo(px,py);g.lineTo(px-6,py-12);g.moveTo(px,py);
+    g.lineTo(px+6,py-13);g.moveTo(px,py);g.lineTo(px,py-15);
+    g.stroke();
+    if(dec<2){g.fillStyle='#c9a86a';g.beginPath();
+     g.ellipse(px+8,py+3,5,4,0,0,7);g.fill()}}
+   if(i===0)label(fx+1.5*T,fy-8,built
+    ?'🥔 Potatisfält'+(dec?' ⚠️ förfaller':'')
+    :(r.level>=2?'🥔 Bygg potatisfält (anslagstavlan)'
+      :'🥔 Potatisfält · nivå 2'),dec?'#ffb0a0':'#ffe9a8');
+   g.restore()})}
+ /* regntunnor vid matboden */
+ for(let i=0;i<3;i++){const fx=(402+i*1.6)*T,fy=321*T;
+  const built=i<(r.built.rain|0),dec=r.decay.rain|0;
+  if(!built&&i>0)continue;
+  add(fx,fy,()=>{g.save();
+   if(built){g.fillStyle=dec>=2?'#5a4a3a':'#6d5234';
+    g.fillRect(fx-16,fy-34,32,38);
+    g.strokeStyle='#140b06';g.lineWidth=2;
+    g.strokeRect(fx-16,fy-34,32,38);
+    g.fillStyle=dec>=2?'#3a3a3a':'#3a6a8a';
+    g.fillRect(fx-16,fy-34,32,7);
+    if(dec>=1){g.strokeStyle='#2a1c10';g.beginPath();
+     g.moveTo(fx-10,fy-30);g.lineTo(fx+4,fy-8);
+     g.lineTo(fx-4,fy+2);g.stroke()}}
+   if(i===0)label(fx+1.6*T,fy-44,built
+    ?'🌧️ Regntunnor'+(dec?' ⚠️ förfaller':'')
+    :(r.level>=2?'🌧️ Bygg regntunnor (anslagstavlan)'
+      :'🌧️ Regntunnor · nivå 2'),dec?'#ffb0a0':'#ffe9a8');
+   g.restore()})}
+ /* djurhage öster: kycklingar + kor */
+ const penX=426*T,penY=320*T;
+ add(penX+6*T,penY+8*T,()=>{g.save();
+  g.strokeStyle='#8a6a44';g.lineWidth=4;
+  g.strokeRect(penX,penY,13*T,8*T);
+  g.lineWidth=2;for(let i=0;i<=13;i++){g.beginPath();
+   g.moveTo(penX+i*T,penY-8);g.lineTo(penX+i*T,penY+8);
+   g.moveTo(penX+i*T,penY+8*T-8);g.lineTo(penX+i*T,penY+8*T+8);
+   g.stroke()}
+  const decC=r.decay.chicken|0,decCow=r.decay.cow|0;
+  if(r.built.chicken>0)for(let i=0;i<4*r.built.chicken;i++){
+   const a=now/2600+i*1.7;
+   const x=penX+(2+(i%4)*1.4+Math.sin(a)*.5)*T;
+   const y=penY+(2+Math.floor(i/4)*2+Math.cos(a*1.3)*.4)*T;
+   const bob=Math.abs(Math.sin(now/180+i))*3;
+   g.fillStyle=decC>=2?'#9a8a7a':'#f2ead8';
+   g.beginPath();g.ellipse(x,y-bob,11,8,0,0,7);g.fill();
+   g.beginPath();g.arc(x+10,y-8-bob,5,0,7);g.fill();
+   g.fillStyle='#c93a2e';g.beginPath();
+   g.arc(x+10,y-13-bob,3,0,7);g.fill();
+   g.fillStyle='#e8a33a';g.beginPath();
+   g.moveTo(x+14,y-8-bob);g.lineTo(x+20,y-6-bob);
+   g.lineTo(x+14,y-4-bob);g.fill()}
+  if(r.built.cow>0)for(let i=0;i<2*r.built.cow;i++){
+   const a=now/5200+i*2.6;
+   const x=penX+(8.5+(i%2)*3+Math.sin(a)*.7)*T;
+   const y=penY+(2.5+Math.floor(i/2)*3.4+Math.cos(a)*.5)*T;
+   g.fillStyle=decCow>=2?'#8a7a6a':'#e8e2d4';
+   g.beginPath();g.ellipse(x,y,30,17,0,0,7);g.fill();
+   g.strokeStyle='#140b06';g.lineWidth=2;g.stroke();
+   g.fillStyle='#5a4632';
+   g.beginPath();g.ellipse(x-12,y-5,10,7,.5,0,7);g.fill();
+   g.beginPath();g.ellipse(x+10,y+5,8,6,-.4,0,7);g.fill();
+   g.fillStyle='#e8e2d4';g.beginPath();
+   g.ellipse(x+34,y-8,11,9,0,0,7);g.fill();g.stroke();
+   g.fillStyle='#d8a8a8';g.beginPath();
+   g.ellipse(x+40,y-3,7,5,0,0,7);g.fill();
+   g.strokeStyle='#3a2c1c';g.lineWidth=4;
+   for(const[lx,ly]of[[-20,12],[18,12],[-14,16],[24,16]]){
+    g.beginPath();g.moveTo(x+lx,y+ly-6);
+    g.lineTo(x+lx,y+ly+10);g.stroke()}}
+  label(penX+6.5*T,penY-16,
+   (r.built.chicken||r.built.cow)
+    ?('🐔🐄 Djurhage'
+      +((decC||decCow)?' ⚠️ förfaller':''))
+    :(r.level>=3?'🐔 Bygg kycklingar (anslagstavlan)'
+      :'🐔 Kycklingar nivå 3 · 🐄 Kor nivå 4'),
+   (decC||decCow)?'#ffb0a0':'#ffe9a8');
+  g.restore()});
+}
+try{const _ve73=v6Ents;v6Ents=function(ents,vis,tm){
+ const out=_ve73.apply(this,arguments);
+ try{if(typeof Z!=='undefined'&&Z&&Z.z==='norrhamn'){
+  const r=get(),now=Date.now();
+  drawFarm(ents,vis,tm);
+  const extra=Math.max(0,colonists()-8);
+  for(let i=0;i<extra;i++){
+   const a=now/9000+i*2.4;
+   const x=(416.5+Math.cos(a)*10)*T,y=(334+Math.sin(a)*6)*T;
+   if(!vis({x,y},700))continue;
+   const nm=EXTRA[i%EXTRA.length];
+   ents.push({y:y+4,d:()=>{try{
+     const lk=Object.assign({},typeof LKF!=='undefined'?LKF:{},
+      {slInf:0,slCar:0,slBlood:0,slWep:null,slSneak:0});
+     drawHero(x,y,'survivor',0,lk,a+Math.PI/2,1,0,0,0,0,tm,null);
+     g.font='700 11px system-ui';g.textAlign='center';
+     g.lineWidth=3;g.strokeStyle='#000';
+     g.strokeText(nm+' · kolonist',x,y-64);
+     g.fillStyle='#ffe9c4';g.fillText(nm+' · kolonist',x,y-64);
+    }catch(e){}}})}
+  for(const code in r.houses){const h=r.houses[code];
+   const H=HOUSES[h.houseIdx];if(!H)continue;
+   const x=(H[0]+H[2]/2)*T,y=H[1]*T-44;
+   if(!vis({x,y},900))continue;
+   ents.push({y:y+999,d:()=>{g.font='800 12px system-ui';
+    g.textAlign='center';g.lineWidth=3;g.strokeStyle='#000';
+    const t='🏠 '+h.name+(h.warnDay?' ⚠️ hyra!':'');
+    g.strokeText(t,x,y);g.fillStyle=h.warnDay?'#ffb0a0':'#ffe9a8';
+    g.fillText(t,x,y)}})}
+ }}catch(e){}
+ return out}}catch(e){}
+const plunderNow=()=>{const d=new Date(),m=d.getHours()*60+d.getMinutes();
+ return m>=20*60&&m<22*60+30};
+const canOpenStore=()=>!col().ruler||ruling()||plunderNow();
+const myInvite=()=>get().invited[me().code]||null;
+function quotaLeft(iv,k){return Math.max(0,(iv.quota[k]|0)-((iv.paid||{})[k]|0))}
+/* panel */
+function refreshPanel(){const el=document.querySelector('#sl73Panel');
+ if(el)el.remove()}
+function panel(body){
+ const c=col(),r=get(),nd=need(),days=daysLeft();
+ const wrap=document.createElement('div');wrap.id='sl73Panel';
+ const info=t=>{const d=document.createElement('div');
+  d.className='sl38Info';d.textContent=t;wrap.append(d)};
+ const btn=(label,fn,dis)=>{const b=document.createElement('button');
+  b.className='sl38Row';b.type='button';b.textContent=label;
+  if(dis)b.disabled=true;b.onclick=()=>{try{fn()}catch(e){}};
+  wrap.append(b);return b};
+ info('🏰 Koloni nivå '+r.level+'/5 · '+colonists()+' kolonister'
+  +(r.sick?' ('+r.sick+' sjuka)':'')+' · '+persons()
+  +' personer totalt'+(c.ruler?' (kolonister + '+c.ruler.name
+  +' + laghus)':'')+'. Mur/vakter styrka '+(r.level*20)+'%'
+  +(r.guardAmmo?'':' · ⚠️ vakterna utan ammo!')
+  +(r.genOn?'':' · ⚠️ generatorn slocknad (bensin slut)'));
+ for(const[k,nm]of RES)
+  info(nm+': lager '+(r.stock[k]|0)+' · behov '+nd[k]
+   +'/dygn · räcker '+days[k]+' dygn'+(days[k]<2?' ⚠️':''));
+ const prod=production();
+ info('Skörd/dygn just nu: +'+prod.food+' mat, +'+prod.water
+  +' vatten. Överskott (2+ dygn kvar på allt) 3 dygn = nivå '
+  +'upp. Underskott 2 dygn = nivå ner + kolonist lämnar. '
+  +'Lagertak '+cap()+'/resurs. Material i förrådet: '
+  +(c.store.mat|0)+' (underhåll betalas därifrån).');
+ const openStore=canOpenStore(),inv=myInvite();
+ if(col().ruler&&!ruling()&&!plunderNow())
+  info('🔒 Koloniförrådet och ransonlagret öppnas bara av '
+   +'styrande laget ('+col().ruler.name+'). Du ser saldot men '
+   +'kan inte ta ut. Plundring 20:00–22:30 som basen.');
+ if(inv)info('🤝 Du är inbjuden bidragare: du ser saldo på allt '
+  +'och kan fylla på din kvot, aldrig ta ut. Kvot kvar idag: '
+  +RES.map(([k,nm])=>nm+' '+quotaLeft(inv,k)+'/'+(inv.quota[k]|0)).join(' · '));
+ for(const[k,nm,counter,per]of RES){
+  const have=SL2[counter]|0;
+  const quotaOk=inv?quotaLeft(inv,k)>=per:openStore;
+  btn('Lägg in 1 '+nm+' i kolonilagret (du har '+have
+   +(per>1?' dunkar, +'+per+' bensin':'')+')',()=>{
+    if((SL2[counter]|0)<=0)return;
+    if((r.stock[k]|0)>=cap()){msg('Kolonilagret är fullt för '+nm);return}
+    if(inv&&!ruling()){if(quotaLeft(inv,k)<per){
+      msg('Kvoten för '+nm+' är fylld för idag.');return}
+     inv.paid=inv.paid||{};inv.paid[k]=(inv.paid[k]|0)+per}
+    SL2[counter]--;r.stock[k]=Math.min(cap(),(r.stock[k]|0)+per);
+    push(me().name+' lade in ransoner '+nm);
+    try{window.SL40.addInfluence(1,'ransoner')}catch(e){}
+    saveSL();drawHUD();refreshPanel()},have<=0||!quotaOk)}
+ info('📈 Utveckling nivå för nivå:');
+ const LVL=['Nivå 1: 8 kolonister · mur/vakter 20% · lagertak 80 · 2 laghus',
+  'Nivå 2: 10 kolonister · mur/vakter 40% · lagertak 120 · 3 laghus · 🥔 potatisfält + 🌧️ regntunnor låses upp',
+  'Nivå 3: 12 kolonister · mur/vakter 60% · lagertak 160 · 4 laghus · 🐔 kycklingar låses upp',
+  'Nivå 4: 14 kolonister · mur/vakter 80% · lagertak 200 · 5 laghus · 🐄 kor låses upp',
+  'Nivå 5: 16 kolonister · mur/vakter 100% · lagertak 240 · 6 laghus · max antal odlingar/djur'];
+ LVL.forEach((t,i)=>info((r.level===i+1?'▶ ':'· ')+t
+  +(r.level>i+1?' ✓':'')));
+ info('Fler kolonister = fler personer som äter/dricker — '
+  +'utvecklingen måste matas.');
+ info('🏗️ Odlingar & djur (nivå låser upp, bygge + underhåll '
+  +'kostar):');
+ for(const k in BUILD){const b=BUILD[k],n=r.built[k]|0,dec=r.decay[k]|0;
+  info(b.nm+': '+n+'/'+b.max+' byggda'
+   +(dec?' · ⚠️ förfall '+dec+'/3 (produktion '
+     +(dec>=2?'stoppad':'halverad')+')':'')
+   +' · '+b.desc+' · underhåll '+b.maint*n
+   +' material/dygn totalt'
+   +(r.level<b.lvl?' · 🔒 nivå '+b.lvl:''));
+  if(n<b.max){const err=canBuild(k);
+   btn('Bygg '+b.nm+' — '+costText(b)
+    +(err?' ('+err+')':(!openStore?' (bara styrande laget)':'')),()=>build(k),!!err||!openStore)}}
+ const invCodes=Object.keys(r.invited);
+ if(invCodes.length)info('🤝 Inbjudna bidragande lag: '
+  +invCodes.map(code=>{const iv=r.invited[code];
+   return iv.name+' kvot kvar '+RES.map(([k,nm])=>
+    nm.split(' ')[1]+' '+quotaLeft(iv,k)).join('/')}).join(' · '));
+ if(ruling()){
+  info('👑 Bjud in bidragande lag: de ser saldo på allt, '
+   +'fyller bara sin kvot, tar aldrig ut.');
+  for(const code in r.houses)if(!r.invited[code])
+   btn('🤝 Bjud in '+r.houses[code].name+' som bidragare',()=>{
+     r.invited[code]={name:r.houses[code].name,
+      quota:{food:2*Math.max(1,r.houses[code].members|0||1),water:2*Math.max(1,r.houses[code].members|0||1),fuel:2,ammo:4},
+      paid:{food:0,water:0,fuel:0,ammo:0},day:dayNow()};
+     push(me().name+' bjöd in '+r.houses[code].name
+      +' som bidragande lag');refreshPanel()});
+  for(const code in r.invited){const iv=r.invited[code];
+   for(const[k,nm]of RES)
+    btn('Kvot '+iv.name+' '+nm+': '+(iv.quota[k]|0)
+     +' → '+((iv.quota[k]|0)+2)+' /dygn',()=>{
+       iv.quota[k]=(iv.quota[k]|0)+2;
+       push(me().name+' ändrade kvot');refreshPanel()});
+   btn('Ta bort inbjudan: '+iv.name,()=>{
+     delete r.invited[code];
+     push(me().name+' tog bort inbjudan');refreshPanel()})}
+ }
+ const my=myHouse(),used=Object.keys(r.houses).length;
+ info('🏠 Laghus: '+used+'/'+slots()+' uthyrda · hyra '
+  +rentText(r.rent)+'/medlem/dygn + 1 mat + 1 ammo '
+  +'trygghetsavgift per lag till kolonilagret (egen '
+  +'förbrukning + lite för säkerheten — bas ute är gratis '
+  +'men plundras och har zombies)'
+  +(r.rentNext?' · ny hyra nästa dygn: '+rentText(r.rentNext):''));
+ for(const code in r.houses){const h=r.houses[code];
+  info('· '+h.name+' ('+h.members+' pers) förråd: '
+   +RES.map(([k,nm])=>nm.split(' ')[1]+' '+(h.store[k]|0)).join(', ')
+   +(h.warnDay?' · ⚠️ HYRAN OBETALD — varningsdygn!'
+     :' · hyra betald'))}
+ if(!ruling()&&!my)
+  btn('🏠 Hyr laghus + eget förråd (hyra per medlem + trygghetsavgift)',()=>{
+    if(used>=slots()){msg('Alla laghus är uthyrda. Kolonin '
+     +'måste utvecklas för fler.');return}
+    const taken=new Set(Object.values(r.houses).map(h=>h.houseIdx));
+    let slot=0;while(taken.has(houseIdx(slot)))slot++;
+    r.houses[me().code]={name:me().name,members:myMembers(),
+     houseIdx:houseIdx(slot),
+     store:{food:0,water:0,fuel:0,ammo:0},
+     paidDay:dayNow(),warnDay:0,joinedDay:dayNow()};
+    if(c.ruler){c.gate.allow=c.gate.allow||{};
+     c.gate.allow[me().code]=1}
+    push(me().name+' hyrde laghus i koloniområdet');
+    msg('🏠 Laghus klart! Fyll lagförrådet så hyran kan '
+     +'betalas varje dygn.');refreshPanel()},used>=slots());
+ if(!my&&plunderNow())for(const code in r.houses){
+  const h=r.houses[code];
+  btn('🏴‍☠️ Plundra '+h.name+'s lagförråd (20:00–22:30)',()=>{
+    let got=0;for(const[k,nm,counter,per]of RES){
+     const take=Math.min(per,h.store[k]|0);
+     if(take>=per){h.store[k]-=per;SL2[counter]=(SL2[counter]|0)+1;got++}}
+    push(me().name+' plundrade '+h.name+'s lagförråd');
+    msg(got?'🏴‍☠️ Plundrat: '+got+' saker.':'Lagförrådet var tomt.');
+    saveSL();drawHUD();refreshPanel()})}
+ if(my){
+  for(const[k,nm,counter,per]of RES){
+   const have=SL2[counter]|0;
+   btn('↳ Lagförråd: lägg in 1 '+nm+' (du har '+have+')',()=>{
+     if((SL2[counter]|0)<=0)return;SL2[counter]--;
+     my.store[k]=(my.store[k]|0)+per;
+     push(me().name+' fyllde lagförrådet');saveSL();drawHUD();
+     refreshPanel()},have<=0);
+   btn('↳ Lagförråd: ta 1 '+nm+' (förråd '+(my.store[k]|0)+')',()=>{
+     if((my.store[k]|0)<per)return;my.store[k]-=per;
+     SL2[counter]=(SL2[counter]|0)+1;
+     push(me().name+' tog ur lagförrådet');saveSL();drawHUD();
+     refreshPanel()},(my.store[k]|0)<per)}
+  btn('💰 Betala hyran nu ('+rentText(rentDue(my))+')',()=>{
+    if(payRent(me().code)){push(me().name+' betalade hyran');
+     msg('💰 Hyran betald till kolonilagret.')}
+    else msg('Lagförrådet räcker inte till hyran — fyll på!');
+    refreshPanel()},my.paidDay>=dayNow());
+  btn('Lämna laghuset',()=>{
+    for(const[k]of RES)r.stock[k]=Math.min(cap(),
+     (r.stock[k]|0)+(my.store[k]|0));
+    delete r.houses[me().code];
+    push(me().name+' lämnade laghuset');refreshPanel()});
+ }
+ if(ruling()){
+  info('👑 Du styr: sätt dagshyran för laghus (höjning gäller '
+   +'först nästa dygn — ingen kastas ut direkt).');
+  for(const[k,nm]of RES){
+   const cur=(r.rentNext||r.rent)[k]|0;
+   btn('Hyra '+nm+': '+cur+' → '+(cur+1)+' /dygn',()=>{
+     const nx=Object.assign({},r.rentNext||r.rent);nx[k]=cur+1;
+     r.rentNext=nx;push(me().name+' ändrade hyran');
+     refreshPanel()});
+   btn('Hyra '+nm+': '+cur+' → '+Math.max(0,cur-1)+' /dygn',()=>{
+     const nx=Object.assign({},r.rentNext||r.rent);
+     nx[k]=Math.max(0,cur-1);r.rentNext=nx;
+     push(me().name+' ändrade hyran');refreshPanel()},cur<=0)}
+ }
+ body.append(wrap);
+}
+setInterval(()=>{try{
+ const ov=document.querySelector('#sl38Ov');
+ if(!ov||ov.style.display==='none')return;
+ const title=document.querySelector('#sl38Title');
+ const body=document.querySelector('#sl38Body');
+ if(!body||body.querySelector('#sl73Panel'))return;
+ if(title&&/förråd|anslagstavla|i norrhamn/i.test(title.textContent)){
+  if(/förråd/i.test(title.textContent)&&!canOpenStore())
+   body.querySelectorAll('button.sl38Row').forEach(b=>{
+    if(b.textContent!=='Stäng')b.disabled=true});
+  panel(body)}
+}catch(e){}},600);
+window.SL73={get,persons,need,days:daysLeft,colonists,slots,
+ processDay,payRent,rentDue,build,canBuild,production,day:dayNow,
+ state:()=>{const r=get();return{level:r.level,stock:r.stock,
+  persons:persons(),need:need(),days:daysLeft(),
+  colonists:colonists(),sick:r.sick,left:r.left,genOn:r.genOn,
+  guardAmmo:r.guardAmmo,rent:r.rent,rentNext:r.rentNext,
+  houses:r.houses,invited:r.invited,slots:slots(),cap:cap(),built:r.built,
+  decay:r.decay,neglect:r.neglect,wall:r.wall,guardsGone:r.guardsGone,production:production(),
+  mat:col().store.mat|0}}};
+})();
+
 })();

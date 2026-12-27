@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 72,
- "version": 72,
- "label": "v72 — Kolonin zombie-fri, tält blir hus, inga dekorfönster",
- "note": "Robin: kolonin absolut inga zombies i zon/hus, tälten blir hus, husdesignens fönster bort till förmån för vår fönsterfunktion. Husspawn-spärr i kolonin, befintliga inne tas bort, barriär vid mur/port. Handelsboden/Kokhuset/Vaktkurer riktiga enterbara hus, inga tält kvar. Enda fönstren logiska slWinRect med kon/gardin/barrikad."
+ "v": 73,
+ "version": 73,
+ "label": "Koloniransoner + utveckling + laghus/hyra + odlingar/djur",
+ "note": "Forfallskedja, atkomst, kvot"
 }
