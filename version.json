@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 68,
- "version": 68,
- "label": "v68 — Zombieljud i Walking Dead-stil: gutturala stön, gurgel, släpande steg, kör",
- "note": "Robin: zombie ljud liknande Walking Dead. Egen proceduralsyntes, inga samplingar: våt guttural botten under stönen + släpande steg, ovanpå stön/andning/käkklick/kör/positionsljud."
+ "v": 69,
+ "version": 69,
+ "label": "v69 — Kolonihusen riktiga små hus: fler, mindre, luftigt, tält små",
+ "note": "Robin: husen i kolonin ar inte riktiga hus, for stora, trangt, hellre fler lite mindre. 8 riktiga enterbara hus samma system (dorr/fonster/insyn/mobler), halva ytan, talt/kurer sma kvar."
 }

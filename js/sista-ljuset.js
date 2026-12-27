@@ -11847,6 +11847,16 @@ try{
  Object.assign(FURN,{
   hoghus:FURN.villa,lagenhet:FURN.villa,affar:FURN.mat,
   kopcentrum:FURN.mat,jakt:FURN.polis,mack:FURN.verkstad});
+ /* v69 (Robin): kolonihusen är RIKTIGA hus i samma system som alla
+    andra (dörr/fönster/insyn/möbler/barrikad), fler och mindre i
+    stället för v64:s stora lådor som gjorde det trångt. 8 små hus
+    (~halva fotavtrycksytan mot v64), luftigt runt tron/eld/port.
+    Tält/vaktkurer kvar små (v64-sektionen). */
+ SL37_NH_HOUSES.push(
+  [392,301,6,5,'Sovhus','villa'],[400,301,6,5,'Sovhus','villa'],
+  [408,301,6,5,'Sovhus','villa'],[417,301,7,5,'Styrandehuset','villa'],
+  [431,310,8,6,'Verkstaden','verkstad'],[431,334,8,6,'Förrådet','lager'],
+  [392,314,6,5,'Sjukstugan','med'],[400,314,6,5,'Matboden','mat']);
  for(const h of SL37_VAGEN_HOUSES.concat(SL37_NH_HOUSES)){
   HOUSES.push(h);
   LIND_HOUSES.push(h.slice(0,5));
@@ -11891,6 +11901,11 @@ try{
    add37(i,'weapon',i%4===0?'Ta machete · '+nm:(i%2===0?'Ta kniv · '+nm:'Ta baseballträ · '+nm),
     10,8,i%4===0?'machete':(i%2===0?'kniv':'tra'));
    if(i%4===2)add37(i,'cloth','Ta tjocka kläder · '+nm,13,9)}
+ }
+ /* v69: ingen loot i kolonihusen (kolonisternas hem/stationer) */
+ for(let i=LOOT.length-1;i>=0;i--){
+  const z=String(LOOT[i].z);
+  if(z.startsWith('lindhus:')&&+z.slice(8)>=HOUSES.length-8)LOOT.splice(i,1);
  }
  ZN.vagen='Vägen mot Norrhamn';ZN.norrhamn='Norrhamn';
  ZLV.vagen=[1,4];ZLV.norrhamn=[3,8];
@@ -12091,8 +12106,8 @@ window.SL37={lootFor:i=>LOOT.filter(l=>l.z==='lindhus:'+i).map(l=>l.k+':'+(l.w||
 const SL38={x0:390,y0:300,x1:442,y1:352,gateX:416,gateY:356,
  throne:{x:416.5,y:326.5},work:{x:434,y:314},store:{x:434,y:338},
  stall:{x:398,y:338},fire:{x:416.5,y:341},board:{x:408,y:351},
- beds:[[394,307],[398,307],[402,307],[394,312],[398,312],[402,312]],
- bestBeds:[[409,308],[413,308],[420,308],[424,308]]};
+ beds:[[393,303],[396,303],[401,303],[404,303],[409,303],[412,303]],
+ bestBeds:[[418,303],[420,303],[422,303],[420,304]]};
 let sl38Col=null,sl38ColUnsub=null,sl38ColRev=0,sl38PanelEl=null;
 const sl38InColony=(x,y)=>{const tx=(x==null?P.x:x)/T,ty=(y==null?P.y:y)/T;
  return typeof Z!=='undefined'&&Z&&Z.z==='norrhamn'
@@ -12405,7 +12420,7 @@ try{const _fa38=findAct;findAct=function(){
   }
  }catch(e){}
  return _fa38.apply(this,arguments)}}catch(e){}
-window.SL38={open:sl38Open,close:sl38Close,get:sl38Get,push:sl38Push,
+window.SL38={open:sl38Open,close:sl38Close,get:sl38Get,push:sl38Push,beds:SL38.beds,bestBeds:SL38.bestBeds,work:SL38.work,store:SL38.store,
  sleep:sl38Sleep,gate:sl38GateToggle,inColony:sl38InColony,
  state:()=>({colony:sl38Get(),inColony:sl38InColony()})};
 
@@ -12422,12 +12437,12 @@ const SL39_COLONISTS=[
   wp:[[411,350],[413,346],[411,350],[409,346]],line:'Porten håller. Håll dig innanför muren på natten.'},
  {id:'olle',ap:[1, 0, 1, 0, 0, 0, 0, 0, 0, 0],n:'Olle',role:'vakt',dy:'#4a5a6d',home:[422,350],
   wp:[[422,350],[420,346],[422,350],[424,346]],line:'Zombies vid torget igen. Klustret vandrar.'},
- {id:'sara',ap:[3, 2, 0, 0, 0, 0, 0, 0, 0, 1],n:'Sara',role:'smed',dy:'#8a5a3a',home:[432,317],
-  wp:[[432,317],[434,320],[430,320],[432,317]],line:'Verkstaden lagar det mesta. Material är hårdvaluta.'},
+ {id:'sara',ap:[3, 2, 0, 0, 0, 0, 0, 0, 0, 1],n:'Sara',role:'smed',dy:'#8a5a3a',home:[433,313],
+  wp:[[433,313],[435,314],[433,314],[434,312]],line:'Verkstaden lagar det mesta. Material är hårdvaluta.'},
  {id:'karim',ap:[0, 0, 2, 0, 0, 0, 0, 0, 0, 0],n:'Karim',role:'handlare',dy:'#7a6d2e',home:[398,341],
   wp:[[398,341],[400,344],[396,344],[398,341]],line:'Mat mot ammunition. Rättvist, alltid.'},
- {id:'linnea',ap:[4, 3, 0, 0, 0, 0, 0, 0, 0, 1],n:'Linnea',role:'sjukvardare',dy:'#b8b0a0',home:[404,322],
-  wp:[[404,322],[408,326],[404,330],[400,326]],line:'Medicin räddar liv här. Har du burkar, lämna dem.'},
+ {id:'linnea',ap:[4, 3, 0, 0, 0, 0, 0, 0, 0, 1],n:'Linnea',role:'sjukvardare',dy:'#b8b0a0',home:[395,317],
+  wp:[[395,317],[396,317],[395,316],[394,317]],line:'Medicin räddar liv här. Har du burkar, lämna dem.'},
  {id:'per',ap:[1, 2, 1, 0, 0, 0, 0, 0, 0, 0],n:'Per',role:'kock',dy:'#6d4a3a',home:[414,343],
   wp:[[414,343],[419,343],[416,346],[414,343]],line:'Elden håller oss varma. Mat i förrådet håller oss levande.'},
  {id:'asta',ap:[2, 0, 0, 0, 0, 0, 0, 0, 1, 1],n:'Åsta',role:'byggare',dy:'#5e5a6d',home:[428,330],
@@ -13621,8 +13636,8 @@ try{const _fa44=findAct;findAct=function(){
     const entry=typeof sl25HouseBase==='function'
      ?sl25HouseBase(hi):null;
     const own=typeof sl25IsOwnBase==='function'&&sl25IsOwnBase(hi);
-    /* ta över som bas */
-    if(!entry&&SL2.baseHouse!==hi){
+    /* ta över som bas (v69: aldrig kolonihusen) */
+    if(!entry&&SL2.baseHouse!==hi&&hi<HOUSES.length-8){
      const c=sl44Center(hi);
      const dd=Math.hypot(P.x-c.x,P.y-c.y);
      if(dd<76)
@@ -15273,16 +15288,12 @@ try{const _dmi63=drawMobIcons;drawMobIcons=function(){
    dem: sover i sovhuset, vakter vid porten, smed i verkstaden. */
 (function(){
 'use strict';
+/* v69: husen är riktiga HOUSES (v37-listan); här bara små tält/kurer */
 const STRUCTS=[
- {x0:392,y0:304,x1:404,y1:314,k:'hus',n:'Sovhus'},
- {x0:407,y0:304,x1:426,y1:312,k:'hus',n:'Långhus'},
- {x0:429,y0:309,x1:439,y1:319,k:'hus',n:'Verkstad'},
- {x0:429,y0:333,x1:439,y1:343,k:'hus',n:'Förråd'},
- {x0:399,y0:318,x1:407,y1:325,k:'talt',n:'Sjukstuga'},
- {x0:393,y0:333,x1:403,y1:343,k:'talt',n:'Handelsbod'},
- {x0:411,y0:336,x1:422,y1:345,k:'talt',n:'Koktält'},
- {x0:407,y0:346,x1:413,y1:353,k:'kur',n:'Vaktkur'},
- {x0:420,y0:346,x1:426,y1:353,k:'kur',n:'Vaktkur'}];
+ {x0:394,y0:334,x1:401,y1:340,k:'talt',n:'Handelsbod'},
+ {x0:412,y0:337,x1:420,y1:343,k:'talt',n:'Koktält'},
+ {x0:408,y0:347,x1:412,y1:351,k:'kur',n:'Vaktkur'},
+ {x0:420,y0:347,x1:424,y1:351,k:'kur',n:'Vaktkur'}];
 /* väggkollision: perimeter stoppar, dörrgap söder mitten öppet */
 function applyStructCollision(){
  try{

@@ -1,3 +1,13 @@
+## v69 — 2026-12-27 (Muse/Baxter) · KOLONIHUSEN RIKTIGA SMÅ HUS
+- Robin: husen i kolonin är inte riktiga hus som fungerar som andra hus, för stora, gör trångt, hellre fler lite mindre hus.
+- Rotorsak: v64-husen var egna lådor (STRUCTS) med egen ritning/kollision, inte HOUSES-systemet — ingen riktig dörr/fönster/insyn/möbler, och stora (Sovhus 12x11 + Långhus 20x9 + Verkstad/Förråd 11x11 = 554 rutors fotavtryck).
+- Nu 8 riktiga hus i HOUSES (totalt 190 hus): 3 Sovhus 6x5, Styrandehuset 7x5 (bästa sängarna), Verkstaden 8x6, Förrådet 8x6, Sjukstugan 6x5, Matboden 6x5 — 281 rutor, halva ytan, luftigt runt tron/eld/port. Samma system som alla hus: dörr öppnas/stängs, fönster med kon-insyn/glas som tonar, möbler inne, fasad transparent inne/opak ute, barrikad/gardin.
+- Sängar i sovhusen (6), bästa sängarna i Styrandehuset, verkstads-/förrådsstationerna inne i sina hus, Sara i verkstaden, Linnea i sjukstugan, kolonisterna sover i sovhusen på natten, vakterna vid porten. Ingen loot i kolonihusen och de kan inte tas över som bas.
+- Tält kvar små: Handelsbod 8x7, Koktält 9x7, vaktkurer 5x5 (Karim/Per/vakterna använder dem som förut). Mur/port v64 orörda.
+- Test headless mobil 844x390, FAILS [], inga pageerrors: 8 små kolonihus, yta 281<320, bara 4 små tält/kurer som structs, gång in i sovhus via dörren (interact Öppna dörren, inne alpha 0,05, möbler), stationer/sängar inne i rätt hus, natten 6 kolonister sover i sovhusen + Maja/Olle vakna vid porten. Skärmbilder i ~/workspace/sista-ljuset-v69/.
+- Obevisat: Robins iPhone-känsla för luftigheten, riktig multiplayer.
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 69), index.html (?v=69), version.json, LOGG.md. Inga nya Firebase-regler, Spark.
+
 ## v68 — 2026-12-27 (Muse/Baxter) · ZOMBIELJUD WALKING DEAD-STIL (EGEN SYNTES)
 - Robin: zombie ljud liknande Walking Dead. Egen proceduralsyntes i den stilen, inga samplingar/IP.
 - Fanns sedan v15: låga stön (två detunade sågtänder, formantfilter, distortion, pitchfall), hes andning (filtrerat brus), käkklick, kör (fler zombies = fler röster i lager, mörkare), hjärtslag omringad, positionsljud pan/avstånd, mastertak mot klippning, SETG.sfx + iOS-tryck respekteras.
