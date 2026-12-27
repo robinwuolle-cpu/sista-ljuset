@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 53,
- "version": 53,
- "label": "v53 — Bakhjulsdrift + handbromsen sladdar mer",
- "note": "Robin: drift pa bilen + handbromsen ska sladda lite mer + bakhjulsdrift. Gas+styrning i fart eller handbroms initierar kontrollerad drift, gas trycker ut baken, bakhjulen spinner med rok/spar/skrik, framhjulen styr synligt, motstyrning haller vinkeln genom kurvan, vinkeltak hindrar snurr, slapp gas = greppet mjukt tillbaka. Handbroms: mer nosvridning, langre glid, mer sidofart. Driften hors langt och lockar zombies. Bara foraren."
+ "v": 54,
+ "version": 54,
+ "label": "v54 — Drift bara på handbromsryck/för hård sväng, fäste tillbaka",
+ "note": "Robin: driftar 100% nu. Vanlig gas+styrning driftar aldrig. Drift startas bara av handbromsryck i fart med styrning eller for hard svang nara toppfart. Mjuk inbrytning, motstyrning forutsagbar, slapp gas/handbroms + motstyr = faste tillbaka palitligt, ingen evighetsdrift. Bakhjulsdrift kvar i driftlage, fart behalls lagom."
 }

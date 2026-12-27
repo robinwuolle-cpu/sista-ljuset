@@ -763,8 +763,8 @@ if(!Array.isArray(SL2.jeeps)||!SL2.jeeps.length){
 if(!SL2.jeeps.some(j=>Math.hypot(j.x-START.x*T,j.y-START.y*T)<12*T))
  SL2.jeeps.push({x:39*T,y:174*T,a:0,col:0,fuel:65,hp:100});
 let slInJeep=-1,slJeepV=0,slJeepLat=0,slHandHeld=false; /* v52 sladd: sidofart px/s */
-let slDrift=false,slDriftDir=0; /* v53 bakhjulsdrift: kontrollerad sladd */
-window.SL53={drift:()=>slDrift,dir:()=>slDriftDir,slip:()=>Math.round(Math.atan2(slJeepLat,Math.max(1,slJeepV))*57.3),speed:()=>Math.round(Math.hypot(slJeepV,slJeepLat)),lat:()=>Math.round(slJeepLat)};
+let slDrift=false,slDriftDir=0,slDriftK=0,slNoGasT=0; /* v54 drift bara pa handbromsryck/för hard sväng, K=mjuk inbrytning */
+window.SL53={drift:()=>slDrift,dir:()=>slDriftDir,k:()=>Math.round(slDriftK*100)/100,slip:()=>Math.round(Math.atan2(slJeepLat,Math.max(1,slJeepV))*57.3),speed:()=>Math.round(Math.hypot(slJeepV,slJeepLat)),lat:()=>Math.round(slJeepLat)};window.SL54=window.SL53;
 window.SLjeepLat=()=>Math.round(slJeepLat);window.SLhandHeld=()=>slHandHeld;window.SLjeepV=()=>slJeepV;
 window.SLskidSnd=spd=>{try{slNoiseBurst(.38,1700+Math.min(900,spd*2),'bandpass',.11,1100);slCarLog('handbroms-sladd')}catch(e){}};
 window.SLskidNoise=()=>{try{slNoise(520)}catch(e){}};
@@ -1205,12 +1205,25 @@ let slJeepLastT=0,slJeepSaveT=0,slScrapeT=0;
   j.steerVis=steer;
   const _spd0=Math.hypot(slJeepV,slJeepLat);
   const _slip0=Math.atan2(slJeepLat,Math.max(1,slJeepV));
-  if(!slDrift&&slJeepV>185&&Math.abs(steer)>.5&&(gas||hand)&&j.fuel>0){
-   slDrift=true;slDriftDir=Math.sign(steer);
+  /* v54 (Robin: driftar 100%): vanlig gas+styrning driftar ALDRIG.
+     Drift startas bara av handbromsryck i fart med styrning, eller
+     för hård sväng: nästan fullt rattutslag nära toppfart med gas.
+     K rampas mjukt in (~0,35 s) så inbrytningen inte rycker. */
+  if(!slDrift&&j.fuel>0&&((hand&&slJeepV>150&&Math.abs(steer)>.32)
+     ||(gas&&slJeepV>345&&Math.abs(steer)>.9))){
+   slDrift=true;slDriftDir=Math.sign(steer);slNoGasT=0;
   }
-  if(slDrift&&(_spd0<115||slJeepV<65
-     ||(!gas&&!hand&&Math.abs(_slip0)<.18)
-     ||(brake&&!gas&&_spd0<165))){slDrift=false;slDriftDir=0}
+  if(slDrift){
+   slNoGasT=(gas||hand)?0:slNoGasT+dt;
+   const _counter0=steer*slDriftDir<-.15;
+   /* fäste tillbaka pålitligt: släpp gas/handbroms eller motstyr
+      tills vinkeln är liten — ingen evighetsdrift */
+   if(_spd0<115||slJeepV<65
+     ||(Math.abs(_slip0)<.12&&(_counter0||slNoGasT>.12))
+     ||(slNoGasT>.55&&Math.abs(_slip0)<.2)
+     ||(brake&&!gas&&_spd0<200)){slDrift=false;slDriftDir=0}
+  }
+  slDriftK=Math.max(0,Math.min(1,slDriftK+(slDrift?2.8:-2.6)*dt));
   if(hand&&gas&&slDrift&&j.fuel>0){
    /* handbroms initierar, gasen håller driften igång */
    slJeepV+= (slJeepV<355?150*dmgMul:-70)*dt;
@@ -1220,7 +1233,7 @@ let slJeepLastT=0,slJeepSaveT=0,slScrapeT=0;
    const dec=(Math.abs(steer)>.3?128:255)*dt;
    slJeepV=Math.abs(slJeepV)<=dec?0:slJeepV-Math.sign(slJeepV)*dec;
   }else if(gas&&j.fuel>0){
-   if(slDrift)slJeepV=Math.min(388,slJeepV+185*dmgMul*dt);
+   if(slDrift)slJeepV=slJeepV<335?Math.min(360,slJeepV+170*dmgMul*dt):slJeepV-26*dt; /* fart behålls lagom i drift */
    else slJeepV=Math.min(430,slJeepV+(slJeepV<0?620:315*dmgMul)*dt);
   }else if(brake){
    if(slJeepV>8)slJeepV=Math.max(0,slJeepV-680*dt);       /* broms */
@@ -1237,13 +1250,13 @@ let slJeepLastT=0,slJeepSaveT=0,slScrapeT=0;
   }
   /* styrning: svänger bara i rörelse, backning vänder svängen */
   if(Math.abs(slJeepV)>4&&steer){
-   let rate=1.85*Math.min(1,Math.abs(slJeepV)/190+.18)*(hand?1.78:1);
+   let rate=(1.95-.68*Math.min(1,Math.abs(slJeepV)/430))*Math.min(1,Math.abs(slJeepV)/190+.18)*(hand&&slDrift?1.55:hand?1.3:1);
    if(slDrift){
     const _into=steer*slDriftDir>0;
     const _slipAbs=Math.abs(Math.atan2(slJeepLat,Math.max(1,slJeepV)));
     /* nosen vrider sig mindre ju större driftvinkeln redan är
        (inget snurr), motstyrning biter fullt och håller kurvan */
-    rate*= _into?Math.max(hand&&!gas?.5:.16,1.02-_slipAbs/(hand&&!gas?.95:.62)):1.02;
+    rate*= _into?Math.max(hand&&!gas?.5:.16,1.02-_slipAbs/(hand&&!gas?.95:.62)):.78; /* motstyrning förutsägbar, inget snäpp */
    }
    const da=steer*rate*dt*Math.sign(slJeepV);
    j.a+=da;
@@ -1258,16 +1271,17 @@ let slJeepLastT=0,slJeepSaveT=0,slScrapeT=0;
   /* bakhjulsdrift: gas i kurva trycker ut baken — sidofarten
      växer åt driftens håll, bakhjulen spinner (extra hjulsnurr) */
   if(slDrift&&gas&&j.fuel>0&&slJeepV>80){
-   const _push=(steer*slDriftDir>.15?210:steer*slDriftDir<-.15?0:45)*dmgMul;
+   const _push=(steer*slDriftDir>.15?195:steer*slDriftDir<-.15?0:35)*dmgMul*slDriftK;
    slJeepLat-=slDriftDir*_push*dt;
    j.spin=(j.spin||0)+dt*14;
   }
   /* grepp: normalt dör sidofarten snabbt; handbroms låter den leva
      längre (0,75 mot 1,7 i v52); i drift styr motstyrning greppet */
-  let _grip=hand?.75:6.5;
-  if(slDrift){
+  let _grip=hand&&!slDrift?.75:11; /* vanligt grepp: färden följer nosen, ingen sladdkänsla */
+  if(slDrift||slDriftK>0){
    const _counter=steer*slDriftDir<-.15,_into=steer*slDriftDir>.15;
-   _grip=hand?.5:(!gas?2.3:_counter?1.45:_into?.45:.95);
+   const _dg=hand?.55:(!gas?(_counter?3.0:2.7):_counter?1.9:_into?.55:1.15);
+   _grip=_dg*slDriftK+11*(1-slDriftK);
   }
   slJeepLat*=Math.exp(-_grip*dt);
   /* driftvinkel-tak ~39 grader: över det skrubbas farten mjukt
@@ -14369,7 +14383,7 @@ setInterval(()=>{
   if(window.SL51&&window.SL51.seat()>0)return;
   if(el.style.display==='none')return;
   const n=window.SLpadNames();
-  const want='🎮 '+n.attack+': Handbroms · gas+styr i fart = drift, motstyr håller · '+n.takeAll+': Gå ur';
+  const want='🎮 '+n.attack+': Handbromsryck = drift, motstyr + släpp gas = fäste · '+n.takeAll+': Gå ur';
   if(Math.abs(window.SLjeepV()||0)>60&&el.dataset.txt!==want){
    el.dataset.txt=want;el.textContent=want;el.style.opacity='1';
    el.dataset.since=Date.now();}
