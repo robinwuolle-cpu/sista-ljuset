@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 92,
- "version": 92,
- "label": "Minimap lagerordning hel",
- "note": "En minimap-funktion: zombies over hus/vag, inne i hus dolda tills sedda, motorrester och dubbelritning borta"
+ "v": 93,
+ "version": 93,
+ "label": "Siktvobbel och pilar",
+ "note": "Siktet vobblar efter en sekund, misspridning efter skyttekunskap som växer med träffar, triangeln plockar upp alla pilar i närheten"
 }

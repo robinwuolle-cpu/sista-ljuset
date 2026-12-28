@@ -5343,7 +5343,7 @@ function slStickIn21(target,isPeer){
      dx:s.x-target.x,dy:(s.y)-(target.y-26)-16,x:s.x,y:s.y-16};
     if(isPeer)rec.peer=target;else rec.mob=target;
     slStuckArrows.push(rec);
-    if(slStuckArrows.length>60)slStuckArrows.shift();
+    if(slStuckArrows.length>180)slStuckArrows.shift();
     slArrowStickSound21();return;
    }
   }
@@ -5372,7 +5372,7 @@ setInterval(()=>{
     continue;
    }
    slStuckArrows.push({x:last.x,y:last.y,a:last.a,kind:last.kind||'sten',t0:Date.now(),wall});
-   if(slStuckArrows.length>60)slStuckArrows.shift();
+   if(slStuckArrows.length>180)slStuckArrows.shift();
    slArrowStickSound21();
   }
  }catch(e){}
@@ -9398,6 +9398,8 @@ function sl28BagBuild(){
    const sk=SL2.skills||{};
    sl28Row(list,null,'⚔️ Närstrid '+Math.min(10,Math.floor(SL2.skill||1))+'/10',
     'Huvudträff-chans och skada växer när du slåss · håll attack = sikta mot huvudet',null,null);
+   sl28Row(list,null,'🎯 Skytte '+Math.min(10,Math.floor(SL2.aimSkill||0))+'/10',
+    'Träffar med pilbåge/skjutvapen höjer den · högre = mindre siktvobbel och misspridning · nollas vid död',null,null);
    for(const k of Object.keys(SL26_SK))
     sl28Row(list,null,SL26_SK[k]+' '+Math.min(10,Math.floor(sk[k]||0))+'/10',
      'Växer genom att göra · bok snabbar upp · nollas vid död',null,null);
@@ -18387,3 +18389,231 @@ mini=function(){
 };
 window.SL92={layerOrder:'hav>mark>vatten>grannzon>vagar>koloniram>hus>skyltar>zombies>bilar>lag>spelare>gatunamn>titel/ping',
  zom:()=>window.__sl92zom||null};
+
+
+/* ===== v93 · SIKTVOBBEL + SKYTTEKUNSKAP + PILAR ALLA I NÄRHETEN
+   (Robin 2026-12-28) "Siktar man på någon med pilbåge tex så
+   börjar man vobbla med siktet efter någon sekund, även om man
+   har siktet rätt finns det möjlighet att man missar och det
+   beror på hur hög skill man har. Har man skjutit en zombie
+   100 gånger och ska plocka upp pilarna så plockar man upp
+   alla pilar i närheten. Interact knappen blir triangeln."
+   - Håller man siktet (touch håll attack / R2 / musknapp nere)
+     stadigt i ~1 s börjar aim-linjen vobbla, växande med
+     hålltiden. Vobblet läggs ovanpå hunger/skada-svajet (v63)
+     via SL63swayAmp, så spridningskonen och jitter-loopen
+     visar/känner samma sak.
+   - Vid avfyrning sprids skottet slumpmässigt runt siktet
+     (sigma efter skill + vobbel): rätt sikte kan ändå missa.
+     Headshot (v56) räknas på den spridda linjen, aldrig på
+     det perfekta siktet.
+   - Skyttekunskap SL2.aimSkill 0-10 växer med träffar med
+     distansvapen (+0,04/träff, bok snabbar), nollas vid död
+     som andra kunskaper, visas i väskans Kunskaper-flik.
+     Högre skill = mindre vobbel och mindre misspridning.
+   - Pilar: interact nära pilar blir "△ Alla pilar
+     (N)" och plockar ALLA fastsittande pilar inom 160 px i
+     ett tryck (trä/sten räknas var för sig), inte en i taget.
+     Handkontroll: Triangel/Y gör det (loot öppen = Ta allt
+     som förut, i bil = gå ur som förut). Levande zombies/
+     spelares pilar rörs aldrig. Taket för fastsittande pilar
+     höjt 60 -> 180 så 100 skott faktiskt ligger kvar. ===== */
+(function(){
+'use strict';
+const save93=()=>{try{localStorage.setItem('sl_state_v4',
+ JSON.stringify(window.SL2))}catch(e){}};
+const skill93=()=>Math.max(0,Math.min(10,+(SL2.aimSkill||0)||0));
+if(SL2.aimSkill==null)SL2.aimSkill=0;
+/* --- hålltid: touch/kontroll-aim, eller musknapp nere --- */
+let holdStart93=0,mouseDown93=false,lastDev93=null;
+document.addEventListener('pointerdown',e=>{
+ if(e.pointerType==='mouse'&&e.button===0)mouseDown93=true},true);
+document.addEventListener('pointerup',e=>{
+ if(e.pointerType==='mouse')mouseDown93=false},true);
+function holding93(){
+ const a=window.SLAim;
+ if(!a||!a.on)return false;
+ if(a.src==='touch'||a.src==='kontroll')return true;
+ if(a.src==='mus'&&mouseDown93)return true;
+ return false;
+}
+function holdSec93(){
+ if(!holding93()){holdStart93=0;return 0}
+ if(!holdStart93)holdStart93=Date.now();
+ return (Date.now()-holdStart93)/1000;
+}
+/* vobbel-amplitud (radianer): 0 första sekunden, sedan växande.
+   Skill 0: tak ~5,2 grader. Skill 10: tak ~1,4 grader. */
+function holdAmp93(){
+ const h=holdSec93();
+ if(h<=1)return 0;
+ const sk=skill93();
+ const cap=.091-(sk/10)*.066;          /* .091 -> .025 */
+ const rate=.045-(sk/10)*.03;          /* .045 -> .015 /s */
+ return Math.min(cap,(h-1)*rate);
+}
+/* lägg hållvobblet ovanpå v63-svajet: kon + jitter följer med */
+try{const _amp63=window.SL63swayAmp;
+ window.SL63swayAmp=function(){
+  return Math.min(.14,(_amp63?_amp63():0)+holdAmp93())}}catch(e){}
+/* misspridning sigma vid skott: bas efter skill + vobbel.
+   Skill 0 bas .035 rad, skill 10 bas .008 rad. */
+function sigma93(){
+ const sk=skill93();
+ const base=.035-(sk/10)*.027;
+ let cond=0;try{cond=window.SL63swayAmp?window.SL63swayAmp():0}catch(e){}
+ return base+cond*.7;
+}
+function dev93(){
+ /* normalfördelad-ish spridning, klippt vid 2,5 sigma */
+ const sg=sigma93();
+ let d=((Math.random()+Math.random()+Math.random())/1.5-1)*sg*1.4;
+ d=Math.max(-2.5*sg,Math.min(2.5*sg,d));
+ lastDev93={dev:Math.round(d*1000)/1000,sigma:Math.round(sg*1000)/1000,
+  hold:Math.round(holdSec93()*10)/10,skill:Math.round(skill93()*100)/100,
+  t:Date.now()};
+ return d;
+}
+const ranged93=()=>{try{const w=window.SLWEAPONS[SL2.weapon.k];
+ return w&&w.ammo?w:null}catch(e){return null}};
+/* avfyrning: sprid runt siktet. Aimar man roteras aim-linjen
+   före inre attack (headshot v56 räknas på spridda linjen),
+   annars roteras projektilen efteråt och headshot-märket
+   räknas om på spridda linjen. */
+try{const _atk93=attack;attack=function(){
+ const w=ranged93();
+ if(!w)return _atk93.apply(this,arguments);
+ const before=(typeof shots!=='undefined')?shots.length:0;
+ const d=dev93();
+ const aiming=!!(window.SLAim&&window.SLAim.on);
+ const oldAng=aiming?window.SLAim.ang:null;
+ if(aiming)window.SLAim.ang+=d;
+ const r=_atk93.apply(this,arguments);
+ if(aiming)window.SLAim.ang=oldAng;
+ try{
+  if(typeof shots!=='undefined')
+   for(let i=before;i<shots.length;i++){
+    const s=shots[i];if(!s||s.rm)continue;
+    s.slAim93=1;
+    if(!aiming){
+     s.a+=d;const sp=Math.hypot(s.vx,s.vy);
+     s.vx=Math.cos(s.a)*sp;s.vy=Math.sin(s.a)*sp;
+     if(s.slHead56){
+      const m=s.slHead56;
+      const perp=Math.abs(Math.cos(s.a)*((m.y-18)-(P.y-18))
+       -Math.sin(s.a)*(m.x-P.x));
+      if(perp>8)s.slHead56=null;
+     }
+    }
+   }
+ }catch(e){}
+ return r}}catch(e){}
+/* skill växer med träffar med distansvapen */
+function gain93(){
+ const before=Math.floor(skill93());
+ SL2.aimSkill=Math.min(10,skill93()+(SL2.book>0?.06:.04));
+ if(Math.floor(skill93())>before)
+  try{msg('🎯 Skytte '+Math.floor(skill93())
+   +'/10 — siktet vobblar mindre och misspridningen krymper.')}catch(e){}
+ save93();
+}
+function rangedHit93(target){
+ try{
+  if(typeof shots==='undefined')return false;
+  return shots.some(s=>s.slAim93&&!s.slCounted93
+   &&Math.hypot(target.x-s.x,target.y-12-s.y)<(target.r||16)+52
+   &&(s.slCounted93=1));
+ }catch(e){return false}
+}
+try{const _hm93=hitMob;hitMob=function(m){
+ const hp0=m&&m.hp;const r=_hm93.apply(this,arguments);
+ try{if(m&&m.t<=1&&hp0>m.hp&&rangedHit93(m))gain93()}catch(e){}
+ return r}}catch(e){}
+try{const _pv93=pvpHit;pvpHit=function(q){
+ const r=_pv93.apply(this,arguments);
+ try{if(q&&rangedHit93(q))gain93()}catch(e){}
+ return r}}catch(e){}
+/* död nollställer skyttekunskapen som andra kunskaper */
+try{const _die93=die;die=function(){
+ const r=_die93.apply(this,arguments);
+ try{SL2.aimSkill=0;save93()}catch(e){}
+ return r}}catch(e){}
+/* --- pilar: alla i närheten, interact blir triangeln --- */
+const PICK_R93=160;   /* plockradie runt spelaren */
+const ACT_R93=95;     /* så nära närmaste pil för att visa knappen */
+function arrowsNear93(){
+ const out=[];
+ try{
+  if(!hero||P.dead>0)return out;
+  if(typeof slInJeep!=='undefined'&&slInJeep>=0)return out;
+  for(const a of (window.SLStuckArrows||[])){
+   if(a.mob&&!a.mob.dead)continue;      /* levande zombie: för farligt */
+   if(a.peer&&!a.peer.dead)continue;
+   const x=a.mob?a.mob.x+a.dx:a.peer?a.peer.x+a.dx:a.x;
+   const y=a.mob?a.mob.y-26+a.dy:a.peer?a.peer.y-28+a.dy:a.y;
+   const d=Math.hypot(x-P.x,y-P.y);
+   if(d<=PICK_R93)out.push({a,d});
+  }
+ }catch(e){}
+ return out;
+}
+function pickAll93(){
+ const near=arrowsNear93();
+ if(!near.length)return 0;
+ let tra=0,sten=0;
+ for(const{a}of near){
+  const i=window.SLStuckArrows.indexOf(a);
+  if(i>=0)window.SLStuckArrows.splice(i,1);
+  if(a.kind==='tra')tra++;else sten++;
+ }
+ SL2.arrowsWood=(SL2.arrowsWood||0)+tra;
+ SL2.arrows=(SL2.arrows||0)+sten;
+ try{msg('🏹 '+near.length+' pilar tillbaka i väskan'
+  +(tra?' · trä +'+tra:'')+(sten?' · sten +'+sten:'')
+  +' (trä '+(SL2.arrowsWood||0)+' · sten '+(SL2.arrows||0)+').')}catch(e){}
+ try{if(window.SLItemSync)SLItemSync()}catch(e){}
+ save93();
+ try{if(window.SLdrawHUD)SLdrawHUD()}catch(e){}
+ try{if(window.SLAtkBtnSync)SLAtkBtnSync()}catch(e){}
+ return near.length;
+}
+try{const _fa93=findAct;findAct=function(){
+ try{
+  const near=arrowsNear93();
+  if(near.length&&Math.min(...near.map(x=>x.d))<=ACT_R93)
+   return{k:'sl',l:'△ Alla pilar ('+near.length+')',
+    f:()=>{pickAll93()}};
+ }catch(e){}
+ return _fa93.apply(this,arguments)}}catch(e){}
+/* handkontroll: Triangel/Y plockar pilarna när knappen visas.
+   Loot öppen = Ta allt som förut. I bil = gå ur som förut. */
+let triPrev93=false;
+try{const _pp93=padPoll;padPoll=function(){
+ let handled=false;
+ try{
+  const gp=typeof padPick==='function'?padPick():null;
+  const pressed=!!(gp&&gp.buttons&&gp.buttons[13]
+   &&gp.buttons[13].pressed);
+  const edge=pressed&&!triPrev93;triPrev93=pressed;
+  const lootOpen=typeof slLootEl!=='undefined'&&!!slLootEl;
+  const bagOpen=!lootOpen&&typeof pnlK!=='undefined'&&pnlK==='inv';
+  const inCar=typeof slInJeep!=='undefined'&&slInJeep>=0;
+  if(edge&&!lootOpen&&!bagOpen&&!inCar
+   &&document.body.classList.contains('playing')
+   &&typeof ACT!=='undefined'&&ACT&&ACT.k==='sl'
+   &&/^△ Alla pilar/.test(ACT.l||'')){
+   doAct();handled=true;
+   try{if(typeof padPrev!=='undefined')padPrev[13]=true}catch(e){}
+  }
+ }catch(e){}
+ if(handled)return;   /* en frame: bil-toggle/läkedryck på samma knapp vilar */
+ return _pp93.apply(this,arguments);
+}}catch(e){}
+window.SL93={skill:()=>Math.round(skill93()*100)/100,
+ hold:()=>Math.round(holdSec93()*10)/10,
+ holdAmp:()=>Math.round(holdAmp93()*1000)/1000,
+ sigma:()=>Math.round(sigma93()*1000)/1000,
+ lastDev:()=>lastDev93,
+ arrowsNear:()=>arrowsNear93().length,
+ pickAll:pickAll93,pickR:PICK_R93};
+})();
