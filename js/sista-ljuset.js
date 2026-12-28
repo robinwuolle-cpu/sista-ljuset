@@ -18189,7 +18189,7 @@ try{const _mini91=mini;mini=function(){
   const showFps=typeof SETG==='undefined'||SETG.fps;
   const ft=showFps?Math.round(typeof fpsA!=='undefined'?fpsA:0)+' fps':null;
   const fc=(typeof fpsA!=='undefined'&&fpsA<38)?'#ff8a8a':'#fff';
-  const segs=[{t:pt,c:pc,fs:12},{t:tid,c:'#fff',fs:17}];
+  const segs=[{t:pt,c:pc,fs:12}]; /* v99: tiden visas i klockan upptill, inte dubbelt i minimapen */
   if(ft)segs.push({t:ft,c:fc,fs:12});
   const sep=' · ';
   mc.font='700 12px Cinzel,serif';const sw=mc.measureText(sep).width;
@@ -18436,7 +18436,7 @@ mini=function(){
   const showFps=typeof SETG==='undefined'||SETG.fps;
   const ft=showFps?Math.round(typeof fpsA!=='undefined'?fpsA:0)+' fps':null;
   const fc=(typeof fpsA!=='undefined'&&fpsA<38)?'#ff8a8a':'#fff';
-  const segs=[{t:pt,c:pc,fs:12},{t:tid,c:'#fff',fs:17}];
+  const segs=[{t:pt,c:pc,fs:12}]; /* v99: tiden visas i klockan upptill, inte dubbelt i minimapen */
   if(ft)segs.push({t:ft,c:fc,fs:12});
   const sep=' · ';
   mc.font='700 12px Cinzel,serif';const sw=mc.measureText(sep).width;
@@ -19438,4 +19438,146 @@ setInterval(()=>{try{
 window.SL94B={sleepers:visibleSleepersB,publish:publishSleepB,
  mySleep:mySleepB,vulnerable:vulnerableB,
  rewardSeen:()=>hordeSeenB};
+
+/* ===== v99 · LAYOUT FIXA ALLT (Robin 2026-12-28 "Fixa")
+   Granskningen v98: tom chatt mitt i synfältet, meddelanderad
+   lång/kvar, dubblerad tid i minimapen, NYTT över klocka/minimap,
+   stor minimap 27% av skärmen, väska sökfält/flikar/rubrik,
+   meny med Mörkervalv-rester, inloggning fel text (klass/vagn)
+   + överlapp porträtt + tom yta landskap. Allt åtgärdat nedan;
+   mitten förblir ren, små rader i kanterna. */
+(function(){
+'use strict';
+try{const st=document.createElement('style');st.id='sl99Css';
+st.textContent=
+ /* tom chatt = liten knapp nere vänster, ingen ruta i synfältet */
+ '.chw.sl99Empty{display:block!important;width:40px!important;height:40px!important;left:max(8px,env(safe-area-inset-left))!important;bottom:max(8px,env(safe-area-inset-bottom))!important;max-width:none!important;background:none!important;border:0!important;box-shadow:none!important;padding:0!important;opacity:1!important}'
+ +'.chw.sl99Empty #clog,.chw.sl99Empty .cht span{display:none!important}'
+ +'.chw.sl99Empty .cht{padding:0!important}'
+ +'.chw.sl99Empty #bChat{display:grid!important;place-items:center!important;width:40px!important;height:40px!important;border-radius:12px!important;background:rgba(10,14,10,.55)!important;border:1px solid rgba(255,255,255,.28)!important}'
+ /* chatt med innehåll: smal, låg, diskret */
+ +'.chw:not(.sl99Empty){max-width:min(44vw,240px)!important;max-height:64px!important;opacity:.8!important}'
+ /* meddelanderaden: kortare, smalare */
+ +'#msg{max-width:min(38vw,190px)!important;font-size:10px!important;padding:2px 6px!important}'
+ /* NYTT-märket innanför menyknappen, överlappar inget */
+ +'#bMenu .updDot{top:auto!important;bottom:-5px!important;right:-3px!important;z-index:3}'
+ /* stor minimap krympt: 300 -> 220 px */
+ +'#mini.sl78Big{width:min(52vw,220px)!important;height:min(52vw,220px)!important}'
+ /* panelrubrik krympt (var 73 px tom rad) */
+ +'.panel header{padding:2px 0 4px!important;margin-bottom:2px!important}'
+ +'.panel header h2{font-size:18px!important;margin:0!important;line-height:1.2!important}'
+ +'.panel header .x{width:38px!important;height:38px!important;min-height:38px!important}'
+ +'.panel header canvas,.panel header img{height:34px!important;width:auto!important}'
+ /* väska: sökfält i flödet (aldrig över statistikraden), flikar en rad */
+ +'#sl78BagTools{position:relative!important;z-index:1;margin:4px 0!important;flex-wrap:nowrap!important}'
+ +'#sl78BagTools input{min-height:34px!important;min-width:0!important}'
+ +'#sl78BagTools select{min-height:34px!important;max-width:42%}'
+ +'#sl28Tabs{flex-wrap:nowrap!important;overflow-x:auto!important;padding-bottom:5px!important;scrollbar-width:none}'
+ +'#sl28Tabs::-webkit-scrollbar{display:none}'
+ +'#sl28Tabs button{flex:1 0 auto!important;min-height:36px!important;padding:3px 7px!important;font-size:12px!important}'
+ +'#sl28BagHead{padding:0 4px 4px!important;font-size:12px!important}'
+ +'#sl28BagFoot{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:3px 4px 1px!important}'
+ /* meny: kompakt ruta i stället för helskärm med tre brickor */
+ +'body.sl99Menu .panel{width:min(540px,94vw)!important;height:auto!important;max-height:92dvh!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;border-radius:16px!important;border:1px solid rgba(217,164,65,.5)!important;overflow-y:auto!important}'
+ /* inloggning/start: ingen överlapp, ingen tom svart yta */
+ +'#sfClasses{display:none!important}'
+ +'#sfSteps{margin-top:8px!important}'
+ +'.sfStep{padding:7px 6px!important;font-size:12px!important}'
+ +'#start .lgHelp{position:static!important;margin-top:6px!important}'
+ +'#lgVer{position:static!important;text-align:center;margin-top:2px}'
+ +'#bOut{position:static!important}'
+ +'@media (orientation:portrait){#sfSteps{flex-wrap:nowrap!important;gap:5px!important}'
+ +'.sfStep{flex:1 1 0!important;min-width:0!important;font-size:11px!important}'
+ +'#sfHero .sfLead{font-size:13.5px!important}'
+ +'#start .lgHelp{margin-top:8px!important}}'
+ +'@media (orientation:landscape) and (max-height:560px){'
+ +'body #mvLogin .b{margin-left:auto!important}'
+ +'#sfSteps{display:flex!important;flex-wrap:nowrap!important;gap:5px!important}'
+ +'.sfStep{flex:1 1 0!important;min-width:0!important}'
+ +'#start .lgHelp{margin-top:4px!important}'
+ +'.sfStep{padding:5px 6px!important;font-size:11px!important}'
+ +'#sfHero .sfLead{font-size:13px!important;margin-bottom:6px!important}'
+ +'#sfCta{padding:11px 16px!important;min-height:48px!important;font-size:17px!important}}';
+document.head.append(st)}catch(e){}
+/* meddelanden: korta + snabbare bort (död/viktigt får stå) */
+try{const _msg99=msg;msg=function(t){
+ try{const s0=String(t);
+  if(s0.length>64&&!/^💀|förlorat för gott/.test(s0))
+   t=s0.slice(0,63).replace(/\s+\S*$/,'')+'…';
+ }catch(e){}
+ return _msg99.call(this,t)}}catch(e){}
+let msgTxt99='',msgSince99=0;
+const MENU99_BORT=['Lagarenan','Klankrig','Topplista','Värva vänner',
+ 'Emotes','Stridslogg','Fotoläge','Redigera zon','Se loren',
+ 'Arena 1 mot 1','Arena 1v1 · i kön','Färgning','GM Island','Botar'];
+function tick99(){
+ try{
+  /* chatt: tom = liten knapp */
+  const chw=document.querySelector('.chw'),clog=document.getElementById('clog');
+  if(chw&&clog){
+   const empty=!clog.textContent.trim();
+   chw.classList.toggle('sl99Empty',empty);
+  }
+  /* meddelande försvinner snabbare */
+  const m=document.getElementById('msg');
+  if(m&&m.classList.contains('on')){
+   if(m.textContent!==msgTxt99){msgTxt99=m.textContent;msgSince99=Date.now()}
+   else if(Date.now()-msgSince99>1500
+    &&!/^💀|förlorat för gott/.test(msgTxt99))
+    m.classList.remove('on');
+  }else msgTxt99='';
+  /* meny kompakt + rester bort */
+  const isMenu=typeof pnlK!=='undefined'&&pnlK==='meny'
+   &&typeof pnlB!=='undefined'&&pnlB&&pnlB.offsetParent!==null;
+  document.body.classList.toggle('sl99Menu',!!isMenu);
+  if(isMenu){
+   pnlB.querySelectorAll('button').forEach(b=>{
+    const t=b.textContent.trim().replace(/ •$/,'');
+    if(MENU99_BORT.some(x=>t===x||t.endsWith(x)))b.remove();
+   });
+   pnlB.querySelectorAll('.mg').forEach(g=>{
+    const grid=g.nextElementSibling;
+    if(grid&&!grid.querySelector('button')){g.remove();grid.remove()}
+    else if(g.textContent.trim()==='PvP och socialt'
+     &&grid&&!grid.querySelector('button')){g.remove();grid.remove()}
+   });
+  }
+  /* väska: sökfältet före flikarna, aldrig över statistikraden */
+  const tools=document.getElementById('sl78BagTools');
+  const tabs=document.getElementById('sl28Tabs');
+  if(tools&&tabs&&tools.nextElementSibling!==tabs)
+   tabs.parentNode.insertBefore(tools,tabs);
+  /* meny: PvP-kategorin är Mörkervalv-rest */
+  if(isMenu)pnlB.querySelectorAll('button').forEach(b=>{
+   if(b.textContent.trim()==='PvP och socialt')b.remove()});
+  /* inloggning/start: rätt text för Sista Ljuset */
+  const lead=document.querySelector('#sfHero .sfLead');
+  if(lead&&/Mörkervalv|Lindbyn/.test(lead.textContent))
+   lead.innerHTML='Välkommen till <b>Sista Ljuset</b> — överlev i '
+    +'<b>Älvudden</b>. Loota hus, bygg bas, håll dig undan zombies '
+    +'och andra spelare.';
+  const steps=document.querySelectorAll('#sfSteps .sfStep');
+  const stepTxt=['<i>1</i><b>Skapa överlevare</b>Välj namn och utseende',
+   '<i>2</i><b>Vakna i Älvudden</b>Hitta mat, vatten och ett vapen',
+   '<i>3</i><b>Överlev natten</b>Barrikadera basen — eller nå kolonin i Norrhamn'];
+  steps.forEach((s,i)=>{if(stepTxt[i]&&s.dataset.sl99!=='1'){
+   s.innerHTML=stepTxt[i];s.dataset.sl99='1'}});
+  const cta=document.getElementById('sfCta');
+  if(cta&&/hjälte/.test(cta.textContent))
+   cta.textContent='🧟 Skapa din överlevare';
+  const hint=document.getElementById('sfLoginHint');
+  if(hint&&/Lindbyn|hjälte/.test(hint.textContent))
+   hint.textContent='Ny här? Spela som gäst direkt — du skapar din överlevare i nästa steg och vaknar i Älvudden.';
+  const help=document.getElementById('helpTxt');
+  if(help&&/förmåga|teleport/.test(help.textContent))
+   help.textContent='Spela i liggande läge. Vänster tumme går (halvt drag = smyg), höger tumme slåss. Interact-knappen dyker upp vid loot, dörrar och pilar. Håll attack för att sikta med pilbåge/pistol. Dator: WASD går, Shift smyger, F interact, Q byter vapen. Handkontroll: Fyrkant/X attack, Triangel/Y interact/bil, R2 sikta/gas. Logga ut i basen eller kolonin — kroppen sover kvar där du lämnade den.';
+  const rot=document.querySelector('#rot p');
+  if(rot&&/Mörkervalv/.test(rot.textContent))
+   rot.textContent='Sista Ljuset spelas i liggande läge.';
+ }catch(e){}
+}
+setInterval(tick99,350);tick99();
+window.SL99={layout:'chatt-knapp,msg-kort,mini-220,nytt-innanfor,vaska-enrad,meny-kompakt,login-text'};
+})();
+
 })();

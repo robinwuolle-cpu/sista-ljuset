@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 98,
- "version": 98,
- "label": "Lv60 = 40 timmar aktiv tid, AFK pausar",
- "note": "Överlevnadsleveln tar exakt 40 timmar aktiv tid till Lv60: 1-10 0,5 tim, 10-20 1 tim, 20-30 2 tim, 30-40 4 tim, 40-50 7 tim, 50-60 25,5 tim. Lv55-60 tar lika lång tid som Lv1-55, 20 timmar vardera. Aktiv tid räknas bara vid rörelse, strid, loot, craft, fiske, jakt, uppdrag eller handel; står man AFK pausar levelklockan efter 45 sekunder och HUD visar pausad (AFK)."
+ "v": 99,
+ "version": 99,
+ "label": "Layout fixa allt",
+ "note": "Tom chatt blir liten knapp, meddelanderaden kortare och snabbare bort, dubblerad tid i minimapen bort, NYTT-märket innanför menyknappen, stor minimap krympt till 220 px, väskans sökfält i flödet och flikar på en rad, panelrubrik krympt, menyn kompakt utan Mörkervalv-rester, inloggningen rätt text för Sista Ljuset utan överlapp eller tom yta."
 }
