@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 101,
- "version": 101,
- "label": "Karaktär 48 vinklar, Zomboid-inspirerad",
- "note": "Ny överlevare med realistiska proportioner i 48 vinklar: man/kvinna, 10 frisyrer, 7 skägg, ögonfärg och hudton i skaparen, linne/byxor/bälte, nya animationer för gång, löpning, sving, sikta/skjuta med båge och skjutvapen, block, sitt och död. Alla vapen hålls synligt."
+ "v": 102,
+ "version": 102,
+ "label": "Karaktären omgjord med volym",
+ "note": "Ansikte med käke, näsa och öron, hår med volym, axlar, höfter och fyllda armar/ben i alla 48 vinklar. Ingen pinnfigur."
 }
