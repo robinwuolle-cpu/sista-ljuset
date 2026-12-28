@@ -16952,7 +16952,7 @@ function stockRow(){
     txt='🏰 Lv '+(r.level|0||1)+' · '
      +[['food','🍗'],['water','🧴'],['fuel','⛽'],['ammo','🔸']]
       .map(([k,i])=>i+' '+(r.stock[k]|0)
-       +' <span style="color:'+colr(k)+'">('+d(k)+' dygn)</span>')
+       +'<span style="color:'+colr(k)+'">·'+d(k)+'d</span>') /* v101 kort lagerkoll */
       .join(' · ');
     show=true;
    }
@@ -17897,7 +17897,7 @@ function sync(msgUp){
    if(msgUp&&up&&typeof msg==='function'){
     const inf=info(SL2.survSec);
     msg('Lv '+lv+' — aktiv tid '+fmt(SL2.survSec)+' i ett liv.'
-     +(lv<MAXLV?' Nästa level om '+fmt(inf.nextIn)+'.':' Maxlevel.')
+     +(lv<MAXLV?'':' Maxlevel.')
      +' Level ger ingen styrka, dör du börjar den om.')}
    try{if(typeof hud==='function')hud(true)}catch(e){}
   }
@@ -20022,3 +20022,115 @@ window.SL100={radio:radioText,listen:radioListen,
  marks:()=>window.__sl100marks||[]};
 })();
 
+
+/* ===== v101 · STÖKIG HUD STÄDAD + HELA UI-GENOMGÅNGEN
+   (Robin skärmbild v100: "Detta ser inte stökigt ut?" + gå
+   igenom ALLT ordentligt så han inte behöver be igen)
+   Rotorsaker i bilden: lagerkoll-raden låg på samma höjd som
+   lagpillen och över hela toppen; varningarna i två rader med
+   stora ikoner; smygmeddelandet en stor tvåradersruta; vapen-
+   info dubbelt (vapenraden 48%·34 OCH attackknappen
+   48%·34 PILAR, plus ⟳ Byt); högerknapparna (Skåp, interact,
+   vapenrad, block, rulla, attack) trånga och överlappande.
+   Nu: lagerkoll liten pill UNDER lagpillen (bara i kolonin,
+   orderraden under den), varningar en ikonrad (tryck=detalj
+   under), smygtexten kort "🤫 Smyger", vapenraden bara
+   ikon+skick utan ammo och utan Byt-knapp (skick+pilar/ammo
+   står en gång på attackknappen), interact/skåp/vapenrad
+   utspridda med luft på höger sida. Genomgång alla lägen:
+   spawn, koloni, strid, bil, hus inne, paneler, loot, väska,
+   meny, lag, anslagstavla, login/start, porträtt/landskap,
+   varningar+meddelande+uppdrag samtidigt — mätt överlapp. */
+(function(){
+'use strict';
+try{const st=document.createElement('style');st.id='sl101Css';
+st.textContent=
+ /* lagerkoll: liten, under lagpillen, aldrig över hela toppen */
+ '#sl78Stock{top:calc(max(6px,env(safe-area-inset-top)) + 60px)!important;'
+ +'font-size:10px!important;padding:2px 8px!important;'
+ +'max-width:min(78vw,440px)!important;opacity:.9}'
+ /* handelsorder under lagerkollen */
+ +'#sl79Order{top:calc(max(6px,env(safe-area-inset-top)) + 84px)!important;'
+ +'font-size:10.5px!important;padding:2px 8px!important;'
+ +'max-width:92vw!important;overflow:hidden;text-overflow:ellipsis}'
+ /* klocka + lagpill: fasta höjder, ingen krock */
+ +'#slClock{top:max(6px,env(safe-area-inset-top))!important}'
+ +'body #slTeamBtn{top:calc(max(6px,env(safe-area-inset-top)) + 30px)!important}'
+ /* varningar: EN ikonrad, detalj under vid tryck */
+ +'#slWarn{display:flex!important;flex-wrap:wrap!important;gap:4px!important;'
+ +'align-items:center!important;background:transparent!important;'
+ +'border:0!important;padding:0!important;max-width:min(60vw,240px)!important}'
+ +'#slWarn .sl78Ico{width:24px!important;height:24px!important;'
+ +'margin:0!important;font-size:13px!important;flex:0 0 auto}'
+ +'#slWarn .sl78Detail{flex:1 1 100%!important;margin:0!important;'
+ +'background:rgba(50,10,8,.55);border-radius:6px;padding:2px 6px;'
+ +'font-size:10.5px}'
+ +'#slWarn .slWarnRow{flex:1 1 100%}'
+ /* meddelande: en kort rad, klipps aldrig till två rader */
+ +'#msg{max-width:min(52vw,240px)!important;font-size:10.5px!important;'
+ +'padding:3px 8px!important;white-space:nowrap!important;'
+ +'overflow:hidden!important;text-overflow:ellipsis!important}'
+ /* uppdragsrad under varningsstapeln, smal */
+ +'#sl78Quest{max-width:min(48vw,210px)!important;font-size:10.5px!important}'
+ /* höger sida med luft: skåp under minimapen, interact över
+    rulla-knappen, vapenraden till vänster om interact */
+ +'#sl79Btn{right:calc(max(8px,env(safe-area-inset-right)) + 2px)!important;'
+ +'bottom:calc(max(6px,env(safe-area-inset-bottom)) + 226px)!important;'
+ +'min-height:38px!important;font-size:12px!important;padding:3px 10px!important}'
+ +'#act{right:calc(max(8px,env(safe-area-inset-right)) + 2px)!important;'
+ +'bottom:calc(max(6px,env(safe-area-inset-bottom)) + 174px)!important;'
+ +'max-width:min(24vw,170px)!important;min-height:38px!important;'
+ +'font-size:12px!important;padding:0 12px!important}'
+ +'#sl78Wep{right:calc(max(8px,env(safe-area-inset-right)) + 193px)!important;'
+ +'bottom:calc(max(6px,env(safe-area-inset-bottom)) + 174px)!important;'
+ +'gap:6px!important}'
+ +'#sl78Wep button{min-width:42px!important;min-height:32px!important;'
+ +'font-size:11px!important;padding:2px 7px!important}'
+ /* snabbvård: liten, ur vägen för block/rulla */
+ +'#sl100Care{width:42px!important;height:42px!important;font-size:12px!important;left:auto!important;top:auto!important;right:calc(max(8px,env(safe-area-inset-right)) + 212px)!important;bottom:calc(max(6px,env(safe-area-inset-bottom)) + 96px)!important}'+'#bPar{right:calc(max(8px,env(safe-area-inset-right)) + 150px)!important;bottom:calc(max(6px,env(safe-area-inset-bottom)) + 96px)!important}'
+ /* statusikoner + raid/breach: samma smala stapel */
+ +'#slStatus26,#slBreachWarn,#slRaidWarn{max-width:min(52vw,240px)!important;'
+ +'font-size:10.5px!important;white-space:nowrap!important;'
+ +'overflow:hidden!important;text-overflow:ellipsis!important}'
+ /* porträtt: HUD-element får inte breda ut sig över chatten */
+ +'body.sl101Panel #sl78Quest,body.sl101Panel #sl78Stock,body.sl101Panel #sl79Order,body.sl101Panel #slWarn,body.sl101Panel #slStatus26,body.sl101Panel #sl100Radio,body.sl101Panel .chw,body.sl101Panel #slClock,body.sl101Panel #sl100Care,body.sl101Panel #sl79Btn,body.sl101Panel #act{display:none!important}'
+ +'@media (orientation:portrait){#sl78Stock{max-width:92vw!important}'
+ +'#sl78Wep{right:calc(max(8px,env(safe-area-inset-right)) + 104px)!important}'
+ +'#act{max-width:62vw!important}}';
+document.head.append(st)}catch(e){}
+/* smygtexten kort; andra långa hintar kortas till första delen */
+try{const _msg101=msg;msg=function(t){
+ try{const s=String(t);
+  if(/^🤫 Du smyger/.test(s))t='🤫 Smyger';
+  else if(/^🤫/.test(s)&&s.length>40)t='🤫 Smyger tyst';
+ }catch(e){}
+ return _msg101.call(this,t)}}catch(e){}
+/* vapenraden: ta bort ammo-dubbletten + ⟳ Byt (tryck på
+   aktuellt vapen/Q/pil höger cirkulerar som förut) */
+function tidy101(){
+ try{
+  const panelOpen=[...document.querySelectorAll('.panel,#sl38Ov,#slTeamOv,#sl73Panel,.slLootOv')]
+   .some(e=>e&&getComputedStyle(e).display!=='none'
+    &&e.getBoundingClientRect().width>0);
+  document.body.classList.toggle('sl101Panel',panelOpen);
+  const wep=document.getElementById('sl78Wep');
+  if(wep)wep.querySelectorAll('button').forEach(b=>{
+   if(/⟳\s*Byt/.test(b.textContent)){b.style.display='none';return}
+   const t=b.textContent.replace(/\s*·\s*(🏹|🔸)\d+/,'');
+   if(t!==b.textContent)b.textContent=t;
+  });
+  /* lagerkoll: dygn kortas till d, hela texten i title */
+  const stock=document.getElementById('sl78Stock');
+  if(stock&&stock.style.display!=='none'&&/dygn/.test(stock.textContent)){
+   if(!stock.dataset.full101)stock.dataset.full101=stock.textContent;
+   stock.title=stock.dataset.full101;
+   stock.innerHTML=stock.innerHTML
+    .replace(/\s*\((\d+) dygn\)/g,'·$1d');
+  }
+  if(stock&&!/dygn|·\d+d/.test(stock.textContent))
+   delete stock.dataset.full101;
+ }catch(e){}
+}
+setInterval(tidy101,250);
+window.SL101={tidy:tidy101};
+})();

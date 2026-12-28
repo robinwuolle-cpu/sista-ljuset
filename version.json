@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 100,
- "version": 100,
- "label": "Radio, verkstad nivå 2, sjukdom, snabbvård, loot-behov, minimap-markörer, gömställen",
- "note": "Radio med väder och hordvarning, verkstad nivå 2 med full reparation och björnfällor, sjuka kolonister botas med medicin, snabbvård vid attackknappen (G / D-pad vänster), loot sorteras efter behov, kantmarkörer för bas/gömställe/bil på minimapen, huvudbas plus upp till 3 gömställen med eget förråd."
+ "v": 101,
+ "version": 101,
+ "label": "Stökig HUD städad, hela UI-genomgången, ingen level-nedräkning",
+ "note": "Lagerkoll liten pill under lagpillen med kort dygn (32·4d), varningar en ikonrad, smygtext kort, vapeninfo en gång på attackknappen, högerknappar med luft utan överlapp, HUD-piller döljs när panel är öppen, level visar bara Lv och stapel utan nedräkning. Alla lägen mätta för överlapp på mobil: spawn, koloni värsta fallet, strid, hus inne, loot, meny, väska, lag, anslagstavla, login landskap/porträtt."
 }
