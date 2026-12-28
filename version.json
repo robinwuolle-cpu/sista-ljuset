@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 93,
- "version": 93,
- "label": "Siktvobbel och pilar",
- "note": "Siktet vobblar efter en sekund, misspridning efter skyttekunskap som växer med träffar, triangeln plockar upp alla pilar i närheten"
+ "v": 94,
+ "version": 94,
+ "label": "Dagbok, fiske/jakt, hordnatt, UI-text",
+ "note": "Dagbok i kolonin, fiskespö/bete och jakt på rådjur/kanin/vildsvin, hordnatt att gömma sig för, UI-text som skymde skärmen krympt; hordbelöning online, offline-kropp kvar sovande (oskyddad kan plundras/dödas under plundring/hord, säker i bas/kolonin)"
 }

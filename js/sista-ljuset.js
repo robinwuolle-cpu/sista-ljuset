@@ -1583,7 +1583,7 @@ setInterval(()=>{
   const dx=sameZone?c.x-P.x:0,dy=sameZone?c.y-P.y:-1;
   /* v55 Robin: har man besökt sin döda kropp försvinner rutan/
      texten om var den är — pil+meter+nedräkning bara tills dess */
-  if(sameZone&&Math.hypot(dx,dy)<85){c.visited=1;try{saveSL()}catch(e){}
+  if(sameZone&&Math.hypot(dx,dy)<85){c.visited=1;try{localStorage.setItem('sl_state_v4',JSON.stringify(SL2))}catch(e){}
    if(slArrowEl)slArrowEl.style.display='none';return}
   const d=Math.hypot(dx,dy),a=Math.atan2(dy,dx);
   const cx=innerWidth/2,cy=innerHeight/2;
@@ -5935,7 +5935,7 @@ let sl25BarrCd=0,sl25SleeperCd=0,sl25ProtectMsgT=0,sl25RaidWarned=0;
 const sl25Db=()=>{try{return (typeof db!=='undefined'&&db&&typeof uid!=='undefined'&&uid)?db:null}catch(e){return null}};
 const sl25Name=()=>{try{return hero&&hero.name?String(hero.name).slice(0,16):'Överlevare'}catch(e){return 'Överlevare'}};
 const sl25TeamPath=code=>'guilds/sl25_'+code;
-const sl25StoreKeys=['food','water','med','mat','bandage','ammo','arrows','book','cloth','stick','stone','fuel','rawWater','safeWater','rawFood','cooked','berry','mushroom','fish','backpack','sheet']; /* v29 alla saker */
+const sl25StoreKeys=['food','water','med','mat','bandage','ammo','arrows','book','cloth','stick','stone','fuel','rawWater','safeWater','rawFood','cooked','berry','mushroom','fish','backpack','sheet','rod']; /* v29 alla saker */
 function sl25LocalBase(){const b={house:SL2.baseHouse|0,locked:SL2.baseLocked?1:0,
  gen:SL2.gen?1:0,barr:Math.max(0,SL2.barr|0),
  store:Object.assign(Object.fromEntries(sl25StoreKeys.map(k=>[k,Math.max(0,SL2.store[k]|0)])),{weapons:(SL2.store.weapons||[]).slice(0,40),log:(SL2.store.log||[]).slice(-30)})}; /* v29 vapen+logg */
@@ -9897,7 +9897,7 @@ try{const _fa29=findAct;findAct=function(){
 try{const _dmi29=drawMobIcons;drawMobIcons=function(){
  const r=_dmi29.apply(this,arguments);
  try{
-  const hi=typeof inHouse==='function'?inHouse():-1;
+  const hi=houseAt94();
   if(hi<0||typeof g==='undefined')return r;
   const entry=sl25HouseBase(hi);
   if(!entry&&SL2.baseHouse!==hi)return r; /* bara baser har förråd */
@@ -15977,7 +15977,7 @@ function losePart(j,k){
  try{slCarCrashSound(.45,false,true)}catch(e){}
  try{msg(k==='hood'?'💥 Motorhuven flög av! Den ligger kvar på marken.'
   :'💥 Dörren flög av! Den ligger kvar på marken.')}catch(e){}
- try{saveSL()}catch(e){}
+ try{localStorage.setItem('sl_state_v4',JSON.stringify(SL2))}catch(e){}
  return true;
 }
 function checkParts(j,speed){
@@ -16002,7 +16002,7 @@ setInterval(()=>{
    if(age>1.15){
     f.j.lostParts=f.j.lostParts||[];
     f.j.lostParts.push({k:f.k,x:f.x+f.vx*1.15,y:f.y+30,a:f.a+f.va*1.15,z:f.z,col:f.col});
-    flying.splice(i,1);try{saveSL()}catch(e){}
+    flying.splice(i,1);try{localStorage.setItem('sl_state_v4',JSON.stringify(SL2))}catch(e){}
    }
   }
  }catch(e){}
@@ -16056,7 +16056,7 @@ function repair(){
   if(d.hood<40)j.partOff.hood=0;
   if(d.door<40)j.partOff.door=0;
   if(!j.partOff.hood&&!j.partOff.door)j.lostParts=[];
-  j.hp=Math.max(0,Math.round(100-(d.front+d.rear+d.left+d.right+d.glass+d.door+d.hood)/7));try{saveSL()}catch(e){}
+  j.hp=Math.max(0,Math.round(100-(d.front+d.rear+d.left+d.right+d.glass+d.door+d.hood)/7));try{localStorage.setItem('sl_state_v4',JSON.stringify(SL2))}catch(e){}
   try{msg('🔧 Transporter reparerad! Skick '+Math.round(j.hp)+'%'
    +(j.partOff.hood?' · motorhuven saknas fortfarande':'')
    +(j.partOff.door?' · dörren saknas fortfarande':''))}catch(e){}
@@ -17296,7 +17296,7 @@ function nearJeep79(){let best=-1,bd=1e9;
   const d=Math.hypot(j.x-P.x,j.y-P.y);
   if(d<bd){bd=d;best=i}})}catch(e){}
  return bd<130?best:-1}
-function sync79(){try{saveSL()}catch(e){}
+function sync79(){try{localStorage.setItem('sl_state_v4',JSON.stringify(SL2))}catch(e){}
  try{if(window.SL25&&SL25.pushJeeps)SL25.pushJeeps()}catch(e){}
  try{drawHUD()}catch(e){}}
 function put79(idx,k,amt){const j=SL2.jeeps[idx];if(!j||!IT[k])return 0;
@@ -18616,4 +18616,758 @@ window.SL93={skill:()=>Math.round(skill93()*100)/100,
  lastDev:()=>lastDev93,
  arrowsNear:()=>arrowsNear93().length,
  pickAll:pickAll93,pickR:PICK_R93};
+})();
+
+/* ===== v94 · DAGBOK + FISKE/JAKT + HORDNATT + UI-TEXT
+   (Robin valde 8, 9, 2 + gå igenom UI-text som skymmer)
+   8 Dagbok: kolonins händelser (nivå upp/ner, kolonist lämnar,
+     hyra/vräkning, byggen, mur/vakter, styrande lag, hord)
+     i egen flik 📔 på anslagstavlan, delad i kolonidokumentet.
+   9 Fiske: riktigt spö (2 pinnar + 1 material vid älven),
+     bete (bär/svamp) ger större fångst, fiskekunskap växer.
+     Jakt: rådjur/kanin/vildsvin i skog och utkanter, flyr
+     ljud och spelare, smyg nära, kött = rå mat att laga.
+   2 Hordnatt: vissa nätter drar en stor hord förbi. Göm dig
+     inne i hus/bas/kolonin, tyst, ljus släckt, gardiner för,
+     barrikader på — då passerar den. Ute/ljus/ljud = den
+     vänder mot dig. Försvara eller göm dig.
+   UI: text som skymde skärmen på mobil krympt/flyttad —
+     meddelanderad, lagpill, klocka, lagerkoll, uppdragsrad,
+     varningar, chatt, interact. Mitten ren, små rader. */
+(function(){
+'use strict';
+const playing94=()=>document.body.classList.contains('playing')
+ &&typeof P!=='undefined'&&P&&P.dead<=0;
+const save94=()=>{try{localStorage.setItem('sl_state_v4',JSON.stringify(SL2))}catch(e){}};
+function houseAt94(x,y){try{
+ if(!Z||!['lindbyn','vagen','norrhamn'].includes(Z.z))return -1;
+ const HS=window.SL31?SL31.houses():[];
+ const tx=Math.floor((x==null?P.x:x)/T),ty=Math.floor((y==null?P.y:y)/T);
+ const rg=Z.z==='lindbyn'?[0,30]:Z.z==='vagen'?[30,40]:[40,HS.length];
+ for(let i=rg[0];i<rg[1];i++){const h=HS[i];if(!h)continue;
+  if(tx>=h[0]&&tx<h[0]+h[2]&&ty>=h[1]&&ty<h[1]+h[3])return i}
+ return -1}catch(e){return -1}}
+const sync94=()=>{try{if(window.SLItemSync)SLItemSync()}catch(e){}
+ try{if(window.SLdrawHUD)SLdrawHUD()}catch(e){}};
+/* ---------- UI-text: mindre som skymmer ---------- */
+try{const st=document.createElement('style');st.id='sl94Css';
+st.textContent=
+ /* meddelanderaden: smalare + mindre, aldrig över mitten */
+ '#msg{max-width:min(46vw,230px)!important;font-size:10.5px!important;line-height:1.3!important;padding:3px 7px!important;opacity:.92}'
+ + /* lagpillen upptill: liten, halvtransparent */
+ 'body #slTeamBtn{padding:3px 10px!important;min-height:24px!important;height:24px!important;font-size:11px!important;line-height:1.2!important;opacity:.88;top:calc(max(6px,env(safe-area-inset-top)) + 26px)!important}'
+ + /* klocka/plundring + lagerkoll + uppdrag: små rader */
+ +'#slClock{font-size:10.5px!important;padding:2px 8px!important;opacity:.92}'
+ +'#sl78Stock{font-size:10.5px!important;padding:2px 8px!important;max-width:94vw;overflow:hidden;text-overflow:ellipsis;opacity:.92}'
+ +'#sl78Quest{font-size:10.5px!important;max-width:min(52vw,220px)!important;padding:2px 7px!important;opacity:.92}'
+ + /* varningar: smalare stapel */
+ +'#slWarn,#slStatus26,#slBreachWarn,#slRaidWarn{max-width:min(46vw,230px)!important;font-size:10.5px!important}'
+ + /* chatt: lägre och diskretare */
+ +'.chw{max-height:42px!important;opacity:.68!important;font-size:10.5px!important}'
+ + /* interact-knappen: texten klipps i stället för att växa */
+ +'#act{max-width:46vw!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;font-size:12px!important}'
+ + /* vapenraden: mindre knappar */
+ +'#sl78Wep button{min-width:38px!important;min-height:29px!important;font-size:10.5px!important;padding:1px 6px!important}'
+ + /* zonetiketten liten */
+ +'.evt{font-size:9.5px!important;padding:2px 6px!important;opacity:.8}'
+ + /* dagboksfliken */
+ +'#sl94Diary .sl94Day{font:800 11px system-ui;color:#ffd66a;margin:10px 0 2px}'
+ +'#sl94Diary .sl94Row{font:600 12.5px/1.45 system-ui;color:#ffe9c4;padding:3px 2px;border-bottom:1px solid rgba(255,210,120,.14)}';
+document.head.append(st)}catch(e){}
+/* långa meddelanden kortas — detaljen finns i paneler/dagbok */
+try{const _msg94=msg;msg=function(t){
+ try{
+  const s0=String(t);
+  diaryCapture94(s0);
+  if(s0.length>80&&!/^💀|förlorat för gott/.test(s0))
+   t=s0.slice(0,79).replace(/\s+\S*$/,'')+'…';
+ }catch(e){}
+ return _msg94.call(this,t)}}catch(e){}
+/* lagpillen göms medan panel är öppen */
+setInterval(()=>{try{
+ const b=document.getElementById('slTeamBtn');if(!b)return;
+ const open=[...document.querySelectorAll('.panel,#sl38Ov,#slTeamOv,#updBox,#start')]
+  .some(e=>e&&getComputedStyle(e).display!=='none'
+   &&e.getBoundingClientRect().width>0);
+ b.style.visibility=open?'hidden':'';
+}catch(e){}},400);
+/* ---------- 8 · DAGBOK ---------- */
+function diary94(){try{const c=SL38.get();
+ if(!Array.isArray(c.diary))c.diary=[];return c.diary}catch(e){return[]}}
+let diaryPushT94=0;
+function logDiary94(txt){
+ try{
+  const d=diary94(),now=Date.now();
+  const last=d[d.length-1];
+  if(last&&last.txt===txt&&now-last.t<120000)return false;
+  d.push({t:now,txt:String(txt).slice(0,160)});
+  while(d.length>60)d.shift();
+  if(now-diaryPushT94>1500){diaryPushT94=now;
+   try{SL38.push()}catch(e){}}
+  return true;
+ }catch(e){return false}
+}
+function diaryCapture94(s){
+ /* kolonihändelser som redan meddelas skrivs i dagboken */
+ if(/Kolonilagret fick|levererad|Levererad|handelsorder|Hyran betald|laghus|Koloni.*nivå|kolonist lämnade|Vakterna är borta|Muren förfaller/.test(s))
+  logDiary94(s.replace(/^🏰\s*/,''));
+}
+/* tillståndsändringar fångas genom jämförelse */
+let snap94=null;
+function snapState94(){
+ try{
+  const c=SL38.get(),r=c.r73||{};
+  return{level:r.level|0||1,left:r.left|0,sick:r.sick|0,
+   wall:r.wall==null?100:r.wall,guards:!!r.guardsGone,
+   gen:r.genOn,ammo:r.guardAmmo,
+   houses:Object.keys(r.houses||{}).sort().join(','),
+   houseNames:Object.values(r.houses||{}).map(h=>h.name).join(','),
+   built:JSON.stringify(r.built||{}),
+   ruler:c.ruler?c.ruler.name:''};
+ }catch(e){return null}
+}
+setInterval(()=>{try{
+ const s=snapState94();if(!s)return;
+ if(!snap94){snap94=s;
+  if(!diary94().length)
+   logDiary94('Dagboken började föras. Kolonin är nivå '+s.level+'.');
+  return}
+ const o=snap94;snap94=s;
+ if(s.level>o.level)logDiary94('📈 Kolonin utvecklades till nivå '+s.level+'.');
+ if(s.level<o.level)logDiary94('📉 Kolonin sjönk till nivå '+s.level+'.');
+ if(s.left>o.left)logDiary94('En kolonist lämnade kolonin (underskott).');
+ if(s.sick>o.sick)logDiary94('🤒 '+s.sick+' kolonister är sjuka.');
+ if(s.wall<o.wall)logDiary94('🧱 Muren förfaller ('+s.wall+'% kvar).');
+ if(s.guards&&!o.guards)logDiary94('🚨 Vakterna är borta och muren nere — zombies kan ta sig in!');
+ if(!s.guards&&o.guards)logDiary94('Muren och vakterna är tillbaka. Kolonin är trygg igen.');
+ if(s.gen===0&&o.gen!==0)logDiary94('Generatorn slocknade — bensinen är slut.');
+ if(s.ammo===0&&o.ammo!==0)logDiary94('Vakterna är utan ammunition.');
+ if(s.houses!==o.houses){
+  const before=new Set(o.houses?o.houses.split(','):[]);
+  const after=new Set(s.houses?s.houses.split(','):[]);
+  for(const code of after)if(!before.has(code))
+   logDiary94('🏠 Ett lag hyrde laghus i kolonin.');
+  for(const code of before)if(!after.has(code))
+   logDiary94('🏠 Ett lag förlorade eller lämnade sitt laghus.');
+ }
+ if(s.built!==o.built)logDiary94('🏗️ Nytt bygge i kolonin (odling/djur).');
+ if(s.ruler!==o.ruler&&s.ruler)
+  logDiary94('👑 '+s.ruler+' styr nu kolonin.');
+}catch(e){}},4000);
+/* dagboksflik på anslagstavlan */
+let diaryShown94=-1;
+function renderDiary94(sec){
+ const d=diary94();
+ if(diaryShown94===d.length&&sec.children.length)return;
+ diaryShown94=d.length;sec.innerHTML='';
+ const head=document.createElement('div');head.className='sl38Info';
+ head.textContent='📔 Dagbok — kolonins händelser, nyast först. '
+  +'Nivåer, kolonister som lämnar, hyra, byggen, mur och '
+  +'hordnätter skrivs hit automatiskt.';
+ sec.append(head);
+ if(!d.length){const e=document.createElement('div');
+  e.className='sl38Info';e.textContent='Inga händelser ännu.';
+  sec.append(e);return}
+ let lastDay='';
+ for(const e of [...d].reverse()){
+  const dt=new Date(e.t);
+  const day=dt.toLocaleDateString('sv-SE',
+   {weekday:'long',day:'numeric',month:'long'});
+  if(day!==lastDay){lastDay=day;
+   const h=document.createElement('div');h.className='sl94Day';
+   h.textContent=day;sec.append(h)}
+  const row=document.createElement('div');row.className='sl94Row';
+  row.textContent=String(dt.getHours()).padStart(2,'0')+':'
+   +String(dt.getMinutes()).padStart(2,'0')+' · '+e.txt;
+  sec.append(row);
+ }
+}
+setInterval(()=>{try{
+ const panel=document.querySelector('#sl73Panel');
+ if(!panel)return;
+ const tabs=panel.querySelector('#sl74Tabs');if(!tabs)return;
+ let sec=panel.querySelector('#sl94Diary');
+ if(!sec){
+  sec=document.createElement('div');
+  sec.id='sl94Diary';sec.className='sl74Sec';
+  sec.dataset.sec='dagbok';sec.style.display='none';
+  panel.append(sec);
+  const b=document.createElement('button');
+  b.type='button';b.className='sl74Tab';b.dataset.tab='dagbok';
+  b.textContent='📔 Dagbok';
+  b.onclick=()=>{
+   panel.querySelectorAll('.sl74Sec').forEach(x=>
+    x.style.display=x===sec?'':'none');
+   panel.querySelectorAll('.sl74Tab').forEach(x=>{
+    const on=x===b;
+    x.style.background=on?'rgba(255,210,120,.28)':'rgba(255,240,210,.06)';
+    x.style.color=on?'#fff3d0':'#ffe9c4'});
+   diaryShown94=-1;renderDiary94(sec);
+  };
+  tabs.append(b);
+  /* andra flikar gömmer dagboken */
+  tabs.querySelectorAll('.sl74Tab').forEach(x=>{
+   if(x!==b)x.addEventListener('click',()=>{
+    sec.style.display='none'})});
+ }
+ if(sec.style.display!=='none')renderDiary94(sec);
+}catch(e){}},350);
+/* ---------- 9a · FISKE med spö, bete, kunskap ---------- */
+try{
+ Object.assign(SLITEMS,{rod:{n:'Fiskespö',icon:'🎣',use:'',
+  d:'Fiska i älven — bete (bär/svamp) ger större fångst'}});
+ SLITEM_COUNTER.rod='rod';SLITEM_SLOT.rod='ring';
+ SLITEM_BASE.rod='Amulett';
+}catch(e){}
+SL2.rod=SL2.rod||0;SL2.fishSkill=SL2.fishSkill||0;
+let fishCd94=0;
+function fish94(){
+ const now=Date.now();
+ if(now<fishCd94){msg('🎣 Fisken nappar inte än — vänta lite.');return false}
+ const rod=(SL2.rod||0)>=1;
+ const bait=(SL2.berry||0)>=1?'berry':(SL2.mushroom||0)>=1?'mushroom':null;
+ fishCd94=now+(rod?6000:16000);
+ if(bait)SL2[bait]--;
+ const skill=Math.min(10,SL2.fishSkill||0);
+ const chance=rod?(bait?.92:.78)+skill*.012:.42+skill*.01;
+ if(Math.random()<chance){
+  const big=rod&&bait&&Math.random()<.45+skill*.02;
+  const n=big?2:1;SL2.fish=(SL2.fish||0)+n;
+  SL2.fishSkill=Math.min(10,(SL2.fishSkill||0)+.15);
+  msg('🎣 '+(big?'Stor fångst! ':'')+'Fisk ×'+n+' ('+SL2.fish
+   +' i väskan). Laga vid elden. Fiskekunskap '
+   +SL2.fishSkill.toFixed(1)+'/10.');
+  try{snd('coin')}catch(e){}
+ }else msg(rod?'🎣 Fisken smet. '+(bait?'Betet är borta.':'Bete (bär/svamp) hjälper.')
+  :'🎣 För hand är det långsamt — fisken smet. Gör ett spö: 2 pinnar + 1 material.');
+ sync94();save94();return true;
+}
+try{const _fa94=findAct;findAct=function(){
+ try{
+  if(playing94()&&(()=>{try{if(!Z||!Z.M)return false;
+   const tx=Math.floor(P.x/T),ty=Math.floor(P.y/T);
+   for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+    const x=tx+dx,y=ty+dy;
+    if(x<0||y<0||x>=Z.N||y>=Z.N)continue;
+    if(Z.M[y*Z.N+x]===3&&Math.hypot(dx,dy)<=2.2)return true}
+   return false}catch(e){return false}})()
+   &&(SL2.thirst||0)>=50&&!(typeof slInJeep!=='undefined'&&slInJeep>=0)){
+   if((SL2.rod||0)<1&&(SL2.stick||0)>=2&&(SL2.mat||0)>=1)
+    return{k:'sl',l:'🎣 Gör fiskespö (2 pinnar + 1 material)',
+     f:()=>{SL2.stick-=2;SL2.mat--;SL2.rod=(SL2.rod||0)+1;
+      msg('🎣 Fiskespö klart! Fiska vid älven, bete med bär/svamp ger större fångst.');
+      sync94();save94()}};
+   const bait=(SL2.berry||0)>=1||(SL2.mushroom||0)>=1;
+   return{k:'sl',l:(SL2.rod||0)>=1
+    ?'🎣 Fiska i älven'+(bait?' (bete)':' (utan bete)')
+    :'🎣 Fiska för hand (långsamt)',f:()=>fish94()};
+  }
+ }catch(e){}
+ return _fa94.apply(this,arguments)}}catch(e){}
+/* ---------- 9b · JAKT: rådjur, kanin, vildsvin ---------- */
+const SPECIES94={
+ radjur:{n:'Rådjur',hp:30,meat:3,sp:150,scale:1,body:'#9a6a44',belly:'#c9a87a'},
+ kanin:{n:'Kanin',hp:10,meat:1,sp:185,scale:.45,body:'#8a8078',belly:'#d8d0c4'},
+ vildsvin:{n:'Vildsvin',hp:65,meat:4,sp:135,scale:.85,body:'#4a3a30',belly:'#6a5546'}};
+let animals94=[];
+function spawnAnimal94(force){
+ try{
+  if(!playing94()||typeof Z==='undefined'||!Z)return null;
+  const kinds=Object.keys(SPECIES94);
+  const kind=kinds[Math.floor(Math.random()*kinds.length)];
+  for(let att=0;att<24;att++){
+   const a=Math.random()*6.28,d=force?260:520+Math.random()*420;
+   const x=P.x+Math.cos(a)*d,y=P.y+Math.sin(a)*d;
+   if(typeof blocked==='function'&&blocked(x,y,16))continue;
+   if(houseAt94(x,y)>=0)continue;
+   const sp=SPECIES94[kind];
+   const an={kind,x,y,hx:x,hy:y,hp:sp.hp,face:a,state:'beta',
+    t:Math.random()*4,zone:Z.z,dead:0};
+   animals94.push(an);return an;
+  }
+ }catch(e){}
+ return null;
+}
+function hurtAnimal94(an,dmg){
+ if(!an||an.dead)return;
+ an.hp-=dmg;an.state='fly';
+ try{if(window.SLStain)SLStain(an.x,an.y)}catch(e){}
+ if(an.hp<=0){
+  an.dead=1;
+  const sp=SPECIES94[an.kind];
+  SL2.rawFood=(SL2.rawFood||0)+sp.meat;
+  msg('🦌 '+sp.n+' fällt! Rå mat ×'+sp.meat+' ('+SL2.rawFood
+   +' i väskan) — laga vid elden, eller lämna i kolonin.');
+  try{snd('coin')}catch(e){}
+  try{SL2.aimSkill=Math.min(10,(SL2.aimSkill||0)+.1)}catch(e){}
+  sync94();save94();
+ }else if(an.kind==='vildsvin'
+   &&Math.hypot(an.x-P.x,an.y-P.y)<240){
+  an.state='anfall';
+  msg('🐗 Vildsvinet vänder och anfaller!');
+ }
+}
+setInterval(()=>{try{
+ if(!playing94())return;
+ const outdoor=typeof slOutdoor!=='function'||slOutdoor();
+ /* håll en liten stam i skog/utkanter, aldrig i kolonin */
+ const inCol=typeof SL38!=='undefined'&&SL38.inColony();
+ if(outdoor&&!inCol&&animals94.filter(a=>!a.dead).length<5
+  &&Math.random()<.5)spawnAnimal94(false);
+ const sneak=typeof window.SLSneak!=='undefined'&&window.SLSneak;
+ const detect=sneak?95:235;
+ for(const an of animals94){
+  if(an.dead||an.zone!==(Z&&Z.z))continue;
+  const sp=SPECIES94[an.kind];
+  const dP=Math.hypot(an.x-P.x,an.y-P.y);
+  an.t-=.25;
+  if(an.state==='anfall'){
+   const a=Math.atan2(P.y-an.y,P.x-an.x);
+   an.x+=Math.cos(a)*sp.sp*.25;an.y+=Math.sin(a)*sp.sp*.25;
+   an.face=a;
+   if(dP<42&&Date.now()-(an.hitT||0)>1100){
+    an.hitT=Date.now();
+    try{hurtP(9,'vildsvin')}catch(e){}
+    msg('🐗 Vildsvinet stångar dig!');
+   }
+   if(dP>420)an.state='beta';
+  }else if(dP<detect||an.state==='fly'){
+   const a=Math.atan2(an.y-P.y,an.x-P.x);
+   an.x+=Math.cos(a)*sp.sp*.25;an.y+=Math.sin(a)*sp.sp*.25;
+   an.face=a;an.state=dP<detect*1.8?'fly':'beta';
+  }else{
+   if(an.t<=0){an.t=2+Math.random()*4;
+    const a=Math.random()*6.28;
+    an.hx=an.x+Math.cos(a)*130;an.hy=an.y+Math.sin(a)*130}
+   const a=Math.atan2(an.hy-an.y,an.hx-an.x);
+   const dd=Math.hypot(an.hx-an.x,an.hy-an.y);
+   if(dd>8){an.x+=Math.cos(a)*26*.25;an.y+=Math.sin(a)*26*.25;
+    an.face=a}
+  }
+  if(dP>1500)an.dead=1; /* vandrat bort */
+ }
+ animals94=animals94.filter(a=>!a.dead);
+ /* skott träffar djur */
+ if(typeof shots!=='undefined')
+  for(const s of [...shots]){
+   for(const an of animals94){
+    if(an.dead)continue;
+    if(Math.hypot(an.x-s.x,an.y-14-s.y)<30*SPECIES94[an.kind].scale+14){
+     shots.splice(shots.indexOf(s),1);
+     hurtAnimal94(an,20);
+     break;
+    }
+   }
+  }
+}catch(e){}},250);
+/* närstrid mot djur */
+try{const _atk94=attack;attack=function(){
+ const r=_atk94.apply(this,arguments);
+ try{
+  if(playing94()){
+   const w=SL2.weapon&&SLWEAPONS[SL2.weapon.k];
+   if(w&&!w.ammo)for(const an of animals94){
+    if(an.dead)continue;
+    const d=Math.hypot(an.x-P.x,an.y-P.y);
+    if(d<82){hurtAnimal94(an,Math.round(16*(w.dmg||1)));break}
+   }
+  }
+ }catch(e){}
+ return r}}catch(e){}
+/* djur ritas i världen, y-sorterade med figurerna */
+try{const _ve94=v6Ents;v6Ents=function(ents,vis,tm){
+ const out=_ve94.apply(this,arguments);
+ try{
+  for(const an of animals94){
+   if(an.dead||an.zone!==(Z&&Z.z))continue;
+   if(!vis({x:an.x,y:an.y},950))continue;
+   ents.push({y:an.y+4,d:()=>{
+    const sp=SPECIES94[an.kind],s=sp.scale;
+    const run=an.state==='fly'||an.state==='anfall';
+    const bob=run?Math.abs(Math.sin(Date.now()/90))*5*s
+     :Math.sin(Date.now()/700+an.x)*1.2;
+    g.save();g.translate(an.x,an.y-bob);
+    g.scale((Math.cos(an.face)<0?-1:1)*s,s);
+    g.fillStyle='rgba(0,0,0,.28)';
+    g.beginPath();g.ellipse(0,16+bob,34,8,0,0,7);g.fill();
+    /* ben */
+    g.strokeStyle=sp.body;g.lineWidth=6;g.lineCap='round';
+    const lp=run?Math.sin(Date.now()/70)*14:0;
+    for(const[lx,ph]of[[-20,0],[20,1],[-12,1],[26,0]]){
+     g.beginPath();g.moveTo(lx,4);
+     g.lineTo(lx+(ph?lp:-lp),20);g.stroke()}
+    /* kropp */
+    g.fillStyle=sp.body;
+    g.beginPath();g.ellipse(0,-8,36,19,0,0,7);g.fill();
+    g.fillStyle=sp.belly;
+    g.beginPath();g.ellipse(2,0,28,11,0,0,7);g.fill();
+    /* huvud */
+    g.fillStyle=sp.body;
+    g.beginPath();g.ellipse(38,-20,15,11,-.3,0,7);g.fill();
+    g.beginPath();g.ellipse(50,-15,8,6,-.2,0,7);g.fill();
+    g.fillStyle='#140b06';
+    g.beginPath();g.arc(42,-23,2.6,0,7);g.fill();
+    if(an.kind==='radjur'){
+     g.strokeStyle='#d8c8a8';g.lineWidth=3;
+     for(const dx of[-4,5]){
+      g.beginPath();g.moveTo(34+dx,-29);
+      g.lineTo(28+dx,-46);g.moveTo(31+dx,-38);
+      g.lineTo(22+dx,-42);g.moveTo(30+dx,-42);
+      g.lineTo(34+dx,-52);g.stroke()}
+     g.fillStyle='#f2ead8';
+     g.beginPath();g.ellipse(-36,-12,7,9,0,0,7);g.fill();
+    }else if(an.kind==='kanin'){
+     g.fillStyle=sp.body;
+     for(const dx of[-3,6]){
+      g.beginPath();g.ellipse(34+dx,-46,5,18,.15,0,7);g.fill()}
+     g.fillStyle='#f2ead8';
+     g.beginPath();g.arc(-36,-10,8,0,7);g.fill();
+    }else{
+     g.fillStyle='#e8e2d4';
+     g.beginPath();g.moveTo(52,-9);g.lineTo(62,-14);
+     g.lineTo(54,-4);g.fill();
+     g.strokeStyle=sp.body;g.lineWidth=4;
+     g.beginPath();g.moveTo(-36,-14);
+     g.quadraticCurveTo(-48,-22,-44,-30);g.stroke();
+    }
+    g.restore();
+   }});
+  }
+ }catch(e){}
+ return out}}catch(e){}
+/* ---------- 2 · HORDNATT ---------- */
+let horde94={state:'idle',night:-1,warned:-1,mobs:[],passX:0,passY:0};
+const nightIdx94=()=>Math.floor(Date.now()/(2*60*60*1000));
+const isHordeNight94=n=>{let h=(n*2654435761)>>>0;h^=h>>13;
+ return h%3===0};
+function hidden94(){
+ try{
+  if(typeof SL38!=='undefined'&&SL38.inColony())
+   return{hidden:true,why:'kolonin'};
+  const hi=window.SL94&&SL94.houseAt?SL94.houseAt():-1;
+  if(hi<0)return{hidden:false,why:'ute'};
+  const torch=!!SL2.torchOn;
+  const fire=!!(SL2.fire&&SL2.fire.until>Date.now()
+   &&SL2.fire.house===hi);
+  const gen=!!(SL2.gen&&SL2.baseHouse===hi);
+  let curt=false;
+  try{const c=SL2.houses27&&SL2.houses27[hi]
+    &&SL2.houses27[hi].curt;
+   curt=!!(c&&c.w0&&c.w1&&c.w2)}catch(e){}
+  const noise=(typeof slInJeep!=='undefined'&&slInJeep>=0)?90:0;
+  const light=(torch||fire||gen)&&!curt;
+  if(light)return{hidden:false,why:'ljus läcker ut'};
+  if(noise>=42)return{hidden:false,why:'ljud'};
+  return{hidden:true,why:curt?'gardiner för, mörkt och tyst'
+   :'mörkt och tyst inne'};
+ }catch(e){return{hidden:false,why:'ute'}}
+}
+function startHorde94(force){
+ try{
+  if(horde94.state==='active')return horde94.mobs.length;
+  if(!playing94()||typeof mobs==='undefined')return 0;
+  const inCol=typeof SL38!=='undefined'&&SL38.inColony();
+  /* horden kommer från ett håll och drar förbi spelaren */
+  const a=Math.random()*6.28;
+  const sx=P.x+Math.cos(a)*640,sy=P.y+Math.sin(a)*640;
+  horde94.passX=P.x-Math.cos(a)*1400;
+  horde94.passY=P.y-Math.sin(a)*1400;
+  horde94.mobs=[];
+  const N=force?14:18;
+  for(let i=0;i<N;i++){
+   const ox=(Math.random()-.5)*420,oy=(Math.random()-.5)*420;
+   let x=sx+ox,y=sy+oy;
+   if(typeof blocked==='function'&&blocked(x,y,16)){x=sx;y=sy}
+   const m=mkMobFrom(1,3+(i%3),x,y,{cid:''});
+   if(m){m.slHorde94=1;m.hx=horde94.passX;m.hy=horde94.passY;
+    mobs.push(m);horde94.mobs.push(m)}
+  }
+  horde94.state='active';horde94.night=nightIdx94();
+  const h=hidden94();
+  msg(h.hidden
+   ?'🌑 Hordnatt — horden drar förbi. Stanna gömd: tyst, ljus släckt.'
+   :'🌑 Hordnatt! Stor hord på väg — göm dig inne, släck ljuset, gardiner för, eller försvara dig!');
+  logDiary94('🌑 Hordnatt — en stor hord drog förbi'
+   +(inCol?' kolonin':'')+'.');
+  try{snd('alarm')}catch(e){}
+  return horde94.mobs.length;
+ }catch(e){return 0}
+}
+setInterval(()=>{try{
+ if(!playing94()||typeof SL31==='undefined')return;
+ const phase=SL31.state().phase,night=nightIdx94();
+ const hordeNight=isHordeNight94(night);
+ /* varning i skymningen */
+ if(hordeNight&&phase>=.5&&phase<.62&&horde94.warned!==night){
+  horde94.warned=night;
+  msg('🌆 Det luktar död i vinden — hordnatt i natt. '
+   +'Göm dig: hus/bas/kolonin, gardiner för, ljus släckt, tyst.');
+ }
+ if(hordeNight&&phase>=.62&&phase<.97
+  &&horde94.state!=='active'&&horde94.night!==night)
+  startHorde94(false);
+ if(horde94.state==='active'){
+  const h=hidden94();
+  let alive=0;
+  for(const m of horde94.mobs){
+   if(!m||m.dead)continue;alive++;
+   if(h.hidden){
+    /* passerar: ingen aggro mot gömd spelare */
+    m.aggro=0;m.hx=horde94.passX;m.hy=horde94.passY;
+    if(m.slMem)m.slMem=null;
+   }else{
+    const d=Math.hypot(m.x-P.x,m.y-P.y);
+    m.hx=P.x;m.hy=P.y;
+    if(d<760){m.aggro=1;m.slMem={x:P.x,y:P.y,t:Date.now()}}
+   }
+  }
+  const dawn=phase>=.97||phase<.06;
+  if(dawn||alive===0){
+   horde94.state='idle';
+   for(const m of horde94.mobs){
+    if(m&&!m.dead&&Math.hypot(m.x-P.x,m.y-P.y)>700)m.gone=1}
+   if(typeof mobs!=='undefined')mobs=mobs.filter(m=>!m.gone);
+   horde94.mobs=[];
+   msg('🌅 Horden har dragit förbi. Du överlevde hordnatten.');
+   logDiary94('🌅 Hordnatten är över.');
+  }
+ }
+}catch(e){}},1000);
+window.SL94={diary:diary94,logDiary:logDiary94,
+ animals:()=>animals94.filter(a=>!a.dead).length,
+ animalList:()=>animals94.map(a=>({kind:a.kind,hp:a.hp,state:a.state})),
+ spawnAnimal:()=>{const a=spawnAnimal94(true);
+  return a?a.kind:null},
+ hurtAnimal:(i,d)=>{const a=animals94.filter(x=>!x.dead)[i];
+  if(a)hurtAnimal94(a,d||999);return !!a},
+ fish:fish94,rod:()=>SL2.rod||0,fishSkill:()=>SL2.fishSkill||0,
+ horde:()=>({state:horde94.state,
+  alive:horde94.mobs.filter(m=>m&&!m.dead).length,
+  tonight:isHordeNight94(nightIdx94())}),
+ startHorde:()=>startHorde94(true),hidden:hidden94,houseAt:houseAt94};
+})();
+
+
+/* ===== v94b · HORD-BELÖNING + OFFLINE-KROPP (Robin) =====
+   Belöning för att stanna online och klara hordnatten: loot +
+   inflytande vid gryningen, mer om man slogs. Loggar man ut
+   ligger kroppen kvar sovande där man var: hittas av andra,
+   kan plundras/dödas under plundringstid eller hordnatt om
+   den är oskyddad (ute eller i vanligt hus). Säker i egen
+   bas (bara plundringsreglerna) och alltid säker i kolonin.
+   Delas via event/sl94_sleepers (befintliga regler, Spark). */
+(function(){
+'use strict';
+const playingB=()=>document.body.classList.contains('playing')
+ &&typeof P!=='undefined'&&P&&P.dead<=0;
+let sleepersB={},subB=false,appliedB=false;
+const dbB=()=>{try{return (typeof db!=='undefined'&&db&&typeof uid!=='undefined'&&uid)?db:null}catch(e){return null}};
+function mySleepB(){
+ try{
+  const hi=typeof inHouse==='function'?inHouse():-1;
+  const inCol=typeof SL38!=='undefined'&&SL38.inColony();
+  const inBase=hi>=0&&hi===SL2.baseHouse&&!SL2.baseLocked;
+  return{uid:typeof uid!=='undefined'?uid:'',n:typeof sl25Name==='function'?sl25Name():'Överlevare',
+   z:Z?Z.z:'lindbyn',x:Math.round(P.x),y:Math.round(P.y),
+   house:hi,colony:inCol?1:0,base:inBase?1:0,
+   protected:(inCol||inBase)?1:0,hp:Math.round(P.hp),dead:0,
+   loot:{food:SL2.food|0,water:SL2.water|0,med:SL2.med|0,
+    ammo:SL2.ammo|0,mat:SL2.mat|0,bandage:SL2.bandage|0},
+   stolen:{},t:Date.now(),offline:1};
+ }catch(e){return null}
+}
+async function publishSleepB(){
+ const d=dbB(),me=mySleepB();
+ if(!d||!me||!me.uid)return false;
+ try{await d.doc('event/sl94_sleepers').update({[me.uid]:me});
+  return true}catch(e){
+  try{await d.doc('event/sl94_sleepers').set({[me.uid]:me});
+   return true}catch(e2){return false}}
+}
+function subscribeB(){
+ const d=dbB();if(!d||subB)return;subB=true;
+ try{d.doc('event/sl94_sleepers').onSnapshot(s=>{
+  const data=s&&s.exists?s.data()||{}:{};
+  sleepersB=data||{};
+  applyOwnB();
+ },()=>{subB=false})}catch(e){subB=false}
+}
+function applyOwnB(){
+ /* vid inloggning: vad hände med kroppen medan du var borta? */
+ try{
+  if(appliedB||!playingB())return;
+  const me=typeof uid!=='undefined'?sleepersB[uid]:null;
+  if(!me||!me.offline)return;
+  appliedB=true;
+  const stolen=me.stolen||{};
+  const parts=[];
+  for(const k in stolen)if(stolen[k]>0){
+   SL2[k]=Math.max(0,(SL2[k]|0)-stolen[k]);
+   parts.push(stolen[k]+' '+k)}
+  const d=dbB();
+  if(d&&uid)d.doc('event/sl94_sleepers')
+   .update({[uid]:Object.assign({},me,{offline:0,t:Date.now()})})
+   .catch(()=>{});
+  if(me.dead){
+   msg('💀 Din sovande kropp dödades medan du var borta'
+    +(me.protected?'':' — den låg oskyddad')+'.');
+   try{SL94.logDiary('💀 '+me.n+' dödades i sömnen'
+    +(me.protected?'':' (oskyddad kropp)')+'.')}catch(e){}
+   P.hp=0;try{die(false)}catch(e){}
+  }else if(parts.length){
+   msg('🏴‍☠️ Din sovande kropp plundrades medan du var borta: '
+    +parts.join(', ')+' stulet.');
+   try{localStorage.setItem('sl_state_v4',JSON.stringify(SL2))}catch(e){}
+  }else if(me.hp<P.hp){
+   P.hp=Math.max(1,me.hp);
+   msg('💤 Du vaknar skadad — någon slog din sovande kropp ('
+    +Math.round(P.hp)+' liv kvar).');
+  }
+ }catch(e){}
+}
+try{
+ addEventListener('beforeunload',()=>{publishSleepB()});
+ addEventListener('pagehide',()=>{publishSleepB()});
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)publishSleepB()});
+}catch(e){}
+setInterval(subscribeB,2500);
+/* sovande kroppar i världen */
+function visibleSleepersB(){
+ const out=[];
+ try{
+  for(const id in sleepersB){
+   const s=sleepersB[id];
+   if(!s||id===(typeof uid!=='undefined'?uid:''))continue;
+   if(!s.offline)continue;
+   if(!Z||s.z!==Z.z)continue;
+   out.push(Object.assign({id},s));
+  }
+ }catch(e){}
+ return out;
+}
+try{const _veB=v6Ents;v6Ents=function(ents,vis,tm){
+ const out=_veB.apply(this,arguments);
+ try{
+  for(const s of visibleSleepersB()){
+   if(!vis({x:s.x,y:s.y},950))continue;
+   ents.push({y:s.y+4,d:()=>{
+    g.save();g.translate(s.x,s.y);
+    g.fillStyle='rgba(0,0,0,.3)';
+    g.beginPath();g.ellipse(0,8,34,9,0,0,7);g.fill();
+    /* liggande figur under filt */
+    g.fillStyle=s.dead?'#5a4a42':'#4a5a6d';
+    g.beginPath();g.ellipse(0,0,36,13,0,0,7);g.fill();
+    g.fillStyle='#d8b898';
+    g.beginPath();g.arc(-34,-4,10,0,7);g.fill();
+    g.fillStyle='#3a2c22';
+    g.beginPath();g.arc(-36,-8,9,Math.PI,0);g.fill();
+    g.font='700 11px system-ui';g.textAlign='center';
+    g.lineWidth=3;g.strokeStyle='#000';
+    const label=(s.dead?'💀 ':'💤 ')+s.n
+     +(s.dead?' (död)':s.protected?' sover skyddad':' sover');
+    g.strokeText(label,0,-26);
+    g.fillStyle=s.protected?'#bfe3b8':'#ffe9c4';
+    g.fillText(label,0,-26);
+    g.restore();
+   }});
+  }
+ }catch(e){}
+ return out}}catch(e){}
+/* interact: plundra/slå oskyddad sovande under plundring/hord */
+const vulnerableB=s=>!s.protected
+ &&((typeof raidOpen==='function'&&raidOpen())
+  ||(window.SL94&&SL94.horde().state==='active'));
+async function writeSleeperB(s){
+ const d=dbB();if(!d)return;
+ try{await d.doc('event/sl94_sleepers').update({[s.id]:s})}catch(e){}
+}
+try{const _faB=findAct;findAct=function(){
+ try{
+  if(playingB()){
+   const s=visibleSleepersB().find(x=>!x.dead
+    &&Math.hypot(x.x-P.x,x.y-P.y)<92);
+   if(s){
+    if(s.colony)return{k:'sl',
+     l:'💤 '+s.n+' sover tryggt i kolonin',
+     f:()=>msg('🛡️ '+s.n+' sover i kolonin — alltid säker där.')};
+    if(s.base)return{k:'sl',
+     l:'💤 '+s.n+' sover i sin bas',
+     f:()=>msg('🛡️ '+s.n+' sover i sin bas — bara plundringsreglerna 20:00–22:30 gäller där.')};
+    if(!vulnerableB(s))return{k:'sl',
+     l:'💤 '+s.n+' sover oskyddad',
+     f:()=>msg('💤 '+s.n+' sover oskyddad här. Under plundringstid eller hordnatt kan kroppen plundras och dödas.')};
+    return{k:'sl',l:'🏴‍☠️ Plundra sovande '+s.n,
+     f:()=>{
+      const loot=s.loot||{},stolen=s.stolen||{},got=[];
+      for(const k of['food','water','med','ammo','mat','bandage']){
+       const take=Math.min(loot[k]|0,3);
+       if(take>0){loot[k]-=take;stolen[k]=(stolen[k]|0)+take;
+        SL2[k]=(SL2[k]|0)+take;got.push(take+' '+k)}}
+      s.loot=loot;s.stolen=stolen;
+      s.hp=Math.max(0,(s.hp|0)-25);
+      if(s.hp<=0)s.dead=1;
+      writeSleeperB(s);
+      msg(s.dead?'💀 '+s.n+' dog i sömnen!'
+       :'🏴‍☠️ Plundrade '+s.n+': '+(got.join(', ')||'inget kvar')
+        +' · kroppen skadad ('+s.hp+' liv kvar).');
+      try{snd('coin')}catch(e){}
+      try{localStorage.setItem('sl_state_v4',JSON.stringify(SL2));if(window.SLdrawHUD)SLdrawHUD()}catch(e){}
+     }};
+   }
+  }
+ }catch(e){}
+ return _faB.apply(this,arguments)}}catch(e){}
+/* horden dödar oskyddade sovande den når */
+setInterval(()=>{try{
+ if(!window.SL94||SL94.horde().state!=='active')return;
+ if(typeof mobs==='undefined')return;
+ for(const s of visibleSleepersB()){
+  if(s.dead||s.protected)continue;
+  const near=mobs.some(m=>m&&!m.dead&&m.slHorde94
+   &&Math.hypot(m.x-s.x,m.y-s.y)<70);
+  if(near&&Date.now()-(s.hordeHitT||0)>4000){
+   s.hordeHitT=Date.now();
+   s.hp=Math.max(0,(s.hp|0)-30);
+   if(s.hp<=0){s.dead=1;
+    msg('💀 Horden dödade sovande '+s.n+'!');
+    try{SL94.logDiary('💀 Horden dödade sovande '+s.n+'.')}catch(e){}}
+   writeSleeperB(s);
+  }
+ }
+}catch(e){}},1000);
+/* belöning för klarad hordnatt online */
+let hordeSeenB=false,hordeKillsB=0,hordeMobSetB=new Set();
+setInterval(()=>{try{
+ if(!window.SL94)return;
+ const h=SL94.horde();
+ if(h.state==='active'&&playingB()){
+  hordeSeenB=true;
+  if(typeof mobs!=='undefined')
+   for(const m of mobs)if(m&&m.slHorde94){
+    if(m.dead&&!hordeMobSetB.has(m)){
+     hordeMobSetB.add(m);hordeKillsB++}}
+ }else if(h.state!=='active'&&hordeSeenB){
+  hordeSeenB=false;
+  if(playingB()){
+   const fought=hordeKillsB>=5;
+   SL2.mat=(SL2.mat|0)+3;SL2.food=(SL2.food|0)+2;
+   SL2.med=(SL2.med|0)+1;
+   if(fought)SL2.ammo=(SL2.ammo|0)+4;
+   let inf=15+(fought?10:0);
+   try{if(window.SL40&&SL40.addInfluence)
+    SL40.addInfluence(inf,'hordnatt')}catch(e){}
+   msg('🎁 Hordnatt klarad online! Belöning: +3 material, '
+    +'+2 mat, +1 medicin'+(fought?', +4 ammo (du slogs!)':'')
+    +' · +'+inf+' inflytande.');
+   try{SL94.logDiary('🎁 Hordnatt klarad — belöning delades ut'
+    +(fought?' till dem som slogs':'')+'.')}catch(e){}
+   try{snd('coin');localStorage.setItem('sl_state_v4',JSON.stringify(SL2));if(window.SLdrawHUD)SLdrawHUD()}catch(e){}
+  }
+  hordeKillsB=0;hordeMobSetB=new Set();
+ }
+}catch(e){}},1000);
+window.SL94B={sleepers:visibleSleepersB,publish:publishSleepB,
+ mySleep:mySleepB,vulnerable:vulnerableB,
+ rewardSeen:()=>hordeSeenB};
 })();
