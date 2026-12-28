@@ -17486,7 +17486,7 @@ function crossAt(z,tx,ty){
 }
 /* skyltar: [zon,x,y,rader] i rutor, vid vägkanten */
 const SIGNS=[
- ['lindbyn',102,16,['Norrhamn 2,5 km ↑','Kolonin 3 km ↑']],
+ ['lindbyn',102,16,['Norrhamn 2,5 km ↑','Kolonin 3,7 km ↑']],
  ['lindbyn',102,44,['Norrvägen','Centrum ↓']],
  ['lindbyn',102,100,['Älvvägen / Norrvägen']],
  ['lindbyn',164,100,['Hamnvägen / Älvvägen']],

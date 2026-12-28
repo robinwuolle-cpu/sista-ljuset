@@ -1,3 +1,8 @@
+## v82 · 2026-12-28 · Muse
+- Kolonin-skylten i Älvudden rättad 3 km → 3,7 km (Robin ja): 2,5 km till Norrhamn + 1,2 km därifrån till kolonin.
+- Alla skyltavstånd svepta konsekventa: Älvudden–Norrhamn 2,5 km (0,5+2,0 och 1,3+1,2 längs skogsvägen), Norrhamn–Kolonin 1,2 km, skogsvägens slut Kolonin 1,5 km (0,3+1,2). Inga andra fel.
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 82), index.html (?v=82), version.json, LOGG.md.
+
 ## v80 — Död 25/75 (2026-12-28)
 
 ## v81 · 2026-12-28 · Muse
