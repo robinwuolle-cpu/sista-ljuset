@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 97,
- "version": 97,
- "label": "Lv55-60 lika lång tid som Lv1-55",
- "note": "Överlevnadsleveln: Lv1-10 1 timme, 10-20 2 timmar, 20-30 3,5 timmar, 30-40 10 timmar, 40-50 14 timmar, 50-60 47 timmar 16 minuter 40 sekunder. Lv55-60 tar exakt lika lång tid som Lv1-55, 140000 sekunder vardera. Lv60 efter 77 timmar 46 minuter 40 sekunder levande i ett liv."
+ "v": 98,
+ "version": 98,
+ "label": "Lv60 = 40 timmar aktiv tid, AFK pausar",
+ "note": "Överlevnadsleveln tar exakt 40 timmar aktiv tid till Lv60: 1-10 0,5 tim, 10-20 1 tim, 20-30 2 tim, 30-40 4 tim, 40-50 7 tim, 50-60 25,5 tim. Lv55-60 tar lika lång tid som Lv1-55, 20 timmar vardera. Aktiv tid räknas bara vid rörelse, strid, loot, craft, fiske, jakt, uppdrag eller handel; står man AFK pausar levelklockan efter 45 sekunder och HUD visar pausad (AFK)."
 }

@@ -17840,29 +17840,35 @@ window.SL83steps={count:()=>steps.length,
 })();
 
 
-/* ===== v86b/v95/v96/v97 · ÖVERLEVNADSLEVEL (Robin 2026-12-28): dör man
+/* ===== v86b/v95-v98 · ÖVERLEVNADSLEVEL (Robin 2026-12-28): dör man
    förlorar man sin level. Level betyder inget för styrka,
-   bara indikation hur länge man levt i ett liv. Varje level
-   kräver mer tid än förra. Trappa per tio levels (v96/v97):
-   1-10 1 tim, 10-20 2 tim, 20-30 3,5 tim, efter 30 dubbelt:
-   30-40 10 tim, 40-50 14 tim, 50-60 47 tim 16 min 40 s.
-   Lv55-60 tar exakt lika lång tid som Lv1-55: 140 000 s vardera.
-   Totalt till Lv60 = 280 000 s = 77 tim 46 min 40 s i ett liv.
+   bara indikation hur länge man levt aktivt i ett liv.
+   v98: Lv60 tar exakt 40 timmar AKTIV tid (144 000 s).
+   Aktiv tid räknas bara vid produktiv aktivitet: rörelse
+   (gång/smyg/körning), strid, loot, craft, fiske, jakt,
+   uppdrag eller handel (saker/guld i väskan ändras).
+   Står man stilla/AFK i staden pausar levelklockan efter
+   45 s nådatid (panel/crafting hinner läsas); HUD visar
+   "pausad (AFK)". Varje level kräver mer tid än förra.
+   Trappa per tio levels: 1-10 0,5 tim, 10-20 1 tim,
+   20-30 2 tim, 30-40 4 tim, 40-50 7 tim, 50-60 25,5 tim.
+   Lv55-60 tar exakt lika lång tid som Lv1-55: 72 000 s
+   (20 timmar) vardera. Totalt 144 000 s = 40 timmar.
    Tid till nästa level visas i HUD vid Lv, stapeln visar
-   framsteg inom aktuell level. Nollställs vid död, död/offline
-   räknas inte. Visas Lv 60 Namn vid health bar, andra ser den
-   via peer-paketets level, smygande dold som namn/hp.
-   XP ger ingen level. */
+   framsteg inom aktuell level. Nollställs vid död, död/
+   offline/AFK räknas inte. Visas Lv 60 Namn vid health
+   bar, andra ser den via peer-paketets level, smygande
+   dold som namn/hp. XP ger ingen level. */
 (function(){
 const MAXLV=60;
 const needOf=lv=>{if(lv>=MAXLV)return 0;
- if(lv<10)return 240+40*(lv-1);          /* 1-10: 1 tim */
- if(lv<20)return 585+30*(lv-10);         /* 10-20: 2 tim */
- if(lv<30)return 900+80*(lv-20);         /* 20-30: 3,5 tim */
- if(lv<40)return 2430+260*(lv-30);       /* 30-40: 10 tim, dubbelt efter 30 */
- if(lv<50)return 4860+40*(lv-40);        /* 40-50: 14 tim */
- if(lv<55)return 5400+320*(lv-50);       /* 50-55: 30 200 s */
- return 24000+2000*(lv-55)};             /* 55-60: 140 000 s = lika mycket som 1-55 */
+ if(lv<10)return 100+25*(lv-1);          /* 1-10: 1 800 s = 0,5 tim */
+ if(lv<20)return 315+10*(lv-10);         /* 10-20: 3 600 s = 1 tim */
+ if(lv<30)return 630+20*(lv-20);         /* 20-30: 7 200 s = 2 tim */
+ if(lv<40)return 1260+40*(lv-30);        /* 30-40: 14 400 s = 4 tim */
+ if(lv<50)return 2340+40*(lv-40);        /* 40-50: 25 200 s = 7 tim */
+ if(lv<55)return 3600+180*(lv-50);       /* 50-55: 19 800 s = 5,5 tim */
+ return 12600+900*(lv-55)};              /* 55-60: 72 000 s = 20 tim = lika mycket som 1-55 */
 const CUM=[0,0];for(let lv=1;lv<MAXLV;lv++)CUM[lv+1]=CUM[lv]+needOf(lv);
 const TOTAL=CUM[MAXLV];
 function lvlOf(sec){sec=Math.max(0,sec||0);let lv=1;
@@ -17871,7 +17877,7 @@ function info(sec){sec=Math.max(0,sec||0);const lv=lvlOf(sec);
  const start=CUM[lv],need=needOf(lv),into=Math.min(need,sec-start);
  return{level:lv,sec:sec,into:into,need:need,
   nextIn:lv>=MAXLV?0:Math.max(0,CUM[lv+1]-sec),
-  progress:lv>=MAXLV?1:(need?into/need:1),total:TOTAL}}
+  progress:lv>=MAXLV?1:(need?into/need:1),total:TOTAL,active:(typeof activeNow==='undefined'?true:activeNow)}}
 function fmt(sec){sec=Math.ceil(Math.max(0,sec||0));
  if(sec<60)return sec+' s';const m=Math.ceil(sec/60);
  if(m<60)return m+' min';const h=Math.floor(m/60),r=m%60;
@@ -17886,7 +17892,7 @@ function sync(msgUp){
    try{dirty=1;save()}catch(e){}
    if(msgUp&&up&&typeof msg==='function'){
     const inf=info(SL2.survSec);
-    msg('Lv '+lv+' — överlevt '+fmt(SL2.survSec)+' i ett liv.'
+    msg('Lv '+lv+' — aktiv tid '+fmt(SL2.survSec)+' i ett liv.'
      +(lv<MAXLV?' Nästa level om '+fmt(inf.nextIn)+'.':' Maxlevel.')
      +' Level ger ingen styrka, dör du börjar den om.')}
    try{if(typeof hud==='function')hud(true)}catch(e){}
@@ -17899,13 +17905,37 @@ try{const _die=die;die=function(){
  try{SL2.survSec=0;if(typeof hero!=='undefined'&&hero){hero.lvl=1;hero.xp=0}
   try{localStorage.setItem('sl_state_v4',JSON.stringify(SL2))}catch(e){}drawHUD()}catch(e){}
  return r}}catch(e){}
+/* v98 aktiv tid: produktiv aktivitet ger 45 s nådatid, sedan paus */
+let lastProd=performance.now(),lastPX=null,lastPY=null,lastSnap='',activeNow=true,lastActSeen=null,lastSwingSeen=null;
+const SNAPK=['food','water','med','bandage','mat','book','ammo','arrows','arrowsWood','fuelCan','cloth','stick','stone','torch','battery','rawWater','safeWater','rawFood','cooked','berry','mushroom','fish','sheet','backpack','rod','barr','gen','baseHouse'];
+function snap98(){try{let t='';for(const k of SNAPK)t+=(SL2[k]||0)+',';
+ t+='|'+JSON.stringify(SL2.store||{})+'|'+Object.keys(SL2.lootTaken||{}).length
+  +'|'+JSON.stringify(SL2.skills||SL2.skill||'')+'|'+((typeof hero!=='undefined'&&hero)?(hero.gold||0)+','+((hero.bag||[]).length):'');
+ return t}catch(e){return ''}}
+function productive98(){
+ const now=performance.now();let prod=false;
+ try{
+  if(lastPX!=null&&Math.hypot(P.x-lastPX,P.y-lastPY)>3)prod=true; /* rörelse/körning */
+  lastPX=P.x;lastPY=P.y;
+  if(P.lastAct!==lastActSeen){lastActSeen=P.lastAct;if(now-(P.lastAct||-1e9)<6000)prod=true} /* strid: ny träff/skada */
+  if(P.swingT!==lastSwingSeen){lastSwingSeen=P.swingT;if(now-(P.swingT||-1e9)<3000)prod=true}
+  if(typeof atkHeld!=='undefined'&&atkHeld)prod=true; /* sikta/slå */
+  if(typeof joy!=='undefined'&&joy&&Math.hypot(joy.dx||0,joy.dy||0)>8)prod=true;
+  if(typeof keys!=='undefined'&&keys&&keys.size){for(const k of keys)
+   if(/^(Key[WASD]|Arrow|Shift)/.test(k)){prod=true;break}}
+  const sn=snap98();if(lastSnap&&sn!==lastSnap)prod=true; /* loot/craft/fiske/jakt/uppdrag/handel */
+  lastSnap=sn;
+ }catch(e){}
+ if(prod)lastProd=now;
+ activeNow=now-lastProd<45000;
+ return activeNow}
 let tick=0;
 setInterval(()=>{
  try{
   if(typeof hero==='undefined'||!hero||typeof P==='undefined'||!P)return;
   if(!document.body.classList.contains('playing'))return;
   if(P.dead>0)return; /* död tid räknas inte */
-  SL2.survSec=(SL2.survSec||0)+1;
+  if(productive98())SL2.survSec=(SL2.survSec||0)+1; /* AFK pausar */
   sync(true);
   if(++tick%5===0)try{if(typeof hud==='function')hud(true)}catch(e){} /* tid till nästa level tickar */
   if(tick%10===0)try{localStorage.setItem('sl_state_v4',JSON.stringify(SL2))}catch(e){}
@@ -17921,7 +17951,9 @@ const api={level:()=>lvlOf(SL2.survSec),sec:()=>SL2.survSec||0,
   try{localStorage.setItem('sl_state_v4',JSON.stringify(SL2))}catch(e){}
   try{if(typeof hud==='function')hud(true)}catch(e){}
   return lvlOf(SL2.survSec)}};
-window.SL86level=api;window.SL95level=api;window.SL96level=api;window.SL97level=api;
+api.active=()=>activeNow;api.idleAgo=()=>Math.round((performance.now()-lastProd)/1000);
+api.setIdle=sec=>{lastProd=performance.now()-(sec||0)*1000;activeNow=performance.now()-lastProd<45000;try{if(typeof hud==='function')hud(true)}catch(e){}return activeNow};
+window.SL86level=api;window.SL95level=api;window.SL96level=api;window.SL97level=api;window.SL98level=api;
 })();
 
 

@@ -2154,7 +2154,7 @@ function hud(force){const now=performance.now();const _hw=(typeof thermLvl==='fu
  setW('#hpI',Math.max(0,P.hp/S.mhp*100));setT('#hpT',Math.ceil(Math.max(0,P.hp))+' / '+Math.round(S.mhp));
  setW('#mpI',Math.max(0,P.mp/S.mmp*100));setT('#mpT',String(Math.floor(P.mp)));setT('#lvB',String(hero.lvl));setT('#nmT',hero.name);drawPortrait();
  {const _li=(window.SL95level&&SL95level.info)?SL95level.info():null;
- setT('#lvT','Lv '+hero.lvl+(_li?(hero.lvl>=60?' · max':' · nästa om '+SL95level.fmt(_li.nextIn)):(isNight()?' · natt':'')));
+ setT('#lvT','Lv '+hero.lvl+(_li?(hero.lvl>=60?' · max':_li.active===false?' · pausad (AFK)':' · nästa om '+SL95level.fmt(_li.nextIn)):(isNight()?' · natt':'')));
  setW('#xpB',_li?Math.min(100,_li.progress*100):(hero.lvl>=60?100:0))}setT('#goldT',hero.gold+' guld'+(hero.sp||talPts()>talUsed()?' · ✦ poäng':''));
  setT('#zone',z);setT('#potN',String(hero.pots));
  setT('#online',tot?(n?n+' här':'0 här')+' · '+tot+' online':(navigator.onLine===false?'Offline · sparas lokalt':'Ensam här'));
