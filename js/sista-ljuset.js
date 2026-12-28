@@ -22,7 +22,7 @@ const saveSL=()=>{try{localStorage.setItem(SL_KEY,JSON.stringify(SL2))}catch(e){
 window.SL2=SL2;
 const START={x:34.5,y:176.5};
 const slOutdoor=()=>!!(typeof Z!=='undefined'&&Z&&(Z.z==='lindbyn'||Z.z==='vagen'||Z.z==='norrhamn'));
-const slHouseZone=i=>i<30?'lindbyn':i<34?'vagen':'norrhamn';
+const slHouseZone=i=>i<30?'lindbyn':i<40?'vagen':'norrhamn'; /* v86: 10 vagshus */
 const HOUSES=[
  [52,52,7,5,'Villa','villa'] /* v45 provhuset vanligt hus, alla hus sa nu */,[64,50,7,5,'Villa','villa'],[76,52,7,5,'Villa','villa'],
  [52,64,7,5,'Villa','villa'],[64,66,7,5,'Villa','villa'],[76,64,7,5,'Villa','villa'],
@@ -248,7 +248,7 @@ const inHouse=()=>{try{ /* v44: fysisk i huset i världen, ingen egen zon */
  if(Z&&String(Z.z).startsWith('lindhus:'))return +String(Z.z).slice(8);
  if(!Z||!P||!['lindbyn','vagen','norrhamn'].includes(Z.z))return -1;
  const tx=Math.floor(P.x/T),ty=Math.floor(P.y/T);
- const rg=Z.z==='lindbyn'?[0,30]:Z.z==='vagen'?[30,34]:[34,HOUSES.length];
+ const rg=Z.z==='lindbyn'?[0,30]:Z.z==='vagen'?[30,40]:[40,HOUSES.length];
  for(let i=rg[0];i<rg[1];i++){const h=HOUSES[i];
   if(tx>=h[0]&&tx<h[0]+h[2]&&ty>=h[1]&&ty<h[1]+h[3])return i}
  return -1}catch(e){return -1}};
@@ -6013,6 +6013,7 @@ async function sl25PushMember(extra){
   dead:(typeof P!=='undefined'&&P&&P.dead>0)?1:0,
   hp:(typeof P!=='undefined'&&P)?Math.max(0,Math.round(P.hp)):120,
   hunger:Math.round(SL2.hunger||0),thirst:Math.round(SL2.thirst||0),
+  lv:(typeof hero!=='undefined'&&hero)?hero.lvl:1, /* v86 overlevnadslevel */
   zone:(typeof Z!=='undefined'&&Z)?Z.z:'',
   sleep:sl25SleepObj()},extra||{});
  try{await d.doc(sl25TeamPath(sl25Code)).update({members:{[uid]:m}});
@@ -6850,7 +6851,7 @@ function sl25RenderPanel(){
    body.append(sl25Row((m.uid===uid?'⭐ ':'👤 ')+
     '<b>'+String(m.n||'Överlevare')+'</b>&nbsp;· '+state+
     (m.uid===uid?' · du':'')+
-    '<br><small style="color:#cbbfa5">❤️ '+(m.hp==null?'?':m.hp)
+    '<br><small style="color:#cbbfa5">Lv '+(m.lv||1)+' · ❤️ '+(m.hp==null?'?':m.hp)
     +' · 🍗 '+(m.hunger==null?'?':m.hunger+'%')
     +' · 💧 '+(m.thirst==null?'?':m.thirst+'%')
     +(zn?' · 📍 '+zn:'')+'</small>'));
@@ -11871,7 +11872,28 @@ window.SL36={mag:()=>Math.round(sl36Mag*100)/100,
    Spawn aldrig i staden: ny hjälte/död vaknar i Älvudden/basen. */
 const SL37_VAGEN_HOUSES=[
  [112,96,11,6,'Bensinmacken','mack'],[88,140,8,5,'Öde hus','villa'],
- [120,52,8,5,'Jaktstugan','jakt'],[86,168,8,5,'Öde hus','villa']];
+ [120,52,8,5,'Jaktstugan','jakt'],[86,168,8,5,'Öde hus','villa'],
+ /* v86 (Robin): grusvagar till fler byggnader i skogen, atervandsgrander */
+ [34,66,8,5,'Skogsvaktarstugan','jakt'],[146,120,10,6,'Sågen','verkstad'],
+ [150,158,8,5,'Jaktstugan','jakt'],[38,150,8,5,'Öde torp','villa'],
+ [148,30,9,6,'Bondgården','gård'],[36,24,8,5,'Öde hus','villa']];
+/* v86: grusvagar (atervandsgrander) fran skogsvagen till husen,
+   punkter i rutor; vastra grenarna korsar alven pa bro.
+   Alven gar vidare norrut genom skogen in mot Norrhamn och
+   smalnar av pa vagen (bred i soder, smal vid staden). */
+const SL86_BRANCHES=[
+ [[105,72],[78,72],[52,72],[43,72]],      /* Skogsvaktarstugan (bro) */
+ [[99,128],[122,128],[145,128]],         /* Sagen */
+ [[112,164],[130,164],[149,164]],        /* Jaktstugan ost */
+ [[110,157],[80,157],[52,157],[47,157]], /* Ode torp (bro) */
+ [[114,38],[130,38],[147,38]],           /* Bondgarden */
+ [[113,31],[82,31],[52,31],[45,31]]];    /* Ode hus vast (bro) */    /* Ode hus vast (bro) */
+const SL86_RIVER_VAGEN=y=>58+Math.round(Math.sin(y/21)*4);
+const SL86_RIVER_VAGEN_HW=y=>y>=170?3:y>=90?2.5:2;
+const SL86_RIVER_NH=y=>58-Math.max(0,(660-y))*0.045;
+const SL86_RIVER_NH_HW=y=>y>=520?2.5:y>=340?2:1.5;
+window.SL86_BRANCHES=SL86_BRANCHES;window.SL86_RIVER_VAGEN=SL86_RIVER_VAGEN;
+window.SL86_RIVER_NH=SL86_RIVER_NH;window.SL86_HOUSES=SL37_VAGEN_HOUSES;
 const SL37_SPECIALS=[
  [452,116,20,12,'Sjukhuset Norrhamn','sjukhus'],
  [292,204,16,10,'Polisstationen Norrhamn','polis'],
@@ -12011,6 +12033,23 @@ GEN11.vagen=(Z,R,carve,P2)=>{
  const rect=(x0,y0,x1,y1,v=0)=>{for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)
   if(x>0&&y>0&&x<N-1&&y<N-1)M[y*N+x]=v};
  rect(96,2,114,16);rect(96,194,114,208);
+ /* v86: alven vidare norrut genom skogen, smalnar av mot staden */
+ for(let y=2;y<N-2;y++){const cx=SL86_RIVER_VAGEN(y),hw=SL86_RIVER_VAGEN_HW(y);
+  for(let x=Math.round(cx-hw);x<=Math.round(cx+hw);x++)M[y*N+x]=3}
+ /* v86: grusvagar (3 rutor breda) till skogsbyggnaderna; dar de
+    korsar alven laggs bron ovanpa vattnet */
+ const carve86=(x0,y0,x1,y1)=>{
+  const steps=Math.max(Math.abs(x1-x0),Math.abs(y1-y0))*2;
+  for(let k=0;k<=steps;k++){
+   const x=Math.round(x0+(x1-x0)*k/steps),y=Math.round(y0+(y1-y0)*k/steps);
+   for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)
+    if(x+dx>0&&y+dy>0&&x+dx<N-1&&y+dy<N-1)M[(y+dy)*N+x+dx]=0}};
+ for(const path of SL86_BRANCHES)
+  for(let k=0;k<path.length-1;k++)
+   carve86(path[k][0],path[k][1],path[k+1][0],path[k+1][1]);
+ for(const [fx,fy] of [[64,60],[52,110],[64,180]])
+  Z.fish.push({x:fx*T,y:fy*T,f:'gadda',cd:0});
+ Z.labels.push({x:58*T,y:96*T,t:'Älven'});
  for(const [x0,y0,w,h,n] of SL37_VAGEN_HOUSES){
   rect(x0-4,y0-3,x0+w+4,y0+h+5);
   for(let y=y0;y<y0+h;y++)for(let x=x0;x<x0+w;x++)M[y*N+x]=2;
@@ -12034,6 +12073,9 @@ GEN11.vagen=(Z,R,carve,P2)=>{
   if(M[y*N+cx]!==0)continue;
   Z.camps.push({id:'vag:'+(cid++),x:(cx+.5)*T,y:(y+.5)*T,t:1,lv:2+(R()<.4?1:0)})}
  Z.camps.push({id:'alv:kluster:vagmack',x:108.5*T,y:106.5*T,t:1,lv:4,slCluster:1});
+ /* v86: zombies vid de nya skogsbyggnaderna */
+ for(const [hx,hy] of [[44,74],[144,128],[148,166],[48,158],[146,38],[46,32]])
+  Z.camps.push({id:'vag86:'+hx+'_'+hy,x:(hx+.5)*T,y:(hy+.5)*T,t:1,lv:2+(hx%3===0?1:0)});
  Z.npcs=[];Z.st=[];Z.portals=[];Z.wps=[];
  Z.sx=105.5*T;Z.sy=200.5*T;Z.safe=null;Z.gm=1;Z.pvp=1;
 };
@@ -12044,6 +12086,16 @@ GEN11.norrhamn=(Z,R,carve,P2)=>{
  /* hamn västerut: vatten + kaj */
  rect(1,1,30,N-2,3);rect(31,1,44,N-2,0);
  for(const fy of [120,300,470])Z.fish.push({x:33*T,y:fy*T,f:'gadda',cd:0});
+ /* v86: alven gar vidare in mot storstaden fran soder och smalnar
+    av norrut tills den rinner ut i hamnen (bred vid sydgransen) */
+ for(let y=185;y<N-1;y++){const cx=SL86_RIVER_NH(y),hw=SL86_RIVER_NH_HW(y);
+  for(let x=Math.round(cx-hw);x<=Math.round(cx+hw);x++)
+   if(M[y*N+x]!==2)M[y*N+x]=3}
+ /* broar dar avenyerna korsar alven */
+ for(let a=256;a<660;a+=60)rect(40,a-5,72,a+5,0);
+ for(const [fx,fy] of [[64,600],[60,470],[56,340]])
+  Z.fish.push({x:fx*T,y:fy*T,f:'gadda',cd:0});
+ Z.labels.push({x:60*T,y:586*T,t:'Älven'});
  /* torg i centrum + koloni-kvarter öster om torget (mur + port söder) */
  rect(292,292,368,368,0);
  rect(386,296,446,296,1);rect(386,356,446,356,1);
@@ -13105,6 +13157,11 @@ function sl41DrawRoads(){
   g.beginPath();g.moveTo(330.5*T,360*T);g.lineTo(330.5*T,660*T);g.stroke();
   g.setLineDash([]);
   g.fillStyle='#3c3f3d';g.fillRect(411.5*T,352*T,10*T,29*T); /* Kolonigatan port->Portgatan */
+  /* v86: brodack dar avenyerna korsar alven */
+  for(let a=256;a<660;a+=60){
+   g.fillStyle='#5e5648';g.fillRect(40*T,(a-5)*T,32*T,10*T);
+   g.strokeStyle='rgba(230,220,180,.5)';g.lineWidth=3;g.setLineDash([26,30]);
+   g.beginPath();g.moveTo(40*T,a*T);g.lineTo(72*T,a*T);g.stroke();g.setLineDash([])}
  }else if(Z.z==='lindbyn'){
   /* v84 Norrvagen asfalt till norra kanten, mitt 97,5 */
   g.fillStyle='#4a4238';
@@ -13119,6 +13176,31 @@ function sl41DrawRoads(){
   g.beginPath();g.moveTo(159.5*T,44*T);g.lineTo(159.5*T,150*T);g.stroke();
   g.setLineDash([]);
  }else if(Z.z==='vagen'){
+  /* v86: grusvagar till skogsbyggnaderna + broar over alven */
+  for(const path of SL86_BRANCHES){
+   g.strokeStyle='#65553d';g.lineWidth=3.6*T;g.lineCap='round';g.lineJoin='round';
+   g.beginPath();
+   path.forEach(([px,py],k)=>k?g.lineTo((px+.5)*T,(py+.5)*T):g.moveTo((px+.5)*T,(py+.5)*T));
+   g.stroke();
+   g.strokeStyle='rgba(70,58,40,.55)';g.lineWidth=2;g.setLineDash([10,14]);
+   g.beginPath();
+   path.forEach(([px,py],k)=>k?g.lineTo((px+.5)*T,(py+.5)*T):g.moveTo((px+.5)*T,(py+.5)*T));
+   g.stroke();g.setLineDash([]);
+   /* brodack dar grenen korsar alven */
+   {
+    const by=path[0][1],cx=SL86_RIVER_VAGEN(by),hw=SL86_RIVER_VAGEN_HW(by);
+    if(path.some(([px])=>px<cx-hw)&&path.some(([px])=>px>cx+hw)){
+     g.fillStyle='#7a5c38';
+     g.fillRect((cx-hw-1.2)*T,(by-1.3)*T,(2*hw+2.4)*T,2.6*T);
+     g.strokeStyle='rgba(40,26,12,.65)';g.lineWidth=2;
+     for(let px=cx-hw-1.2;px<=cx+hw+1.2;px+=.62){
+      g.beginPath();g.moveTo(px*T,(by-1.3)*T);g.lineTo(px*T,(by+1.3)*T);g.stroke()}
+     g.strokeStyle='#5e452a';g.lineWidth=5;
+     g.beginPath();g.moveTo((cx-hw-1.2)*T,(by-1.3)*T);g.lineTo((cx+hw+1.2)*T,(by-1.3)*T);g.stroke();
+     g.beginPath();g.moveTo((cx-hw-1.2)*T,(by+1.3)*T);g.lineTo((cx+hw+1.2)*T,(by+1.3)*T);g.stroke();
+    }
+   }
+  }
   const roadX=y=>105+Math.round(Math.sin(y/23)*9*Math.min(1,Math.min(y,210-y)/34)); /* v84: rak vid gränserna, mitt 105,5 */
   g.strokeStyle='#4a4238';g.lineWidth=9*T;g.lineCap='round';
   g.beginPath();
@@ -13322,7 +13404,7 @@ const SL44_H=HOUSES.map((h,i)=>({i,x0:h[0],y0:h[1],w:h[2],h:h[3],
  wins:[{tx:h[0]+1,ty:h[1]+h[3]-1,key:'w0',label:'söderfönstret'},
        {tx:h[0],ty:h[1]+Math.floor(h[3]/2),key:'w1',label:'västerfönstret'},
        {tx:h[0]+h[2]-1,ty:h[1]+Math.floor(h[3]/2),key:'w2',label:'österfönstret'}]}));
-const sl44Range=z=>z==='lindbyn'?[0,30]:z==='vagen'?[30,34]:[34,HOUSES.length];
+const sl44Range=z=>z==='lindbyn'?[0,30]:z==='vagen'?[30,40]:[40,HOUSES.length];
 const sl44At=(x,y)=>{try{
  if(!Z||!slOutdoor())return -1;
  const tx=Math.floor((x==null?P.x:x)/T),ty=Math.floor((y==null?P.y:y)/T);
@@ -16012,10 +16094,27 @@ try{const _mini71=mini;mini=function(){
     mc.beginPath();mc.moveTo(X(44),Y(a));mc.lineTo(s,Y(a));mc.stroke();
    }
    mc.setLineDash([]);
+   /* v86: alven in i staden, smalnar av norrut mot hamnen */
+   mc.strokeStyle='#2a5a72';mc.lineWidth=4.4*k;mc.lineCap='round';
+   mc.beginPath();
+   for(let y=185;y<660;y+=8){const px=X(window.SL86_RIVER_NH(y)+.5),py=Y(y);
+    y===185?mc.moveTo(px,py):mc.lineTo(px,py)}
+   mc.stroke();
    mc.fillStyle='#2e3230';mc.fillRect(X(325.5),Y(360),10*k,s);mc.fillRect(X(411.5),Y(352),10*k,29*k);
    mc.strokeStyle='rgba(240,228,190,.85)';mc.lineWidth=1.4;mc.setLineDash([5,5]);
    mc.beginPath();mc.moveTo(X(330.5),Y(360));mc.lineTo(X(330.5),s);mc.stroke();mc.setLineDash([]);
   }else if(Z.z==='vagen'){
+   /* v86: alven + grusvagarna pa minimapen exakt dar de ar */
+   mc.strokeStyle='#2a5a72';mc.lineWidth=5*k;mc.lineCap='round';
+   mc.beginPath();
+   for(let y=2;y<208;y+=4){const px=X(window.SL86_RIVER_VAGEN(y)+.5),py=Y(y);
+    y===2?mc.moveTo(px,py):mc.lineTo(px,py)}
+   mc.stroke();
+   mc.strokeStyle='#a08a64';mc.lineWidth=2.6*k;mc.lineJoin='round';
+   for(const path of window.SL86_BRANCHES){
+    mc.beginPath();
+    path.forEach(([px,py],i)=>i?mc.lineTo(X(px+.5),Y(py+.5)):mc.moveTo(X(px+.5),Y(py+.5)));
+    mc.stroke()}
    const roadX=y=>105+Math.round(Math.sin(y/23)*9*Math.min(1,Math.min(y,210-y)/34)); /* v84: rak vid gränserna, mitt 105,5 */
    mc.strokeStyle='#33302a';mc.lineWidth=9*k;mc.lineCap='round';
    mc.beginPath();
@@ -17518,6 +17617,10 @@ const SIGNS=[
  ['vagen',112,120,['Norrhamn 1,2 km ↑','Älvudden 1,3 km ↓']],
  ['vagen',112,60,['Bensinmacken →','Norrhamn 0,8 km ↑']],
  ['vagen',112,16,['Norrhamn 0,3 km ↑','Kolonin 1,5 km ↑']],
+ ['vagen',112,72,['← Skogsvaktarstugan','Grusväg över älven']],
+ ['vagen',106,128,['Sågen →','Grusväg']],
+ ['vagen',119,164,['← Öde torp','Jaktstugan →']],
+ ['vagen',121,34,['← Öde hus','Bondgården →']],
  ['norrhamn',338,648,['Älvudden 2,5 km ↓','Kolonin 1,2 km ↑']],
  ['norrhamn',322,600,['Storgatan','Kolonin ↑']],
  ['norrhamn',322,380,['Portgatan','Koloniporten →']],
@@ -17610,6 +17713,7 @@ try{const _dark81=drawWeather;drawWeather=function(){
   }
  }catch(e){}
 }}catch(e){}
+window.SL86={branches:()=>window.SL86_BRANCHES,riverVagen:window.SL86_RIVER_VAGEN,riverNH:window.SL86_RIVER_NH,houses:()=>window.SL86_HOUSES};
 window.SL81={streetAt,crossAt,signs:()=>SIGNS.length,
  street:()=>{try{return streetAt(Z.z,P.x/T,P.y/T)}catch(e){return null}}};
 })();
@@ -17733,4 +17837,53 @@ try{const _d=drawMobIcons;drawMobIcons=function(){
 window.SL83steps={count:()=>steps.length,
  list:()=>steps.map(s=>({x:s.x,y:s.y,a:s.a,sneak:s.sneak,
   age:Math.round((performance.now()-s.t)/1000)}))};
+})();
+
+
+/* ===== v86b · ÖVERLEVNADSLEVEL (Robin 2026-12-28): dör man
+   förlorar man sin level. Level betyder inget för styrka,
+   bara indikation hur länge man levt: +1 per 5 minuters
+   överlevnad i ett liv, tak Lv 60 (efter ~5 timmar), nollställs
+   vid död. Visas Lv 60 Namn vid health bar (egen HUD + andra
+   spelares namn/hp), andra ser den via peer-paketets level,
+   smygande dold som namn/hp (v83 hideTag). XP ger ingen level. */
+(function(){
+const PER=300; /* sekunder per level */
+const lvlOf=sec=>Math.min(60,1+Math.floor(Math.max(0,sec||0)/PER));
+function sync(msgUp){
+ try{
+  if(typeof hero==='undefined'||!hero)return;
+  if(SL2.survSec==null)SL2.survSec=0;
+  const lv=lvlOf(SL2.survSec);
+  if(hero.lvl!==lv){
+   const up=lv>hero.lvl;hero.lvl=lv;hero.xp=0;hero.sp=0;
+   try{dirty=1;save()}catch(e){}
+   if(msgUp&&up&&typeof msg==='function')
+    msg('Lv '+lv+' — överlevt '+Math.floor(SL2.survSec/60)
+     +' min i ett liv. Level ger ingen styrka, dör du börjar den om.');
+   try{drawHUD()}catch(e){}
+  }
+ }catch(e){}
+}
+try{const _gx=gainXp;gainXp=function(){sync(false);return 0}}catch(e){}
+try{const _die=die;die=function(){
+ const r=_die.apply(this,arguments);
+ try{SL2.survSec=0;if(typeof hero!=='undefined'&&hero){hero.lvl=1;hero.xp=0}
+  try{localStorage.setItem('sl_state_v4',JSON.stringify(SL2))}catch(e){}drawHUD()}catch(e){}
+ return r}}catch(e){}
+let tick=0;
+setInterval(()=>{
+ try{
+  if(typeof hero==='undefined'||!hero||typeof P==='undefined'||!P)return;
+  if(!document.body.classList.contains('playing'))return;
+  if(P.dead>0)return; /* död tid räknas inte */
+  SL2.survSec=(SL2.survSec||0)+1;
+  sync(true);
+  if(++tick%10===0)try{localStorage.setItem('sl_state_v4',JSON.stringify(SL2))}catch(e){}
+ }catch(e){}
+},1000);
+sync(false);
+window.SL86level={level:()=>lvlOf(SL2.survSec),sec:()=>SL2.survSec||0,
+ per:PER,setSec:v=>{SL2.survSec=Math.max(0,v|0);sync(false);try{localStorage.setItem('sl_state_v4',JSON.stringify(SL2))}catch(e){}
+  return lvlOf(SL2.survSec)}};
 })();

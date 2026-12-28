@@ -1,3 +1,10 @@
+## v86 · 2026-12-28 · Muse
+- Grusvägar längs skogsvägen (Robin): sex återvändsgränder i grus till nya byggnader i skogen — Skogsvaktarstugan, Öde torp och Öde hus västerut över älven på bro, Sågen, Jaktstugan och Bondgården österut. Enterbara hus med loot efter typ, zombies vid husen, skyltar i korsningarna, grusvägarna på minimapen.
+- Älven går vidare in mot storstaden (Robin): från Älvudden genom skogen väster om skogsvägen, in i Norrhamn från söder längs hamnen och smalnar av norrut tills den rinner ut i hamnen. Broar där avenyerna korsar, fiskeställen längs älven, älven på minimapen i skogen och staden.
+- Husindex: vägshusen 30–39 (sex nya), Norrhamn från 40; kolonihusen fortfarande sist.
+- Överlevnadslevel (Robin): dör man förlorar man sin level. +1 per 5 minuters överlevnad i ett liv, tak Lv 60, nollställs vid död, ger ingen styrka. Visas Lv 60 Namn vid health bar (egen HUD + andra spelare), lagpanelen visar Lv, smygande dold som namn/hp. XP ger ingen level längre.
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 86), index.html (?v=86), version.json, LOGG.md.
+
 ## v85 · 2026-12-28 · Muse
 - Minimapen visar vägen någon helt annan stans på vissa ställen (Robin): svep alla zoner. Älvudden saknade Norrvägen söder om centrum, Björkvägen och sydvästra vägen på minimapen och asfalten i världen slutade vid centrum; Kolonigatan hade ingen väg från porten till Portgatan; Portgatan namngavs på y=366 men avenyn ligger på 376.
 - Fix: alla Älvuddens vägar (Norrvägen hela, Älvvägen, Hamnvägen, Björkvägen, sydvästra) som asfalt i världen och exakt samma rektanglar på minimapen; Kolonigatan väg port→Portgatan i världen + minimap; Portgatan på 376. Norrhamns avenyer/Storgatan och skogsvägen redan exakta sedan v84.

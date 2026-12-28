@@ -2101,7 +2101,7 @@ function draw(now){const tm=now/1000;FIGHI=(typeof GQ!=='function'||GQ()>=2)?1:0
   for(let i=0,gd=0;i<LBL.length&&gd<300;i+=3,gd++){if(Math.abs(LBL[i]-l.x)<(LBL[i+1]+w)/2&&Math.abs(LBL[i+2]-y)<18){y=LBL[i+2]+18;i=-3}}
   if(underHud(l.x,y+13)){l._ly=null;continue}l._ly=y;l._lw=w;LBL.push(l.x,w,y);lootLbl.push({x:l.x,w,y,c:RAR[l.it.r].c,n:l.it.n})}}
  /* v449 · namnskylten lägre, närmare huvudet; utan klan kollapsar raden så namnet sitter intill hp-baren */
- for(const q0 of peers.values()){if(q0.z!==Z.z||stealthHiddenPeer(q0)||(window.SL83&&SL83.hideTag(q0))||!vis(q0,120)||underHud(q0.x,q0.y-90)||(window.SL59&&!SL59.visible(q0.x,q0.y)))continue; /* v59 */const q=npStill(q0);const oy=q0.lk.mo?(MOUNTS[q0.lk.mo]&&MOUNTS[q0.lk.mo].fly?50:20):0;tag(q.x,q.y-(q0.gn?105:92)-oy,dispName(q0.n,q0.lk.ti)+' · '+q0.l+(peerOffline(q0)?' · offline':''),peerOffline(q0)?'#e63a3a':nmCol(q0));hpBar(q.x,q.y-85-oy,q0.hp);if(q0.gn)tag(q.x,q.y-90-oy,'<'+q0.gn+'>','#9fe39a',null,'600 11px "Alegreya Sans",sans-serif');if(now-q0.bub<6000)bubble(q.x,q.y-(q0.gn?118:105)-oy,q0.say,q0.sayImg)}
+ for(const q0 of peers.values()){if(q0.z!==Z.z||stealthHiddenPeer(q0)||(window.SL83&&SL83.hideTag(q0))||!vis(q0,120)||underHud(q0.x,q0.y-90)||(window.SL59&&!SL59.visible(q0.x,q0.y)))continue; /* v59 */const q=npStill(q0);const oy=q0.lk.mo?(MOUNTS[q0.lk.mo]&&MOUNTS[q0.lk.mo].fly?50:20):0;tag(q.x,q.y-(q0.gn?105:92)-oy,'Lv '+(q0.l||1)+' '+dispName(q0.n,q0.lk.ti)+(peerOffline(q0)?' · offline':''),peerOffline(q0)?'#e63a3a':nmCol(q0));hpBar(q.x,q.y-85-oy,q0.hp);if(q0.gn)tag(q.x,q.y-90-oy,'<'+q0.gn+'>','#9fe39a',null,'600 11px "Alegreya Sans",sans-serif');if(now-q0.bub<6000)bubble(q.x,q.y-(q0.gn?118:105)-oy,q0.say,q0.sayImg)}
  {const oy=P.mounted?(flying()?50:20):0,Pn=npStill(P);tag(Pn.x,Pn.y-(hero.guild?105:92)-oy,dispName(hero.name,hero.title),hero.title?TI[hero.title].c:'#f3ead8');hpBar(Pn.x,Pn.y-85-oy,P.hp/S.mhp);if(hero.guild)tag(Pn.x,Pn.y-90-oy,'<'+hero.guild.n+'>','#9fe39a',null,'600 11px "Alegreya Sans",sans-serif');if(now-P.bub<6000)bubble(P.x,P.y-(hero.guild?118:105)-oy,P.say,P.sayImg)}
  const numberScale=SETG.combatText===0?.85:SETG.combatText===2?1.35:1;
  for(const t of txt){
@@ -2153,7 +2153,7 @@ function hud(force){const now=performance.now();const _hw=(typeof thermLvl==='fu
  $('#hud').classList.toggle('low-health',P.dead<=0&&P.hp>0&&P.hp<S.mhp*.25);
  setW('#hpI',Math.max(0,P.hp/S.mhp*100));setT('#hpT',Math.ceil(Math.max(0,P.hp))+' / '+Math.round(S.mhp));
  setW('#mpI',Math.max(0,P.mp/S.mmp*100));setT('#mpT',String(Math.floor(P.mp)));setT('#lvB',String(hero.lvl));setT('#nmT',hero.name);drawPortrait();
- setT('#lvT','Nivå '+hero.lvl+(isNight()?' · natt':''));setW('#xpB',hero.lvl>=60?100:Math.min(100,hero.xp/need(hero.lvl)*100));setT('#goldT',hero.gold+' guld'+(hero.sp||talPts()>talUsed()?' · ✦ poäng':''));
+ setT('#lvT','Lv '+hero.lvl+(isNight()?' · natt':''));setW('#xpB',hero.lvl>=60?100:Math.min(100,((window.SL2&&SL2.survSec||0)%300)/3));setT('#goldT',hero.gold+' guld'+(hero.sp||talPts()>talUsed()?' · ✦ poäng':''));
  setT('#zone',z);setT('#potN',String(hero.pots));
  setT('#online',tot?(n?n+' här':'0 här')+' · '+tot+' online':(navigator.onLine===false?'Offline · sparas lokalt':'Ensam här'));
  const abs=abList();for(let i=0;i<5;i++){const b=$('#bA'+i),a=abs[i];if(!a){b.hidden=true;continue}b.hidden=false;const locked=hero.lvl<a.lvl||a.t==='nospec';const bsc=i===0&&a.t==='basic'; // plats 1 kan ha en vanlig förmåga (t.ex. Heligt ljus) – då gäller P.acd[0], inte grundattackens P.scd
