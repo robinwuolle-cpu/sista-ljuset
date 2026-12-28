@@ -2,6 +2,6 @@
  "name": "Sista Ljuset",
  "v": 91,
  "version": 91,
- "label": "Mjuk affischövertoning",
- "note": "Affischen tonar ut mot karaktärsboxen i landskap utan skarp kant."
+ "label": "Lagerordning minimap",
+ "note": "Vagen under husen, bilen over vagen, titel/version/ping i egna falt"
 }

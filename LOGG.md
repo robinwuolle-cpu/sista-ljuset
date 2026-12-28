@@ -1,6 +1,7 @@
-## v91 · 2026-12-28 · ChatGPT
-- Startskärmen och inloggningen i landskap: affischen tonar mjukt ut från 55 % av sin egen bredd till helt transparent vid högerkanten. Masken följer affischens 2:3-format i stället för skärmens bredd, så ingen skarp kant uppstår på breda mobiler. Karaktärsbox, Spela-knapp, porträttläge och affischens proportioner är oförändrade.
-- Filer: index.html (CSS, ?v=91), js/10-v11.js (BUILD 91), version.json, LOGG.md.
+## v91 · 2026-12-28 · Muse
+- Lagerordning minimap + varld (Robin): mark -> vag -> blod -> hus -> bil/figurer. Forut ritades minimapens vagar (v71) efter husen (v44) och bilmarkoren (v11), sa vagen malades over hus och bil. Nu ritas hus, bilmarkorer och spelarpricken om ovanpa vagarna som sista kartlager i alla zoner; varldens vag ligger i marklagret (v5Floor), blodet i marklagret under bilen (v77), hus/bil/figurer y-sorterade ovanpa.
+- Minimap titel/ikoner (Robin bild): gatunamnet lag rakt over zonnamn/version (y20) — flyttat till y42. Bilmarkoren klams inte langre in under titel-/pingfalten. Zonnamn + version upptill och ping/tid/fps nertill ritas om sist i egna morka falt sa inget overlappar eller doljer dem.
+- Filer: js/sista-ljuset.js (v91-lager, gatunamn y42, bilmarkor-klamp), index.html (?v=91), js/10-v11.js (BUILD 91), version.json, LOGG.md.
 
 ## v90 · 2026-12-28 · Muse
 - Startskarmen ren (Robin bild v89 landskap: "Dar ser den lite marklig ut"): v89 ritade affischen tva ganger (hel lager + morkad cover-backdrop) sa en dubbel/beskuren kant syntes mitt i bilden och Spela-knappen lag stor over affischen. Nu EN affisch: landskap som vansterpanel i hela hojden med mjuk gradient-overgang till solid mork yta dar karaktarerna ligger, Spela-knappen flyttad under karaktarerna pa den morka ytan, undertexten dold i landskap. Portratt: affischen upptill som tonar ut i solid mork yta. Inloggningen samma enda affisch. Ingen andra bild, ingen dubbelkant.

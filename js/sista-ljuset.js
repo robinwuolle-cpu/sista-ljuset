@@ -1500,7 +1500,7 @@ try{const _mini=mini;mini=function(){_mini.apply(this,arguments);
   const s=208,tx=P.x/T,ty=P.y/T,span=40,k=s/span;
   for(const j of SL2.jeeps){if((j.z||'lindbyn')!==Z.z)continue;
    const bx=Math.max(13,Math.min(s-13,(j.x/T-tx)*k+s/2));
-   const by=Math.max(13,Math.min(s-13,(j.y/T-ty)*k+s/2));
+   const by=Math.max(76,Math.min(s-34,(j.y/T-ty)*k+s/2));
    mc.beginPath();mc.arc(bx,by,12,0,7);
    mc.fillStyle='rgba(253,246,224,.94)';mc.fill();
    mc.strokeStyle=SLJEEP_COLS[j.col%SLJEEP_COLS.length][1];mc.lineWidth=3;mc.stroke();
@@ -13408,6 +13408,7 @@ const sl44At=(x,y)=>{try{
  for(let i=a;i<b;i++){const H=SL44_H[i];
   if(tx>=H.x0&&tx<H.x0+H.w&&ty>=H.y0&&ty<H.y0+H.h)return i}
  return -1}catch(e){return -1}};
+window.SL91H={range:sl44Range,at:sl44At,H:SL44_H};
 const sl44Open=i=>SL2.door44[i]!=null?!!SL2.door44[i]:(i===0);
 function sl44SetOpen(i,v){
  SL2.door44[i]=v?1:0;
@@ -17675,8 +17676,8 @@ try{const _mini81=mini;mini=function(){
    mc.font='800 11px system-ui';mc.textAlign='center';
    const w=mc.measureText(label).width+16;
    mc.fillStyle='rgba(16,24,18,.78)';
-   mc.beginPath();mc.roundRect(s/2-w/2,20,w,18,9);mc.fill();
-   mc.fillStyle='#eaf4e2';mc.fillText(label,s/2,33);
+   mc.beginPath();mc.roundRect(s/2-w/2,42,w,18,9);mc.fill();
+   mc.fillStyle='#eaf4e2';mc.fillText(label,s/2,55);
   }
   mc.restore();
  }catch(e){}
@@ -18024,3 +18025,117 @@ window.SL87={onInfectedDeath,spawnZ,inCol,
  slowLeft:()=>Math.max(0,((SL2.infSlowUntil||0)-Date.now())/1000)};
 })();
 
+
+/* ===== v91 · LAGERORDNING MINIMAP + TITEL/PING (Robin 2026-12-28):
+   vagen over marken men UNDER husen, bilen/figurer over vagen.
+   Forut ritades vagarna (v71) EFTER husen (v44) och bilmarkoren
+   (v11), sa vagen malades over hus och bil i minimapen. Nu ritas
+   hus, bilmarkorer och spelarpricken om OVANPA vagarna som sista
+   kartlager, i alla zoner. Varlden: mark -> vag (v5Floor) -> blod
+   (marklagret) -> hus/bil/figurer (ents, y-sorterade) — bilen over
+   mark och vag, blodet under bilen (v77).
+   Titel/ikoner: gatunamnet flyttat fran titeln (y20 -> y42),
+   bilmarkoren klams inte under titel-/pingfalten, och zonnamn +
+   version upptill resp. ping/tid/fps nertill ritas om sist i egna
+   morka falt sa inget overlappar eller doljer dem. ===== */
+try{const _mini91=mini;mini=function(){
+ _mini91.apply(this,arguments);
+ try{
+  if(!Z||typeof mc==='undefined'||typeof P==='undefined'||!P)return;
+  const s=208,span=40,k=s/span,tx=P.x/T,ty=P.y/T;
+  mc.save();mc.beginPath();mc.rect(0,0,s,s);mc.clip();
+  /* hus ovanpa vagarna */
+  if(typeof slOutdoor==='function'&&slOutdoor()
+     &&window.SL91H){
+   const[a,b]=window.SL91H.range(Z.z),hi=window.SL91H.at();
+   for(let i=a;i<b;i++){const H=window.SL91H.H[i];
+    const rx=(H.x0-tx)*k+s/2,ry=(H.y0-ty)*k+s/2,rw=H.w*k,rh=H.h*k;
+    if(rx+rw<0||ry+rh<0||rx>s||ry>s)continue;
+    mc.fillStyle=i===SL2.baseHouse?'#ffd34d'
+     :i===hi?'#ffe9c4':'rgba(240,220,180,.92)';
+    mc.fillRect(rx,ry,rw,rh);
+    mc.strokeStyle='rgba(40,26,14,.9)';mc.lineWidth=1.4;
+    mc.strokeRect(rx,ry,rw,rh);
+    if(i===SL2.baseHouse){mc.font='13px sans-serif';
+     mc.textAlign='center';mc.textBaseline='middle';
+     mc.fillText('🏠',rx+rw/2,ry+rh/2);mc.textBaseline='alphabetic'}
+   }
+  }
+  /* bilmarkorer ovanpa hus/vag, utanfor titel-/pingfalten */
+  if(typeof SL2!=='undefined'&&SL2.jeeps
+     &&typeof slOutdoor==='function'&&slOutdoor())
+   for(const j of SL2.jeeps){if((j.z||'lindbyn')!==Z.z)continue;
+    const bx=Math.max(13,Math.min(s-13,(j.x/T-tx)*k+s/2));
+    const by=Math.max(76,Math.min(s-34,(j.y/T-ty)*k+s/2));
+    mc.beginPath();mc.arc(bx,by,12,0,7);
+    mc.fillStyle='rgba(253,246,224,.94)';mc.fill();
+    mc.strokeStyle=SLJEEP_COLS[j.col%SLJEEP_COLS.length][1];
+    mc.lineWidth=3;mc.stroke();
+    mc.font='13px sans-serif';mc.textAlign='center';
+    mc.textBaseline='middle';mc.fillText('🚙',bx,by+1);
+    mc.textBaseline='alphabetic'}
+  /* spelarpricken over allt pa kartan */
+  mc.fillStyle='#fff';mc.strokeStyle='#1c4a7a';mc.lineWidth=2;
+  mc.beginPath();mc.arc(s/2,s/2,4.4,0,6.29);mc.fill();mc.stroke();
+  /* titel + version i eget morkt falt upptill */
+  const zk=String(Z.z||'');
+  const name=((typeof ZN!=='undefined'&&ZN[zk])
+   ||(zk.startsWith('lindhus')?'Lindbyn':zk)).toUpperCase();
+  const gr=mc.createLinearGradient(0,0,0,40);
+  gr.addColorStop(0,'rgba(5,3,4,.88)');
+  gr.addColorStop(.78,'rgba(5,3,4,.72)');
+  gr.addColorStop(1,'rgba(5,3,4,0)');
+  mc.fillStyle=gr;mc.fillRect(0,0,s,40);
+  mc.textAlign='center';mc.textBaseline='middle';
+  try{mc.letterSpacing='2px'}catch(e){}
+  let fs=17;mc.font='800 '+fs+'px Cinzel,serif';
+  while(mc.measureText(name).width>186&&fs>10){
+   fs--;mc.font='800 '+fs+'px Cinzel,serif'}
+  mc.shadowColor='rgba(0,0,0,.9)';mc.shadowBlur=4;mc.shadowOffsetY=1;
+  mc.lineWidth=4;mc.strokeStyle='#000';mc.lineJoin='round';
+  mc.strokeText(name,104,13);
+  const gg=mc.createLinearGradient(0,3,0,24);
+  gg.addColorStop(0,'#ffe9a8');gg.addColorStop(.5,'#f6c453');
+  gg.addColorStop(1,'#c98f1f');
+  mc.fillStyle=gg;mc.fillText(name,104,13);
+  try{mc.letterSpacing='1px'}catch(e){}
+  mc.font='700 10px Cinzel,serif';mc.globalAlpha=.95;mc.lineWidth=3;
+  const vt='v'+(typeof BUILD!=='undefined'?BUILD:'');
+  mc.strokeText(vt,104,29);mc.fillStyle='#fff';mc.fillText(vt,104,29);
+  mc.globalAlpha=1;
+  /* ping/tid/fps i eget morkt falt nertill */
+  const gr2=mc.createLinearGradient(0,s,0,s-30);
+  gr2.addColorStop(0,'rgba(5,3,4,.88)');
+  gr2.addColorStop(.72,'rgba(5,3,4,.72)');
+  gr2.addColorStop(1,'rgba(5,3,4,0)');
+  mc.fillStyle=gr2;mc.fillRect(0,s-30,s,30);
+  let tid='--:--';try{const d=new Date();
+   tid=String(d.getHours()).padStart(2,'0')+':'
+    +String(d.getMinutes()).padStart(2,'0')}catch(e){}
+  const pv=window.__pingVal||null,rv=window.__rtcVal||null;
+  const rtcOn=!!(rv&&rv.ms!=null&&Date.now()-rv.at<6000);
+  const pt=rtcOn?rv.ms+' ms':(pv?pv.text:'— ms');
+  const pc=rtcOn?rv.color:(pv?pv.color:'#a89c88');
+  const showFps=typeof SETG==='undefined'||SETG.fps;
+  const ft=showFps?Math.round(typeof fpsA!=='undefined'?fpsA:0)+' fps':null;
+  const fc=(typeof fpsA!=='undefined'&&fpsA<38)?'#ff8a8a':'#fff';
+  const segs=[{t:pt,c:pc,fs:12},{t:tid,c:'#fff',fs:17}];
+  if(ft)segs.push({t:ft,c:fc,fs:12});
+  const sep=' · ';
+  mc.font='700 12px Cinzel,serif';const sw=mc.measureText(sep).width;
+  let tot=sw*(segs.length-1);
+  for(const g2 of segs){mc.font='700 '+g2.fs+'px Cinzel,serif';
+   g2.w=mc.measureText(g2.t).width;tot+=g2.w}
+  let x0=104-tot/2;mc.textAlign='left';mc.strokeStyle='#000';
+  mc.lineWidth=3.5;
+  segs.forEach((g2,i)=>{
+   if(i){mc.font='700 12px Cinzel,serif';
+    mc.strokeText(sep,x0,s-13);mc.fillStyle='#fff';
+    mc.fillText(sep,x0,s-13);x0+=sw}
+   mc.font='700 '+g2.fs+'px Cinzel,serif';
+   mc.strokeText(g2.t,x0,s-13);mc.fillStyle=g2.c;
+   mc.fillText(g2.t,x0,s-13);x0+=g2.w});
+  mc.restore();
+ }catch(e){}
+}}catch(e){}
+window.SL91={layerOrder:'mark>vag>blod>hus>bil/figurer'};
