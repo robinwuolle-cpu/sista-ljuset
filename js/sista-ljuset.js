@@ -16942,7 +16942,7 @@ function stockRow(){
      ammo:Math.max(1,Math.round(persons/3))};
     const d=k=>Math.floor((r.stock[k]|0)/Math.max(1,need[k]));
     const colr=k=>d(k)<2?'#ff8a7a':d(k)<4?'#ffd66a':'#9fe39a';
-    txt='🏰 Nv '+(r.level|0||1)+' · '
+    txt='🏰 Lv '+(r.level|0||1)+' · '
      +[['food','🍗'],['water','🧴'],['fuel','⛽'],['ammo','🔸']]
       .map(([k,i])=>i+' '+(r.stock[k]|0)
        +' <span style="color:'+colr(k)+'">('+d(k)+' dygn)</span>')

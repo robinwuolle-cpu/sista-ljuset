@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 88,
- "version": 88,
- "label": "Affisch vid inloggningen",
- "note": "Affischen i spelgrafik som bakgrund pa inloggningen och startskarmen, anpassad landskap/portratt med knapparna synliga"
+ "v": 89,
+ "version": 89,
+ "label": "Startskarmen pa mobil",
+ "note": "Affischen hel med titeln synlig i landskap och portratt, karaktarerna lasbara, Spela och Lv pa svenska"
 }

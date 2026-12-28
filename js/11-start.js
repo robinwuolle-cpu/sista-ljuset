@@ -32,7 +32,7 @@ function mergeR(a,b){const m=new Map();for(const h of [...a,...b]){const o=m.get
 function setRoster(list,del){rosterDel=[...new Set([...rosterDel,...del])];roster=list.filter(h=>!rosterDel.includes(h.id)).sort((x,y)=>y.t-x.t).slice(0,8)}
 function showMk(on){$('#start').classList.toggle('mk',!!on);$('#newF').hidden=!on;$('#selP').hidden=!!on;$('#start').scrollTop=0;if(on){$('#nm').value='';mkOpen='';prevF=Math.PI/2;for(let i=3;i<=8;i++)app[i]=0;picker()}else renderRoster()}
 function renderRoster(){const c=$('#cont');c.replaceChildren();$('#warn').hidden=roster.length<8;$('#bNew').hidden=true;
- const pm=$('#bPlayMain');if(pm){pm.hidden=!roster.length;if(roster.length){pm.innerHTML='Enter World<span class="pmSub">('+String(roster[0].name).replace(/[<>&]/g,'')+')</span>';pm.onclick=()=>begin(roster[0])}}
+ const pm=$('#bPlayMain');if(pm){pm.hidden=!roster.length;if(roster.length){pm.innerHTML='Spela<span class="pmSub">('+String(roster[0].name).replace(/[<>&]/g,'')+')</span>';pm.onclick=()=>begin(roster[0])}}
  $('#start').classList.add('hasHero');
  const CI={krigare:'⚔️',paladin:'🛡️',rogue:'🗡️',magiker:'🔮',prast:'✨'};
  const cards=roster.map(h=>{const del=el('button',{className:'del',type:'button',textContent:'✕',title:'Radera hjälten'});
@@ -42,8 +42,8 @@ function renderRoster(){const c=$('#cont');c.replaceChildren();$('#warn').hidden
    $('#delYes').onclick=()=>{m.hidden=true;roster=roster.filter(x=>x.id!==h.id);rosterDel.push(h.id);writeRoster();renderRoster()};
    m.onclick=e=>{if(e.target===m)m.hidden=true}};
   const col=(CL[h.cls]&&CL[h.cls].col)||'#c9a26a',zon=h.loc&&ZN[h.loc.z]?ZN[h.loc.z]:'';
-  return el('div',{className:'rc',style:'border-left:3px solid '+col},el('span',{className:'ava',textContent:CI[h.cls]||'★',style:'border-color:'+col}),el('div',{className:'who'},el('b',{textContent:h.name}),el('small',{textContent:CL[h.cls].n+(zon?' · 📍 '+zon:'')})),el('span',{className:'lvb',textContent:'Nv '+h.lvl}),el('button',{className:'btn gold',type:'button',textContent:'Spela',on:()=>begin(h)}),del)});
- for(let i=roster.length;i<3;i++)cards.push(el('div',{className:'rc empty'},el('span',{className:'ava',textContent:'+'}),el('div',{className:'who'},el('b',{textContent:'Tom plats'}),el('small',{textContent:'En ny legend väntar'})),el('button',{className:'btn gold',type:'button',textContent:'Skapa karaktär',on:()=>{if(roster.length>=8){msg('Du har redan 8 hjältar');return}showMk(1)}})));
+  return el('div',{className:'rc',style:'border-left:3px solid '+col},el('span',{className:'ava',textContent:CI[h.cls]||'★',style:'border-color:'+col}),el('div',{className:'who'},el('b',{textContent:h.name}),el('small',{textContent:CL[h.cls].n+(zon?' · 📍 '+zon:'')})),el('span',{className:'lvb',textContent:'Lv '+h.lvl}),el('button',{className:'btn gold',type:'button',textContent:'Spela',on:()=>begin(h)}),del)});
+ for(let i=roster.length;i<3;i++)cards.push(el('div',{className:'rc empty'},el('span',{className:'ava',textContent:'+'}),el('div',{className:'who'},el('b',{textContent:'Tom plats'}),el('small',{textContent:'En ny överlevare väntar'})),el('button',{className:'btn gold',type:'button',textContent:'Skapa karaktär',on:()=>{if(roster.length>=8){msg('Du har redan 8 hjältar');return}showMk(1)}})));
  c.append(el('h3',{className:'small',textContent:'Dina hjältar',style:'margin-bottom:6px'}),el('div',{className:'roster'},...cards))}
 {let c=[],del=[];try{const r=JSON.parse(localStorage.getItem(RKEY)||'null');if(r){c=(Array.isArray(r.c)?r.c:[]).map(fixHero).filter(Boolean);del=Array.isArray(r.del)?r.del.map(String):[];if(Array.isArray(r.stash))stash=fixList(r.stash,24)}}catch(e){}
  try{const old=fixHero(JSON.parse(localStorage.getItem(KEY)||'null'));if(old){old.id='gammal';c.push(old)}}catch(e){}setRoster(mergeR(c,[]),del)}
