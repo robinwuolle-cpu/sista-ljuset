@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 95,
- "version": 95,
- "label": "Leveltrappa: varje level kräver mer tid",
- "note": "Överlevnadsleveln kräver mer tid för varje level: Lv1-2 2,5 min, sedan +20 s per level, Lv59-60 21 min 50 s, totalt 11 tim 58 min till Lv60. Tid till nästa level visas i HUD."
+ "v": 96,
+ "version": 96,
+ "label": "Leveltrappa dubbel efter 30",
+ "note": "Överlevnadsleveln: Lv1-10 tar 1 timme, 10-20 2 timmar, 20-30 3,5 timmar, efter 30 dubbelt: 30-40 10 timmar, 40-50 14 timmar, 50-60 19 timmar. Lv60 efter 49,5 timmar levande i ett liv. Varje level kräver mer tid än förra."
 }

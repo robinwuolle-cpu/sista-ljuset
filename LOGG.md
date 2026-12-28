@@ -1,3 +1,7 @@
+## v96 — Leveltrappa dubbel efter 30 (2026-12-28)
+Robin: dubbla efter 30. Överlevnadslevelns trappa är nu per tio levels: Lv1–10 tar 1 timme, 10–20 2 timmar, 20–30 3,5 timmar, efter 30 dubbelt mot förra förslaget: 30–40 10 timmar, 40–50 14 timmar, 50–60 19 timmar. Totalt till Lv60: 178 200 sekunder = 49,5 timmar levande i ett liv. Varje enskild level kräver fortfarande mer tid än förra (Lv1→2 4 min, Lv59→60 2 tim 18 min). Level ger ingen styrka, nollställs vid död, död/offline räknas inte, XP ger ingen level. Befintlig överlevnadstid räknas om mot trappan, så leveln kan sjunka vid uppdateringen.
+Filer: js/sista-ljuset.js (v96-leveltrappa), index.html (?v=96), js/10-v11.js (BUILD 96), version.json, LOGG.md.
+
 ## v95 — Leveltrappa (2026-12-28)
 Robin: varje level ska kräva mer tid. Överlevnadsleveln är nu en trappa i stället för +1 per 5 minuter: Lv1→2 tar 2 min 30 s, varje följande level +20 sekunder, Lv59→60 tar 21 min 50 s. Totalt till Lv60: 43 070 sekunder = 11 tim 58 min levande i ett liv (förut ~5 timmar). Tid till nästa level visas i HUD vid Lv (t.ex. "Lv 12 · nästa om 9 min", Lv60 = max) och stapeln under visar framsteg inom aktuell level; level-up-meddelandet säger överlevd tid och tid till nästa. Level ger fortfarande ingen styrka, nollställs vid död, död/offline räknas inte, XP ger ingen level. Befintlig överlevnadstid räknas om mot trappan, så leveln kan sjunka vid uppdateringen.
 Filer: js/sista-ljuset.js (v95-leveltrappa), js/5-grafik.js (HUD tid till nästa + stapel), index.html (?v=95), js/10-v11.js (BUILD 95), version.json, LOGG.md.
