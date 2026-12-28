@@ -1,4 +1,12 @@
 ## v80 — Död 25/75 (2026-12-28)
+
+## v81 · 2026-12-28 · Muse
+- Zoner sammankopplade (Robin valde 1+3 + gatunamn): sömlös gräns Älvudden–skogsväg–Norrhamn, kantkontinuerlig övergång med bevarat sidoläge/fart/riktning, grannzonen förinladdas, ingen laddning/teleport. Vägen i Älvudden ända till kanten.
+- Skyltar med avstånd längs rutten (Norrhamn/Kolonin/Älvudden/Bensinmacken) och gatunamnsskyltar i korsningar.
+- Svenska gatunamn i Älvudden och Norrhamn (Norrvägen, Älvvägen, Storgatan, Portgatan m.fl.) på skyltar, minimapen (aktuell gata/korsning + skyltpunkter) och i uppdragsraden (via …).
+- Prestanda: bara omgivningen ritas/strömmar som förut.
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 81), index.html (?v=81), version.json, LOGG.md.
+
 Robin: vid död ska 25% av det man har på sig gå förlorat och
 75% gå att återfå. Räknas per sak/enhet: varje stapel-enhet
 (mat x8 = 8 enheter), varje vapen/sak i väskan och equipat

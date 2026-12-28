@@ -106,7 +106,7 @@ try{GEN11.lindbyn=(Z,R,carve,P2)=>{
  rect(90,154,110,168);rect(54,134,74,150);
  rect(26,168,44,186);
  rect(30,102,196,108);rect(94,40,100,150);rect(156,44,162,150);
- rect(94,8,100,44);
+ rect(94,1,100,44); /* v81 vägen ända till kanten */
  rect(30,172,60,178);rect(56,140,62,178);
  for(let y=2;y<N-2;y++){const cx=131+Math.round(Math.sin(y/17)*4);
   for(let x=cx-3;x<=cx+3;x++)M[y*N+x]=3}
@@ -12138,31 +12138,57 @@ setInterval(()=>{
 /* zongränser: Älvudden <-> vägen <-> Norrhamn, till fots eller jeep */
 let sl37CrossCd=0;
 function sl37Cross(to,x,y,ang,note){
+ /* v81 sömlöst: sidoläge, riktning och fart behålls exakt,
+    ingen laddning/teleport-känsla — grannzonen förinladdas */
  const inJeep=typeof slInJeep!=='undefined'&&slInJeep>=0;
  const j=inJeep?SL2.jeeps[slInJeep]:null;
+ const keepA=j?j.a:null,keepV=(typeof slJeepV!=='undefined')?slJeepV:0;
  travel(to,{x:x*T,y:y*T});
- if(j){j.z=to;j.x=x*T;j.y=y*T;j.a=ang;P.x=j.x;P.y=j.y;
-  saveSL() /* farten behålls som den var över gränsen */}
- sl37CrossCd=Date.now()+2500;
+ if(j){j.z=to;j.x=x*T;j.y=y*T;if(keepA!=null)j.a=keepA;
+  P.x=j.x;P.y=j.y;
+  try{slJeepV=keepV}catch(e){}
+  saveSL()}
+ sl37CrossCd=Date.now()+1200;
  if(note)msg(note);
 }
+/* v81: förinladda grannzonen nära gränsen så övergången aldrig
+   hackar; bara omgivningen strömmas som förut (chunk-urval) */
+let sl81Pre='';
+setInterval(()=>{
+ try{
+  if(!hero||!P||P.dead>0||!Z)return;
+  if(!document.body.classList.contains('playing'))return;
+  const ty=P.y/T;let want='';
+  if(Z.z==='lindbyn'&&ty<40)want='vagen';
+  else if(Z.z==='vagen'&&ty<40)want='norrhamn';
+  else if(Z.z==='vagen'&&ty>170)want='lindbyn';
+  else if(Z.z==='norrhamn'&&ty>620)want='vagen';
+  if(want&&want!==sl81Pre){sl81Pre=want;
+   try{getZone(want)}catch(e){}}
+  if(!want)sl81Pre='';
+ }catch(e){}
+},500);
 setInterval(()=>{
  try{
   if(!hero||!P||P.dead>0||!Z||Date.now()<sl37CrossCd)return;
   if(!document.body.classList.contains('playing'))return;
   const tx=P.x/T,ty=P.y/T;
-  if(Z.z==='lindbyn'&&ty<11&&tx>90&&tx<104)
-   sl37Cross('vagen',105.5,196.5,-Math.PI/2,
-    'Vägen mot Norrhamn. Skog, enstaka hus — och zombies längs vägen.');
-  else if(Z.z==='vagen'&&ty>202)
-   sl37Cross('lindbyn',97.5,14.5,Math.PI/2,'Älvudden igen.');
-  else if(Z.z==='vagen'&&ty<11)
-   sl37Cross('norrhamn',330.5,646.5,-Math.PI/2,
-    'Norrhamn. Staden är öppen — och livsfarlig. Kolonin vid torget är enda säkra platsen.');
-  else if(Z.z==='norrhamn'&&ty>652&&tx>314&&tx<346)
-   sl37Cross('vagen',105.5,14.5,Math.PI/2,'Vägen tillbaka mot Älvudden.');
+  /* kantkontinuerligt: avståndet till kanten och sidoläget på
+     vägen följer med över, så man kör/går rakt över gränsen */
+  if(Z.z==='lindbyn'&&ty<9&&tx>90&&tx<105)
+   sl37Cross('vagen',105.5+(tx-97.5),199+ty,-Math.PI/2,
+    'Skogsvägen mot Norrhamn — följ skyltarna.');
+  else if(Z.z==='vagen'&&ty>207&&tx>94&&tx<117)
+   sl37Cross('lindbyn',97.5+(tx-105.5),ty-199,Math.PI/2,
+    'Älvudden.');
+  else if(Z.z==='vagen'&&ty<9&&tx>94&&tx<117)
+   sl37Cross('norrhamn',330.5+(tx-105.5),647+ty,-Math.PI/2,
+    'Norrhamn. Kolonin vid torget är enda säkra platsen.');
+  else if(Z.z==='norrhamn'&&ty>656&&tx>314&&tx<347)
+   sl37Cross('vagen',105.5+(tx-330.5),665-ty,Math.PI/2,
+    'Skogsvägen mot Älvudden.');
  }catch(e){}
-},300);
+},120);
 window.SL37={lootFor:i=>LOOT.filter(l=>l.z==='lindhus:'+i).map(l=>l.k+':'+(l.w||'')),houses:()=>HOUSES.length,nh:()=>SL37_NH_HOUSES.length,
  firstNH:SL37_FIRST_NH,cross:sl37Cross,
  chunk:()=>({key:sl37ChunkKey,
@@ -17413,6 +17439,156 @@ window.SL79={open:open79,close:close79,put:put79,take:take79,
  order:()=>order79(),accept:accept79,deliver:deliver79,
  near:nearJeep79,canTake:idx=>canTake79(SL2.jeeps[idx]),
  cap:{v:CAPV,kg:CAPKG}};
+})();
+
+
+/* ===== v81 · ZONER SAMMANKOPPLADE + SKYLTAR + GATUNAMN
+   (Robin valde 1+3 2026-12-28, plus gatunamn)
+   1 Sömlös gräns Älvudden-skogsväg-Norrhamn: kantkontinuerlig
+     övergång ovan (sidoläge/fart/riktning behålls, grannzonen
+     förinladdas, ingen laddning/teleport).
+   3 Skyltar med avstånd längs vägen + gatunamnsskyltar i
+     korsningar, gatunamn på minimapen och i uppdragsraden.
+   Svenska namn. Bara omgivningen ritas (vis-urval). ===== */
+(function(){
+'use strict';
+/* gatunamn: [läge, namn] vertikala (x) och horisontella (y) */
+const STREETS={
+ lindbyn:{v:[[97.5,'Norrvägen'],[159,'Hamnvägen'],[59,'Björkvägen']],
+  h:[[105,'Älvvägen'],[84,'Centrumgatan'],[132,'Skolvägen'],
+     [175,'Skogsbrynsvägen']]},
+ vagen:{v:[[105.5,'Skogsvägen']],h:[]},
+ norrhamn:{v:[[76,'Hamngatan'],[136,'Västra allén'],[196,'Kyrkogatan'],
+   [256,'Skolgatan'],[316,'Torgallén'],[330.5,'Storgatan'],[416.5,'Kolonigatan'],
+   [436,'Sjukhusgatan'],[496,'Östra allén'],[556,'Industrigatan'],
+   [616,'Ringvägen']],
+  h:[[76,'Norra allén'],[136,'Apoteksgatan'],[196,'Polisgatan'],
+   [256,'Marknadsgatan'],[316,'Torggatan'],[366,'Portgatan'],
+   [436,'Hamnallén'],[496,'Verkstadsgatan'],[556,'Södra allén'],
+   [616,'Sydgatan']]}};
+function streetAt(z,tx,ty){
+ const S=STREETS[z];if(!S)return null;
+ let best=null,bd=1e9;
+ for(const [x,n] of S.v){const d=Math.abs(tx-x);
+  if(d<bd){bd=d;best={n,dir:'v',at:x}}}
+ for(const [y,n] of S.h){const d=Math.abs(ty-y);
+  if(d<bd){bd=d;best={n,dir:'h',at:y}}}
+ return bd<=16?best:null;
+}
+function crossAt(z,tx,ty){
+ const S=STREETS[z];if(!S)return null;
+ let bv=null,bh=null,bd=1e9,be=1e9;
+ for(const [x,n] of S.v){const d=Math.abs(tx-x);
+  if(d<bd){bd=d;bv=n}}
+ for(const [y,n] of S.h){const d=Math.abs(ty-y);
+  if(d<be){be=d;bh=n}}
+ return (bv&&bh&&bd<=14&&be<=14)?bv+' / '+bh:null;
+}
+/* skyltar: [zon,x,y,rader] i rutor, vid vägkanten */
+const SIGNS=[
+ ['lindbyn',102,16,['Norrhamn 2,5 km ↑','Kolonin 3 km ↑']],
+ ['lindbyn',102,44,['Norrvägen','Centrum ↓']],
+ ['lindbyn',102,100,['Älvvägen / Norrvägen']],
+ ['lindbyn',164,100,['Hamnvägen / Älvvägen']],
+ ['lindbyn',102,140,['Skolvägen']],
+ ['vagen',112,196,['Älvudden 0,5 km ↓','Norrhamn 2 km ↑']],
+ ['vagen',112,120,['Norrhamn 1,2 km ↑','Älvudden 1,3 km ↓']],
+ ['vagen',112,60,['Bensinmacken →','Norrhamn 0,8 km ↑']],
+ ['vagen',112,16,['Norrhamn 0,3 km ↑','Kolonin 1,5 km ↑']],
+ ['norrhamn',338,648,['Älvudden 2,5 km ↓','Kolonin 1,2 km ↑']],
+ ['norrhamn',322,600,['Storgatan','Kolonin ↑']],
+ ['norrhamn',322,380,['Portgatan','Koloniporten →']],
+ ['norrhamn',382,380,['Kolonigatan / Portgatan']],
+ ['norrhamn',322,322,['Storgatan / Torggatan','Stortorget']],
+ ['norrhamn',442,322,['Sjukhusgatan','Sjukhuset ↑']],
+ ['norrhamn',82,322,['Hamngatan','Hamnen ←']],
+ ['norrhamn',202,202,['Kyrkogatan / Polisgatan']],
+ ['norrhamn',442,442,['Sjukhusgatan / Hamnallén']]];
+function drawSign(x,y,lines){
+ g.save();
+ g.fillStyle='rgba(0,0,0,.35)';
+ g.beginPath();g.ellipse(x,y+3,16,5,0,0,7);g.fill();
+ g.fillStyle='#5a4632';g.fillRect(x-2.5,y-34,5,38);
+ const w=Math.max(...lines.map(t=>t.length))*7.4+18;
+ const h=lines.length*17+10;
+ g.shadowColor='rgba(190,255,210,.55)';g.shadowBlur=14;g.fillStyle='#256b45';g.strokeStyle='#eef6ea';g.lineWidth=2.5;
+ g.beginPath();g.roundRect(x-w/2,y-34-h,w,h,4);g.fill();g.stroke();g.shadowBlur=0;
+ g.fillStyle='#f2f6ee';g.font='800 12.5px system-ui';
+ g.textAlign='center';
+ lines.forEach((t,i)=>g.fillText(t,x,y-34-h+19+i*17));
+ g.restore();
+}
+try{const _ve81=v5Ents;v5Ents=function(ents,vis,tm){ /* over-lager: reflekterande skylt syns i mörker */
+ _ve81.apply(this,arguments);
+ try{
+  if(!Z)return;
+  for(const [z,sx,sy,lines] of SIGNS){
+   if(z!==Z.z)continue;
+   const x=sx*T,y=sy*T;
+   if(!vis({x,y},820))continue;
+   ents.push({y:y+4,d:(()=>()=>drawSign(x,y,lines))()});
+  }
+ }catch(e){}
+}}catch(e){}
+/* gatunamn på minimapen: aktuell gata (+ korsning) nertill,
+   och skyltpunkter längs rutten */
+try{const _mini81=mini;mini=function(){
+ _mini81.apply(this,arguments);
+ try{
+  if(!Z||typeof mc==='undefined'||typeof P==='undefined'||!P)return;
+  const s=208,span=40,k=s/span,tx=P.x/T,ty=P.y/T;
+  const X=t=>(t-tx)*k+s/2,Y=t=>(t-ty)*k+s/2;
+  mc.save();mc.beginPath();mc.rect(0,0,s,s);mc.clip();
+  mc.fillStyle='#ffe9a8';
+  for(const [z,sx,sy] of SIGNS){
+   if(z!==Z.z)continue;
+   const px=X(sx),py=Y(sy);
+   if(px<-4||py<-4||px>s+4||py>s+4)continue;
+   mc.beginPath();mc.arc(px,py,2.6,0,6.29);mc.fill();
+  }
+  const st=streetAt(Z.z,tx,ty),cr=crossAt(Z.z,tx,ty);
+  const label=cr||(st?st.n:null);
+  if(label){
+   mc.font='800 11px system-ui';mc.textAlign='center';
+   const w=mc.measureText(label).width+16;
+   mc.fillStyle='rgba(16,24,18,.78)';
+   mc.beginPath();mc.roundRect(s/2-w/2,20,w,18,9);mc.fill();
+   mc.fillStyle='#eaf4e2';mc.fillText(label,s/2,33);
+  }
+  mc.restore();
+ }catch(e){}
+}}catch(e){}
+/* gatunamn i uppdragsraden: vilken gata målet ligger vid */
+setInterval(()=>{
+ try{
+  const el=document.getElementById('sl78Quest');
+  if(!el||el.style.display==='none'||!el.textContent)return;
+  if(el.textContent.includes('· via '))return;
+  if(typeof SL2==='undefined'||!SL2.quest39||!window.SL39)return;
+  const q=SL39.quests.find(x=>x.id===SL2.quest39.id);
+  if(!q)return;
+  const from=SL39.colonists.find(c=>c.id===q.from);
+  if(!from)return;
+  const p=SL39.pos(from.id);
+  const st=streetAt('norrhamn',p.x/T,p.y/T);
+  if(st)el.textContent+=' · via '+st.n;
+ }catch(e){}
+},200);
+/* reflekterande skyltar ritas efter mörkerlagret */
+try{const _dark81=drawWeather;drawWeather=function(){
+ _dark81.apply(this,arguments);
+ try{
+  if(!Z||typeof camX==='undefined')return;
+  for(const [z,sx,sy,lines] of SIGNS){
+   if(z!==Z.z)continue;
+   const x=sx*T,y=sy*T;
+   if(Math.abs(x-P.x)>820||Math.abs(y-P.y)>620)continue;
+   g.save();g.translate(-camX,-camY);drawSign(x,y,lines);g.restore();
+  }
+ }catch(e){}
+}}catch(e){}
+window.SL81={streetAt,crossAt,signs:()=>SIGNS.length,
+ street:()=>{try{return streetAt(Z.z,P.x/T,P.y/T)}catch(e){return null}}};
 })();
 
 })();
