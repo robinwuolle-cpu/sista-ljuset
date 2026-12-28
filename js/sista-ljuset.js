@@ -14718,6 +14718,58 @@ setInterval(sl57WarnStack,120);
 window.SL57stack=sl57WarnStack;
 
 
+/* ===== v77 · MARKBLOD UNDER BILEN (Robin skärmbild v76) =====
+   ROTORSAK: fläckar/pölar/spår (slStains, blood27, droppar,
+   knockdown-pöl) ritas redan i marklagret v10Under före figurer
+   och fordon, men likpölen + likkroppen (slzDrawCorpse) och det
+   mosade liket med mos/blod (flat57) ritades i drawMobIcons =
+   v10Over, EFTER alla ents. Ett lik/mos under transportern
+   målades därför tvärs över karossen som overlay.
+   FIX: lik, likpöl och mos ritas nu i marklagret under figurer
+   och fordon. Bara flygande blodpartiklar och flygande delar
+   ritas kort över, som förut. Gamla dubbelritningen av lik i
+   sl29GroundBlood tas bort (samma lik ritades två gånger). */
+(function(){
+ let ground77=false;
+ try{const _dc77=slzDrawCorpse;slzDrawCorpse=function(c,now){
+  if(!ground77)return; /* over-lagret: aldrig markblod över bil/figurer */
+  return _dc77.apply(this,arguments)}}catch(e){}
+ function flat77(c,now){
+  const age=(now-c.t0)/1000;
+  const fade=age>9?Math.max(0,1-(age-9)/3):1;
+  if(fade<=0)return;
+  g.save();g.globalAlpha=fade;
+  g.fillStyle='rgba(70,4,10,.72)';g.beginPath();
+  g.ellipse(c.x,c.y+5,44,15,c.ang||0,0,7);g.fill();
+  g.fillStyle='rgba(96,6,14,.6)';g.beginPath();
+  g.ellipse(c.x+Math.cos(c.ang||0)*30,c.y+Math.sin(c.ang||0)*30+5,26,10,c.ang||0,0,7);g.fill();
+  g.translate(c.x,c.y);g.rotate((c.ang||0)+Math.PI/2);
+  g.scale(1.15,.16);
+  const idx=((9-Math.round((c.f||0)/(Math.PI/9)))%18+18)%18;
+  try{g.drawImage(slzZombieSprite(c.slVar||'vanlig_man',idx,2,false),-72,-122)}catch(e){}
+  g.restore();
+ }
+ /* gamla likritningen i marklagret av: liken ritas en gång, här */
+ try{const _gb77=sl29GroundBlood;sl29GroundBlood=function(){
+  const saved=slCorpses.slice();slCorpses.length=0;
+  try{_gb77.apply(this,arguments)}finally{
+   for(const c of saved)slCorpses.push(c)}
+  try{
+   const now=Date.now();ground77=true;
+   for(const c of slCorpses){
+    if(c.flat57)flat77(c,now);else slzDrawCorpse(c,now)}
+  }catch(e){}finally{ground77=false}
+ }}catch(e){}
+ /* moset i over-lagret av: flat57-flaggan göms under drawMobIcons */
+ try{const _dmi77=drawMobIcons;drawMobIcons=function(){
+  const flats=[];
+  try{for(const c of slCorpses)if(c.flat57){flats.push(c);c.flat57=0}}catch(e){}
+  let r;try{r=_dmi77.apply(this,arguments)}finally{
+   for(const c of flats)c.flat57=1}
+  return r}}catch(e){}
+ window.SL77={groundBloodUnderVehicle:true,
+  corpses:()=>slCorpses.length};
+})();
 })();
 
 /* v42 (Robin bugg 2026-12-27: "Jag kan inte skapa en ny karaktör"):

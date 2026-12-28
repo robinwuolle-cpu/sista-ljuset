@@ -1,4 +1,17 @@
+## v77 — Markblod under bilen (2026-12-28)
+Robin skärmbild v76: blod på marken låg som overlay över transportern.
+Rotorsak: fläckar/pölar/spår ritades redan i marklagret, men likpölen +
+likkroppen och det mosade liket med mos/blod ritades i over-lagret
+(drawMobIcons) efter alla figurer/fordon — ett lik under bilen målades
+tvärs över karossen. Nu ritas lik, likpöl och mos i marklagret under
+figurer och fordon; bara flygande blodpartiklar/delar ritas kort över.
+Gamla dubbelritningen av lik i marklagret borttagen.
+Testat headless mobil 844x390: zombie vid bilen, lik + mos + fläckar
+exakt under transportern, karossen ren, blodet syns vid kanter/hjul,
+inga pageerrors.
+
 ## v76 — 2026-12-28 (Muse/Baxter) · TRANSPORTER CIRKELKÖRNING, EXAKT VINKEL
+
 - Robin: kör bilen i cirkel så ser du vad jag menar. Körde verkligen transportern i cirkel (tangentbord W+D, mobil 844x390) och ren cirkelbana 48 frames före/efter.
 - Syntes i cirkel: crossfade mellan 32 sprites gav spöken/dubbla fönsterkonturer, skärmrotation mot .82-projicerad geometri fick nos/bak att vobbla och längden pulsera, taket dominerade som låda i sidovy, hjulens slitbana försvann i front/bakvy.
 - Fix: karossen ritas vektoriellt i EXAKT vinkel varje frame (slJeepBody), ingen crossfade, inga vinkelbyten, kontinuerlig rotation. Tak smalare (±13) + takrännor, vindruta smalare, färre takräfflor, bredare synlig slitbana/fälg.
