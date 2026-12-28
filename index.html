@@ -698,8 +698,16 @@ body #mvLogin{background-image:linear-gradient(180deg,rgba(5,3,4,.02) 0%,rgba(5,
 #start:not(.mk){background-color:#0b0606;background-image:linear-gradient(180deg,rgba(11,6,6,0) 0%,rgba(11,6,6,0) 34%,rgba(11,6,6,.88) 52%,#0b0606 64%),var(--sl-poster);background-size:cover,100% auto;background-position:center,center top;background-repeat:no-repeat}
 body #mvLogin{background-color:#0b0606;background-image:linear-gradient(180deg,rgba(11,6,6,0) 0%,rgba(11,6,6,0) 34%,rgba(11,6,6,.88) 54%,#0b0606 68%),var(--sl-poster);background-size:cover,100% auto;background-position:center,center top;background-repeat:no-repeat}
 @media (orientation:landscape) and (max-height:600px){
- #start:not(.mk){background-image:linear-gradient(90deg,rgba(11,6,6,0) 0%,rgba(11,6,6,0) 23%,rgba(11,6,6,.94) 33%,#0b0606 40%),var(--sl-poster);background-size:cover,auto 100%;background-position:center,left top}
- body #mvLogin{background-image:linear-gradient(90deg,rgba(11,6,6,0) 0%,rgba(11,6,6,0) 23%,rgba(11,6,6,.94) 33%,#0b0606 40%),var(--sl-poster);background-size:cover,auto 100%;background-position:center,left top}
+ /* v91: masken foljer affischens egen 2:3-yta, inte skarmens bredd.
+    Darfor ar sista pixeln helt transparent i alla liggande format. */
+ #start:not(.mk),body #mvLogin{background-image:none;isolation:isolate}
+ #start:not(.mk)::before,body #mvLogin::before{
+   content:"";position:absolute;top:0;left:0;height:100%;width:auto;aspect-ratio:2/3;
+   background:var(--sl-poster) left top/100% 100% no-repeat;
+   -webkit-mask-image:linear-gradient(to right,#000 55%,rgba(0,0,0,.78) 70%,rgba(0,0,0,.30) 88%,transparent 100%);
+   mask-image:linear-gradient(to right,#000 55%,rgba(0,0,0,.78) 70%,rgba(0,0,0,.30) 88%,transparent 100%);
+   pointer-events:none;z-index:-1
+ }
  /* Spela under karaktarerna pa den morka ytan, inte over affischen */
  #start:not(.mk) .gateW{grid-column:2;grid-row:5;width:100%;height:60px;margin:2px 0 0}
  .gateW #bPlayMain{bottom:0;width:100%;min-height:56px;font-size:23px}
@@ -720,7 +728,7 @@ body #mvLogin{background-color:#0b0606;background-image:linear-gradient(180deg,r
  #start:not(.mk) #lgVer{grid-row:6}
 }
 </style>
-<script src="js/poster.js?v=90"></script>
+<script src="js/poster.js?v=91"></script>
 </head>
 <body>
 <canvas id="cv" aria-label="Spelvärlden"></canvas>
@@ -844,46 +852,46 @@ body #mvLogin{background-color:#0b0606;background-image:linear-gradient(180deg,r
 <form id="chat" hidden><div class="crow"><select id="chSel" aria-label="Kanal"><option value="a">Allmän</option><option value="h">Handel</option><option value="p">Grupp</option><option value="g">Klan</option><option value="w">Viska</option><option value="n">Nära</option></select><input id="chatIn" maxlength="120" placeholder="Skriv…" enterkeyhint="send"><button type="submit" class="btn gold" aria-label="Skicka">Skicka</button><button type="button" class="x" id="chClose" aria-label="Stäng chatten">✕</button></div>
 <div class="crow" id="emoRow"><button type="button" class="btn" data-e="dans">Dansa</button><button type="button" class="btn" data-e="vinka">Vinka</button><button type="button" class="btn" data-e="sitt">Sitt</button><button type="button" class="btn" data-e="skratta">Skratta</button><button type="button" class="btn" data-e="buga">Buga</button></div></form>
 
-<script src="firebase-config.js?v=90"></script>
-<script src="firebase-bridge.js?v=90"></script>
-<script src="js/1-grund.js?v=90"></script>
-<script src="js/pool.js?v=90"></script>
-<script src="js/spatial.js?v=90"></script>
-<script src="js/partiklar.js?v=90"></script>
-<script src="js/kamera.js?v=90"></script>
-<script src="js/2-regler.js?v=90"></script>
-<script src="js/itemikoner.js?v=90"></script>
-<script src="js/3-strid.js?v=90"></script>
-<script src="js/4-system.js?v=90"></script>
-<script src="js/hero360.js?v=90"></script>
-<script src="js/5-grafik.js?v=90"></script>
-<script src="js/6-v5.js?v=90"></script>
-<script src="js/7-v6.js?v=90"></script>
-<script src="js/8-v7-v9.js?v=90"></script>
-<script src="js/9-v10.js?v=90"></script>
-<script src="js/spell-motion.js?v=90"></script>
-<script src="js/10-v11.js?v=90"></script>
-<script src="js/11-start.js?v=90"></script>
-<script src="js/boss-anim.js?v=90"></script>
-<script src="js/provning.js?v=90"></script>
-<script src="js/duel.js?v=90"></script>
-<script src="js/skill-aim.js?v=90"></script>
-<script src="js/combat-effects.js?v=90"></script>
-<script src="js/12-hudfit.js?v=90"></script>
-<script src="js/demoner.js?v=90"></script>
-<script src="js/nilriket.js?v=90"></script>
-<script src="js/peer-spells.js?v=90"></script>
-<script src="js/party-frames.js?v=90"></script>
-<script src="js/ui-fantasy.js?v=90"></script>
-<script src="js/buildknapp.js?v=90"></script>
-<script src="js/startflode.js?v=90"></script>
-<script src="js/baneditor.js?v=90"></script>
-<script src="js/vagn.js?v=90"></script>
-<script src="js/nyar.js?v=90"></script>
-<script src="js/julfestival.js?v=90"></script>
-<script src="js/slagfalt.js?v=90"></script>
-<script src="js/ultimates.js?v=90"></script>
+<script src="firebase-config.js?v=91"></script>
+<script src="firebase-bridge.js?v=91"></script>
+<script src="js/1-grund.js?v=91"></script>
+<script src="js/pool.js?v=91"></script>
+<script src="js/spatial.js?v=91"></script>
+<script src="js/partiklar.js?v=91"></script>
+<script src="js/kamera.js?v=91"></script>
+<script src="js/2-regler.js?v=91"></script>
+<script src="js/itemikoner.js?v=91"></script>
+<script src="js/3-strid.js?v=91"></script>
+<script src="js/4-system.js?v=91"></script>
+<script src="js/hero360.js?v=91"></script>
+<script src="js/5-grafik.js?v=91"></script>
+<script src="js/6-v5.js?v=91"></script>
+<script src="js/7-v6.js?v=91"></script>
+<script src="js/8-v7-v9.js?v=91"></script>
+<script src="js/9-v10.js?v=91"></script>
+<script src="js/spell-motion.js?v=91"></script>
+<script src="js/10-v11.js?v=91"></script>
+<script src="js/11-start.js?v=91"></script>
+<script src="js/boss-anim.js?v=91"></script>
+<script src="js/provning.js?v=91"></script>
+<script src="js/duel.js?v=91"></script>
+<script src="js/skill-aim.js?v=91"></script>
+<script src="js/combat-effects.js?v=91"></script>
+<script src="js/12-hudfit.js?v=91"></script>
+<script src="js/demoner.js?v=91"></script>
+<script src="js/nilriket.js?v=91"></script>
+<script src="js/peer-spells.js?v=91"></script>
+<script src="js/party-frames.js?v=91"></script>
+<script src="js/ui-fantasy.js?v=91"></script>
+<script src="js/buildknapp.js?v=91"></script>
+<script src="js/startflode.js?v=91"></script>
+<script src="js/baneditor.js?v=91"></script>
+<script src="js/vagn.js?v=91"></script>
+<script src="js/nyar.js?v=91"></script>
+<script src="js/julfestival.js?v=91"></script>
+<script src="js/slagfalt.js?v=91"></script>
+<script src="js/ultimates.js?v=91"></script>
 
 
-<script src="js/sista-ljuset.js?v=90"></script></body>
+<script src="js/sista-ljuset.js?v=91"></script></body>
 </html>

@@ -1,3 +1,7 @@
+## v91 · 2026-12-28 · ChatGPT
+- Startskärmen och inloggningen i landskap: affischen tonar mjukt ut från 55 % av sin egen bredd till helt transparent vid högerkanten. Masken följer affischens 2:3-format i stället för skärmens bredd, så ingen skarp kant uppstår på breda mobiler. Karaktärsbox, Spela-knapp, porträttläge och affischens proportioner är oförändrade.
+- Filer: index.html (CSS, ?v=91), js/10-v11.js (BUILD 91), version.json, LOGG.md.
+
 ## v90 · 2026-12-28 · Muse
 - Startskarmen ren (Robin bild v89 landskap: "Dar ser den lite marklig ut"): v89 ritade affischen tva ganger (hel lager + morkad cover-backdrop) sa en dubbel/beskuren kant syntes mitt i bilden och Spela-knappen lag stor over affischen. Nu EN affisch: landskap som vansterpanel i hela hojden med mjuk gradient-overgang till solid mork yta dar karaktarerna ligger, Spela-knappen flyttad under karaktarerna pa den morka ytan, undertexten dold i landskap. Portratt: affischen upptill som tonar ut i solid mork yta. Inloggningen samma enda affisch. Ingen andra bild, ingen dubbelkant.
 - Filer: index.html (v90-CSS, ?v=90), js/10-v11.js (BUILD 90), version.json, LOGG.md.

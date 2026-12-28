@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 90,
- "version": 90,
- "label": "Startskarmen ren",
- "note": "En affisch utan dubbelkant, Spela under karaktarerna pa mork yta i landskap"
+ "v": 91,
+ "version": 91,
+ "label": "Mjuk affischövertoning",
+ "note": "Affischen tonar ut mot karaktärsboxen i landskap utan skarp kant."
 }
