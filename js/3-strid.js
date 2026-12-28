@@ -1,7 +1,7 @@
 /* Mörkervalv · 3-strid */
 /* =================== combat =================== */
 function targets(){return Z.z==='raid'?(BM.dead?mobs:[BM,...mobs]):mobs}
-const enemyPeer=q=>q.z===Z.z&&!q.dead&&((P.duel&&P.duel.with===q.id)||gwOn(q)||laEnemy(q)||(pvpOn()&&q.pv&&(inArena(P.x,P.y)||arenaZone()||(Z.z==='bg'?bgEnemy(q):(Z.z==='lindbyn'||String(Z.z).startsWith('lindhus:')||q.fa!==FA(hero.race))))));
+const enemyPeer=q=>q.z===Z.z&&!q.dead&&(((q.lk&&q.lk.slInf>0))||(P.duel&&P.duel.with===q.id) /* v87 Sista Ljuset: infekterad får skjutas som försiktighet, även lagkamrat/i kolonin */||gwOn(q)||laEnemy(q)||(pvpOn()&&q.pv&&(inArena(P.x,P.y)||arenaZone()||(Z.z==='bg'?bgEnemy(q):(Z.z==='lindbyn'||String(Z.z).startsWith('lindhus:')||q.fa!==FA(hero.race))))));
 const pvpTargets=()=>[...peers.values()].filter(enemyPeer);
 function nearest(range){return closestHostile(range)}
 function closestHostile(range){let b=null,bd=range;for(const m of sphMobs(P.x,P.y,range)){if(m.dead||m.stealth)continue;const d=Math.hypot(m.x-P.x,m.y-P.y)-m.r;if(d<bd&&losClear(P.x,P.y,m.x,m.y)){bd=d;b=m}}

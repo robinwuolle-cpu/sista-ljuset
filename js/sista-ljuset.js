@@ -424,7 +424,7 @@ function slUse(k){
  const info={food:['Hunger',SL2.hunger,'mat'],water:['Törst',SL2.thirst,'vatten'],med:['Infektion',SL2.inf,'medicin']}[k];
  if(k==='food'&&SL2.food>0){SL2.food--;SL2.hunger=Math.min(100,SL2.hunger+38);msg('Du äter. Hunger '+Math.round(SL2.hunger)+'% · mat kvar '+SL2.food)}
  else if(k==='water'&&SL2.water>0){SL2.water--;SL2.thirst=Math.min(100,SL2.thirst+42);msg('Du dricker. Törst '+Math.round(SL2.thirst)+'% · vatten kvar '+SL2.water)}
- else if(k==='med'&&SL2.med>0){SL2.med--;SL2.inf=Math.max(0,SL2.inf-55);msg('Medicin tagen. Infektion '+Math.round(SL2.inf)+'% · medicin kvar '+SL2.med)}
+ else if(k==='med'&&SL2.med>0){if(SL2.inf<=0){msg('Du är inte infekterad — spara medicinen. Den botar inte, den bromsar bara.')}else{SL2.med--;SL2.infSlowUntil=Date.now()+180000;msg('💊 Medicin tagen — infektionen bromsas i 3 min men botas aldrig. '+Math.round(SL2.inf)+'% · medicin kvar '+SL2.med)}}
  else msg(info[0]+' '+Math.round(info[1])+'% · ingen '+info[2]+' i väskan — loota mataffären, apoteket och älven.');
  saveSL();drawHUD();
 }
@@ -506,10 +506,10 @@ setInterval(()=>{
   document.title='Sista Ljuset';
   const walk=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
   let n;while(n=walk.nextNode()){
-   if(n.nodeValue&&/Mörkervalv|Lindbyn|Kronstad|kolonin|Kolonin|Demoninvasion|Molntopparna/.test(n.nodeValue))
+   if(n.nodeValue&&/Mörkervalv|Lindbyn|Kronstad|Demoninvasion|Molntopparna/.test(n.nodeValue))
     n.nodeValue=n.nodeValue.replace(/MÖRKERVALV/g,'SISTA LJUSET').replace(/Mörkervalv/g,'Sista Ljuset')
      .replace(/Lindbyn/g,'Älvudden').replace(/Kronstad/g,'Älvudden')
-     .replace(/kolonin/g,'Älvudden').replace(/Kolonin/g,'Älvudden')
+     /* v87: kolonin är riktig plats nu, ersätts inte */
      .replace(/Demoninvasion[^.]*/g,'').replace(/Molntopparna/g,'Älvudden');
   }
   const lt=document.querySelector('.lgTitle');
@@ -526,8 +526,8 @@ setInterval(()=>{
    if(!hudEl)drawHUD();
    if(inHouse()>=0&&inHouse()===SL2.baseHouse&&!SL2.baseLocked&&Z.camps)Z.camps.length=0;
    SL2.hunger=Math.max(0,SL2.hunger-.04);SL2.thirst=Math.max(0,SL2.thirst-.07); /* törst fortare än hunger */
-   if(SL2.inf>0)SL2.inf=Math.min(100,SL2.inf+.05); /* infektion stiger själv ~3%/min, medicin -55 */
-   if(SL2.inf>=100){P.hp=0;msg('☣ Infektionen nådde 100% — du dog. Medicin (antibiotika) hade räddat dig.');die(false)}
+   if(SL2.inf>0)SL2.inf=Math.min(100,SL2.inf+.05*((SL2.infSlowUntil||0)>Date.now()?.15:1)); /* v87: ~3%/min, medicin bromsar till ~0,45%/min i 3 min, botar aldrig */
+   if(SL2.inf>=100){P.hp=0;msg('☣ Infektionen nådde 100% — du förvandlas. Det finns inget botemedel.');die(false)}
    else if((SL2.hunger<=0||SL2.thirst<=0)&&tick%4===0){
      P.hp-=1.2;if(P.hp<=0){P.hp=0;die(false)}
      if(tick%20===0)msg(SL2.inf>=100?'Infektionen tar dig — medicin nu!':'Du svälter/törstar — ät och drick!');
@@ -805,7 +805,7 @@ setInterval(()=>{
    slGrabT=0;slGrabCd=now+4500;if(grabEl)grabEl.hidden=true;
    SL2.inf=Math.min(100,SL2.inf+18);
    slBiting=1;window.SLbiting=1;try{hurtP(6,false)}catch(e){}slBiting=0;
-   msg('Zombie-bett! Infektion '+Math.round(SL2.inf)+'% — grön silhuett, ta medicin.');
+   msg('☣ Zombie-bett! Infektion '+Math.round(SL2.inf)+'% — inget botemedel, medicin bromsar bara. Vid 100% förvandlas du.');
    try{snd('hurt')}catch(e){}
    for(const m of near){const a=Math.atan2(m.y-P.y,m.x-P.x);
     slStagger(m,a,190)} /* v32: knuff = hastighet, inte snap */
@@ -2403,7 +2403,7 @@ window.SLCorpses=slCorpses;window.SLStains=slStains;window.SLBlood=slBlood;
 const SLITEMS={
  food:{n:'Mat',icon:'🍗',use:'Ät',d:'Mättar hunger'},
  water:{n:'Vattenflaska',icon:'🧴',use:'Drick',d:'Släcker törst'},
- med:{n:'Medicinburk',icon:'💊',use:'Ta medicin',d:'Antibiotika mot INFEKTION — hjälper inte mot blödning'},
+ med:{n:'Medicinburk',icon:'💊',use:'Ta medicin',d:'Bromsar INFEKTIONEN i 3 min — botar aldrig. Hjälper inte mot blödning'},
  bandage:{n:'Bandage',icon:'🩹',use:'Bandagera',d:'Stoppar BLÖDNING från rivsår — hjälper inte mot infektion'},
  fuel:{n:'Bensindunk',icon:'⛽',use:'Fyll bensin',d:'Fyll jeepen vid bilen'},
  ammo:{n:'Ammunition',icon:'🔸',use:'',d:'Till pistol, hagelgevär och gevär'},
@@ -3824,7 +3824,7 @@ setInterval(()=>{
    SL2.inf=Math.min(100,SL2.inf+10);
    slBiting=1;window.SLbiting=1;try{hurtP(7,false)}catch(e){}slBiting=0;
    msg('Klusterbett! Flera munnar — infektion '+Math.round(SL2.inf)
-    +'% och extra skada. Ta medicin!');
+    +'% och extra skada. Inget botemedel — medicin bromsar bara!');
    saveSL();drawHUD();
   }
   slzLastInf=SL2.inf;
@@ -4420,9 +4420,9 @@ function slSurvivalState(){
  else if(t<30)warn.push('💧 '+Math.round(t)+'% · Drick snart');
  if(inf>0){
   const mins=Math.max(0,Math.round((100-inf)/3));
-  if(inf>=85)warn.push('☣ '+Math.round(inf)+'% · ~'+mins+' min · MEDICIN NU');
-  else if(inf>=55)warn.push('☣ '+Math.round(inf)+'% · ~'+mins+' min · Ta medicin');
-  else if(inf>=25)warn.push('☣ '+Math.round(inf)+'% · ~'+mins+' min · Ta medicin');
+  if(inf>=85)warn.push('☣ '+Math.round(inf)+'% · ~'+mins+' min · FÖRVANDLING NÄRA');
+  else if(inf>=25)warn.push('☣ '+Math.round(inf)+'% · ~'+mins+' min · inget botemedel');
+  else warn.push('☣ '+Math.round(inf)+'% · ~'+mins+' min · inget botemedel');
  }
  return warn;
 }
@@ -4473,9 +4473,8 @@ try{const _fa18=findAct;findAct=function(){
     SL2.water=(SL2.water||0)+1;
     let extra='';
     if(Math.random()<.18){           /* orenat vatten: liten infektionsrisk */
-     const add=4+Math.random()*5;
-     SL2.inf=Math.min(100,SL2.inf+add);
-     extra=' Magen protesterar — orenat vatten, infektion +'+Math.round(add)+'% (nu '+Math.round(SL2.inf)+'%).';
+     P.hp=Math.max(1,P.hp-4);
+     extra=' Magen protesterar — orenat vatten, -4 liv. (Infektion får man bara av bett.)';
     }
     msg('Du dricker ur älven och fyller flaskan. Törst '+Math.round(SL2.thirst)
      +'% · vatten i väskan '+SL2.water+'.'+extra);
@@ -6448,8 +6447,9 @@ function sl25ProtectMsg(t){
 }
 try{const _pvp25=pvpHit;pvpHit=function(q,d,deb){
  try{
+  if(q&&q.lk&&q.lk.slInf>0){/* v87: infekterad = försiktighetsmål, även lagkamrat */return _pvp25.apply(this,arguments)}
   if(q&&q.lk&&sl25Code&&q.lk.slTeam===sl25Code){
-   sl25ProtectMsg('👥 Det är din lagkamrat — ni skadar inte varandra.');
+   sl25ProtectMsg('👥 Det är din lagkamrat — ni skadar inte varandra. (Infekterad lagkamrat får skjutas som försiktighet.)');
    return}
   if(q&&q.lk&&q.lk.slInBase&&!raidOpen()){
    sl25ProtectMsg('🛡️ Basen är skyddad utanför plundringstid '+
@@ -6461,8 +6461,9 @@ try{const _hp25=hurtP;hurtP=function(d,pvp,src,dot){
  try{
   if(pvp&&!dot){
    const q=src&&typeof peers!=='undefined'?peers.get(src):null;
-   if(q&&q.lk&&sl25Code&&q.lk.slTeam===sl25Code)return false;
-   if(SL2.baseHouse>=0&&inHouse()===SL2.baseHouse&&!raidOpen()){
+   if(SL2.inf>0){/* v87: infekterad får skjutas som försiktighet, även av laget/i basen */}
+   else if(q&&q.lk&&sl25Code&&q.lk.slTeam===sl25Code)return false;
+   else if(SL2.baseHouse>=0&&inHouse()===SL2.baseHouse&&!raidOpen()){
     sl25ProtectMsg('🛡️ Din bas är skyddad utanför plundringstid '+
      '(20:00–22:30) — ingen skada här inne.');
     return false}
@@ -7300,18 +7301,16 @@ try{const _ui26=slUseItem;slUseItem=function(k){
    else if(k==='mushroom'){SL2.mushroom--;
     const knows=(SL2.skills.mat||0)>=3;
     if(!knows&&Math.random()<.4){
-     const add=5+Math.random()*6;SL2.inf=Math.min(100,SL2.inf+add);
-     msg('🍄 Fel svamp! Magen protesterar, infektion +'+Math.round(add)
-      +'% (nu '+Math.round(SL2.inf)+'%). Matlagningskunskap 3+ känner igen dem.');
+     P.hp=Math.max(1,P.hp-6);
+     msg('🍄 Fel svamp! Magen protesterar, -6 liv. Matlagningskunskap 3+ känner igen dem.');
     }else{SL2.hunger=Math.min(100,SL2.hunger+22);
      msg('🍄 Svamp — hunger '+Math.round(SL2.hunger)+'%'
       +(knows?' · du känner igen ätbara svampar.':''))}}
    else if(k==='fish'||k==='rawFood'){SL2[k]--;
     SL2.hunger=Math.min(100,SL2.hunger+24);
     let extra='';
-    if(Math.random()<.3){const add=4+Math.random()*5;
-     SL2.inf=Math.min(100,SL2.inf+add);
-     extra=' Rått var riskabelt — infektion +'+Math.round(add)+'%. Laga vid eld nästa gång.'}
+    if(Math.random()<.3){P.hp=Math.max(1,P.hp-4);
+     extra=' Rått var riskabelt — magen protesterar, -4 liv. Laga vid eld nästa gång.'}
     msg((k==='fish'?'🐟 Rå fisk':'🥩 Rå mat')+' — hunger '
      +Math.round(SL2.hunger)+'%'+extra)}
    else if(k==='safeWater'){SL2.safeWater--;
@@ -7321,9 +7320,8 @@ try{const _ui26=slUseItem;slUseItem=function(k){
    else if(k==='rawWater'){SL2.rawWater--;
     SL2.thirst=Math.min(100,SL2.thirst+42);
     let extra='';
-    if(Math.random()<.18){const add=4+Math.random()*5;
-     SL2.inf=Math.min(100,SL2.inf+add);
-     extra=' Okokt — infektion +'+Math.round(add)+'%. Koka vid eld för säkert vatten.'}
+    if(Math.random()<.18){P.hp=Math.max(1,P.hp-4);
+     extra=' Okokt — magen protesterar, -4 liv. Koka vid eld för säkert vatten.'}
     msg('🧴 Okokt vatten — törst '+Math.round(SL2.thirst)+'%'+extra)}
    else if(k==='backpack'){SL2.backpackOn=SL2.backpackOn===0?1:0;
     msg(SL2.backpackOn===0?'🎒 Ryggsäcken av — bärvikt '+sl26Cap()+' kg.'
@@ -7409,10 +7407,8 @@ try{const _fa26=findAct;findAct=function(){
       return{k:'sl',l:'Drick ur älven · fyll flaskan (okokt)',f:()=>{
        SL2.thirst=Math.min(100,SL2.thirst+55);SL2.rawWater++;
        let extra='';
-       if(Math.random()<.18){const add=4+Math.random()*5;
-        SL2.inf=Math.min(100,SL2.inf+add);
-        extra=' Magen protesterar — orenat vatten, infektion +'
-         +Math.round(add)+'%.'}
+       if(Math.random()<.18){P.hp=Math.max(1,P.hp-4);
+        extra=' Magen protesterar — orenat vatten, -4 liv.'}
        msg('Du dricker ur älven och fyller flaskan med okokt vatten ×'
         +SL2.rawWater+'. Törst '+Math.round(SL2.thirst)
         +'%. Koka vid eld i basen för säkert vatten.'+extra);
@@ -16158,6 +16154,7 @@ setInterval(()=>{
   for(const m of mobs){
    if(!m||m.dead||m.t>1)continue;
    if(window.SL73Breach)continue; /* v73: lång förfallskedja, mur nere+vakter borta */
+   if(m.slTurned)continue; /* v87: förvandlad spelarkropp hotar kolonin */
    if(inCol(m.x,m.y)){m.dead=1;m.gone=1;m.hp=0;purged++;continue}
    /* barriär: zombie nära mur/port knuffas utåt, tappar aggro mot
       spelare inne i kolonin — vandrar aldrig in genom öppen port */
@@ -17887,3 +17884,143 @@ window.SL86level={level:()=>lvlOf(SL2.survSec),sec:()=>SL2.survSec||0,
  per:PER,setSec:v=>{SL2.survSec=Math.max(0,v|0);sync(false);try{localStorage.setItem('sl_state_v4',JSON.stringify(SL2))}catch(e){}
   return lvlOf(SL2.survSec)}};
 })();
+
+
+/* ===== v87 · INFEKTION = FÖRVANDLING (Robin 2026-12-28):
+   Det finns inget botemedel. Bett (bara vid grepp, BLOCK
+   räddar) ger infektion som stiger ~3%/min till 100% =
+   förvandling. Medicin bromsar bara (3 min långsammare).
+   Dör man infekterad (förvandling eller skjuten som
+   försiktighet): utanför kolonin spawnar 5 zombies vid
+   kroppen, inne i kolonin förvandlas kroppen till en zombie
+   som hotar kolonin — vakter skjuter, kolonister varnar.
+   Infekterade spelare får skjutas av eget lag och andra
+   utan straff (enemyPeer i 3-strid + PvP-skydden ovan),
+   ☣% syns över dem. Klientstyrt som resten. ===== */
+(function(){
+let lastSpawn={key:'',t:0},guardCd=0,warnedAt=0;
+function inCol(x,y){try{return !!(window.SL38&&SL38.inColony(x,y))}catch(e){return false}}
+function spawnZ(x,y,turned){
+ try{
+  const m=mkMobFrom(1,turned?5:3,x,y,{cid:''});
+  if(!m)return null;
+  m.aggro=1;m.hx=x;m.hy=y;
+  if(turned){m.slTurned=1;m.sl28norm=1; /* annars kapar sl28Norm livet */
+   m.mhp=m.hp=Math.round(m.mhp*2.2);
+   m.dmg=Math.round(m.dmg*1.5);m.sp=Math.max(m.sp,42)}
+  mobs.push(m);return m;
+ }catch(e){return null}
+}
+function onInfectedDeath(x,y,z,inf){
+ const now=Date.now();
+ const key=z+':'+(z==='norrhamn'&&inCol(x,y)?'koloni':'ute');
+ if(lastSpawn.key===key&&now-lastSpawn.t<1500)return 0;
+ lastSpawn={key,t:now};
+ let n=0;
+ if(z==='norrhamn'&&inCol(x,y)){
+  if(spawnZ(x,y,true))n=1;
+  msg('☣ Kroppen förvandlades inne i kolonin! Vakter och kolonister — döda den innan den tar någon!');
+  try{const c=SL38.get();c.turned87={x:Math.round(x),y:Math.round(y),
+   t:Date.now(),by:(typeof uid!=='undefined'?uid:'')};
+   SL38.push('☣ En infekterad förvandlades inne i kolonin!')}catch(e){}
+ }else{
+  for(let i=0;i<5;i++){
+   const a=i/5*Math.PI*2+.5;
+   if(spawnZ(x+Math.cos(a)*110,y+Math.sin(a)*80,false))n++;
+  }
+  msg('☣ Infektionen ('+Math.round(inf)+'%) drog till sig '+n+' zombies vid kroppen!');
+ }
+ return n;
+}
+/* förvandlad i kolonin måste kunna röra sig trots safe-zonen
+   (move() blockerar mobs i safeAt) */
+try{const _mv87=move;move=function(e,dx,dy,mob){
+ if(e&&e.slTurned&&typeof Z!=='undefined'&&Z&&Z.safe){
+  const sv=Z.safe;Z.safe=null;
+  try{return _mv87.apply(this,arguments)}finally{Z.safe=sv}}
+ return _mv87.apply(this,arguments)}}catch(e){}
+try{const _die87=die;die=function(){
+ const inf=(typeof SL2!=='undefined'&&SL2.inf)||0;
+ const x=P?P.x:0,y=P?P.y:0,z=(typeof Z!=='undefined'&&Z)?Z.z:'';
+ const r=_die87.apply(this,arguments);
+ try{if(inf>0)onInfectedDeath(x,y,z,inf)}catch(e){}
+ return r}}catch(e){}
+/* vakter + kolonister reagerar på förvandlad i kolonin */
+setInterval(()=>{try{
+ if(typeof Z==='undefined'||!Z||Z.z!=='norrhamn'
+  ||typeof mobs==='undefined')return;
+ let t=mobs.find(m=>m&&m.slTurned&&inCol(m.x,m.y));
+ if(!t){
+  /* delad förvandling: annan klients kropp hotar även här */
+  try{const f=SL38.get().turned87;
+   if(f&&Date.now()-f.t<600000&&inCol(f.x,f.y)){
+    t=spawnZ(f.x,f.y,true);
+    if(t)msg('☣ En förvandlad zombie är inne i kolonin!')}
+  }catch(e){}
+ }
+ if(!t)return;
+ /* jakt: motorn ger ingen aggro mot spelare i safe-zonen,
+    förvandlade jagar själv närmaste spelare/kolonist */
+ try{
+  let tx=null,ty=null,bd=1e12;
+  if(typeof P!=='undefined'&&P&&P.dead<=0&&inCol(P.x,P.y)){
+   tx=P.x;ty=P.y;bd=Math.hypot(P.x-t.x,P.y-t.y)}
+  if(window.SL39&&SL39.colonists)for(const c of SL39.colonists){
+   const cp=SL39.pos(c.id);if(!cp||cp.sleeping)continue;
+   const d=Math.hypot(cp.x-t.x,cp.y-t.y);
+   if(d<bd){bd=d;tx=cp.x;ty=cp.y}}
+  if(tx!=null&&bd>46){
+   const a=Math.atan2(ty-t.y,tx-t.x);
+   t.aggro=1;t.face=a;
+   move(t,Math.cos(a)*17,Math.sin(a)*17,1);
+  }else if(tx!=null&&bd<=46&&tx===P.x){
+   /* når spelaren: klösning via vanlig skadeväg, bett bara grepp */
+   if(!t.sl87claw||Date.now()-t.sl87claw>1600){
+    t.sl87claw=Date.now();try{hurtP(t.dmg||12,false)}catch(e){}}
+  }
+ }catch(e){}
+ if(t.dead){try{const c=SL38.get();if(c.turned87){c.turned87=null;
+  SL38.push('🏰 Den förvandlade i kolonin är död.')}}catch(e){}return}
+ const now=Date.now();
+ if(now-warnedAt>9000){warnedAt=now;
+  msg('🏰 Vakter! En förvandlad zombie är inne i kolonin — skjut den!')}
+ if(now<guardCd)return;
+ guardCd=now+1300;
+ /* Maja/Olle vid porten skjuter om vakterna har ammo */
+ let ammoOk=true;
+ try{ammoOk=!(window.SL73&&SL73.state&&SL73.state().guardAmmo===0)}catch(e){}
+ if(!ammoOk)return;
+ let gx=416.5*T,gy=352*T;
+ try{const gp=window.SL39&&SL39.pos('maja');
+  if(gp&&gp.x){gx=gp.x;gy=gp.y}}catch(e){}
+ try{fxAdd({k:'beam',x1:gx,y1:gy-24,x2:t.x,y2:t.y-24,
+  c:'#ffd84a',t:.18,m:.18})}catch(e){}
+ try{snd('shot')}catch(e){}
+ const dmg=14+Math.random()*10;
+ /* direkt hp: hitMob skalar med spelarens skada (220/hit i test) */
+ t.hp-=dmg;t.hit=.2;if(t.hp<=0){t.hp=0;t.dead=1}
+ try{pop(t.x,t.y-70,'🏰 Vakt -'+Math.round(dmg),'#ffd84a')}catch(e){}
+}catch(e){}},400);
+/* ☣% varning över infekterade spelare */
+try{const _d87=drawMobIcons;drawMobIcons=function(){
+ const r=_d87.apply(this,arguments);
+ try{
+  if(typeof peers==='undefined'||typeof Z==='undefined'||!Z)return r;
+  for(const q of peers.values()){
+   if(!q||q.z!==Z.z||q.dead||!q.lk||!(q.lk.slInf>0))continue;
+   const sx=q.x-camX,sy=q.y-camY-104;
+   if(sx<-60||sy<-40||sx>innerWidth+60||sy>innerHeight+40)continue;
+   g.save();g.font='800 13px system-ui';g.textAlign='center';
+   g.lineWidth=4;g.strokeStyle='rgba(0,0,0,.8)';
+   const txt='☣ '+Math.round(q.lk.slInf)+'% infekterad';
+   g.strokeText(txt,sx,sy);g.fillStyle='#8dff6a';g.fillText(txt,sx,sy);
+   g.restore();
+  }
+ }catch(e){}
+ return r}}catch(e){}
+window.SL87={onInfectedDeath,spawnZ,inCol,
+ turned:()=>typeof mobs==='undefined'?0:
+  mobs.filter(m=>m&&m.slTurned&&!m.dead).length,
+ slowLeft:()=>Math.max(0,((SL2.infSlowUntil||0)-Date.now())/1000)};
+})();
+

@@ -1,3 +1,9 @@
+## v87 · 2026-12-28 · Muse
+- Infektion = förvandling (Robin): det finns inget botemedel. Bett bara vid grepp (BLOCK räddar), infektion stiger ~3 %/min till 100 % = förvandling. Medicin bromsar bara i 3 minuter (~0,45 %/min), botar aldrig; magbesvär av orenat vatten/rå mat/fel svamp ger livskada, inte infektion — infektion bara av bett.
+- Dör man infekterad (förvandling eller skjuten som försiktighet): utanför kolonin spawnar 5 zombies vid kroppen; inne i kolonin förvandlas kroppen till en starkare zombie som hotar kolonin — v72-rensningen rör den inte, vakterna skjuter den (om de har ammo), kolonin varnas i loggen.
+- Infekterade spelare får skjutas av eget lag och andra utan straff, även i kolonin/basen (enemyPeer + PvP-skydden har infekterad-undantag); ☣ % syns över infekterade spelare, grön silhuett kvar.
+- Filer: js/sista-ljuset.js, js/3-strid.js (enemyPeer), js/10-v11.js (BUILD 87), index.html (?v=87), version.json, LOGG.md.
+
 ## v86 · 2026-12-28 · Muse
 - Grusvägar längs skogsvägen (Robin): sex återvändsgränder i grus till nya byggnader i skogen — Skogsvaktarstugan, Öde torp och Öde hus västerut över älven på bro, Sågen, Jaktstugan och Bondgården österut. Enterbara hus med loot efter typ, zombies vid husen, skyltar i korsningarna, grusvägarna på minimapen.
 - Älven går vidare in mot storstaden (Robin): från Älvudden genom skogen väster om skogsvägen, in i Norrhamn från söder längs hamnen och smalnar av norrut tills den rinner ut i hamnen. Broar där avenyerna korsar, fiskeställen längs älven, älven på minimapen i skogen och staden.
