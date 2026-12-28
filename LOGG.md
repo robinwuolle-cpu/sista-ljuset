@@ -1,3 +1,24 @@
+## v80 — Död 25/75 (2026-12-28)
+Robin: vid död ska 25% av det man har på sig gå förlorat och
+75% gå att återfå. Räknas per sak/enhet: varje stapel-enhet
+(mat x8 = 8 enheter), varje vapen/sak i väskan och equipat
+vapen = 1 enhet. Antal förlorade = avrundat 25% av totalen,
+vilka enheter som försvinner slumpas. Förlusten visas i
+dödsmeddelandet ("25% förlorat för gott: 2 mat, 1 ammo..."),
+resten ligger i kroppen/bagen exakt där man dog i 20 minuter
+med pil tills kroppen besökts, som förut. Andra kan plundra.
+Samtidigt rättat: kokt/okokt vatten, lagad/rå mat, bär,
+svamp, fisk, lakan, ryggsäck, ficklampa och batterier tappas
+nu också vid död (överlevde förut i väskan) och går att
+återfå ur kroppen; stapelspeglar i väskan räknas/lootas inte
+dubbelt längre, equipat vapen ligger en gång i kroppen.
+Testat headless mobil 844x390 (se test80.py).
+Skärmbild i ~/workspace/sista-ljuset-v80/.
+Obevisat: iPhone-känsla, riktig multiplayer-plundring av kropp.
+Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 80),
+index.html (?v=80), version.json, LOGG.md. Inga nya regler,
+Spark, klientstyrt.
+
 ## v79 — Handelsrutt + bilförråd (2026-12-28)
 Robin gillar förslag 7 + skåpet på bilen som förråd även utanför
 eventet. Transporterns skåp är eget förråd alltid: lasta/lossa

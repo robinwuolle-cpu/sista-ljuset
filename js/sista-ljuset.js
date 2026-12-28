@@ -322,28 +322,87 @@ try{const _hm=hitMob;hitMob=function(m,d,o){
  try{if(m&&m.t===1&&hp0>m.hp){SL2.skill=Math.min(10,SL2.skill+(SL2.book>0?.16:.08));saveSL()}}catch(e){}
  return r}}catch(e){}
 try{const _die=die;die=function(pvp){
+ let deathMsg='Du dog. Din kropp och bag ligger kvar där du föll — följ pilen tillbaka inom 20 minuter. Andra kan plundra den!';
  try{
-  /* v8: kropp + bag lämnas exakt där man dog, pil tillbaka efter respawn */
+  /* v8: kropp + bag lämnas exakt där man dog, pil tillbaka efter respawn.
+     v80 (Robin): 25% av det man har på sig förloras för gott vid död,
+     75% ligger kvar i kroppen/bagen att återfå inom 20 min.
+     Räknas per sak/enhet: varje stapel-enhet (mat x8 = 8), varje
+     vapen/sak i väskan och equipat vapen = 1. Antal förlorade =
+     avrundat 25% av totalen, vilka som försvinner slumpas bland
+     enheterna. Stapelspeglar (slItem i väskan) räknas INTE dubbelt —
+     räknaren representerar dem. */
   if(!Array.isArray(SL2.corpses))SL2.corpses=[];
-  const corpse={z:Z?Z.z:'lindbyn',x:P.x,y:P.y,t:Date.now(),own:1,
-   items:{food:SL2.food||0,water:SL2.water||0,med:SL2.med||0,mat:SL2.mat||0,
-    book:SL2.book||0,ammo:SL2.ammo||0,arrows:SL2.arrows||0,arrowsWood:SL2.arrowsWood||0,cloth:SL2.cloth||0,bandage:SL2.bandage||0,stick:SL2.stick||0,stone:SL2.stone||0,
-    fuelCan:SL2.fuelCan||0,torch:SL2.torch||0,battery:SL2.battery||0},
-   weapon:SL2.weapon&&SL2.weapon.k!=='hander'?{k:SL2.weapon.k,dur:SL2.weapon.dur}:null,
-   bag:(hero&&hero.bag)?hero.bag.splice(0):[]};
+  const KEYS=['food','water','med','mat','book','ammo','arrows','arrowsWood',
+   'cloth','bandage','stick','stone','fuelCan','torch','battery',
+   'rawWater','safeWater','rawFood','cooked','berry','mushroom','fish',
+   'sheet','backpack'];
+  const NAMES={food:'mat',water:'vattenflaska',med:'medicinburk',mat:'material',
+   book:'bok',ammo:'ammo',arrows:'stenpilar',arrowsWood:'träpilar',
+   cloth:'tjocka kläder',bandage:'bandage',stick:'pinnar',stone:'sten',
+   fuelCan:'bensindunk',torch:'ficklampa',battery:'batterier',
+   rawWater:'okokt vatten',safeWater:'kokt vatten',rawFood:'rå mat',
+   cooked:'lagad mat',berry:'bär',mushroom:'svamp',fish:'fisk',
+   sheet:'lakan/gardin',backpack:'ryggsäck'};
+  const items={};for(const k of KEYS)items[k]=Math.max(0,Math.floor(SL2[k]||0));
+  const corpse={z:Z?Z.z:'lindbyn',x:P.x,y:P.y,t:Date.now(),own:1,items,
+   weapon:null,
+   bag:(hero&&hero.bag)?hero.bag.splice(0).filter(it=>it&&!it.slItem):[]};
+  if(hero&&hero.eq&&hero.eq.vapen&&hero.eq.vapen.slW){
+   corpse.bag.push(hero.eq.vapen);
+   SL2.weapons=(SL2.weapons||[]).filter(x=>x.id!==hero.eq.vapen.id);
+   hero.eq.vapen=null;SL2.eqW=null;
+  }else if(SL2.weapon&&SL2.weapon.k&&SL2.weapon.k!=='hander'){
+   corpse.weapon={k:SL2.weapon.k,dur:SL2.weapon.dur};
+  }
+  const pool=[];
+  for(const k of KEYS)for(let i=0;i<items[k];i++)pool.push({t:'item',k,n:NAMES[k]||k});
+  for(const it of corpse.bag)pool.push({t:'bag',it,n:it.n||it.slW||'sak'});
+  if(corpse.weapon)pool.push({t:'weapon',n:(typeof SLWEAPONS!=='undefined'&&SLWEAPONS[corpse.weapon.k])?SLWEAPONS[corpse.weapon.k].n:corpse.weapon.k});
+  const total=pool.length,loseN=Math.round(total*.25);
+  for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));
+   const tmp=pool[i];pool[i]=pool[j];pool[j]=tmp}
+  const lostMap={};
+  for(const e of pool.slice(0,loseN)){
+   if(e.t==='item')corpse.items[e.k]=Math.max(0,corpse.items[e.k]-1);
+   else if(e.t==='bag')corpse.bag=corpse.bag.filter(x=>x!==e.it);
+   else if(e.t==='weapon')corpse.weapon=null;
+   lostMap[e.n]=(lostMap[e.n]||0)+1;
+  }
+  corpse.lost=Object.keys(lostMap).map(n=>({n,c:lostMap[n]}));
+  corpse.lostCount=loseN;corpse.totalN=total;corpse.keepN=total-loseN;
+  window.SLlastDeathLoss={total,loseN,keepN:total-loseN,lost:corpse.lost};
   SL2.corpses.push(corpse);if(SL2.corpses.length>3)SL2.corpses.shift();
-  try{if(hero&&hero.eq&&hero.eq.vapen&&hero.eq.vapen.slW){
-   corpse.bag.push(hero.eq.vapen);hero.eq.vapen=null;SL2.eqW=null;
-   SL2.weapons=SL2.weapons.filter(x=>x.id!==corpse.bag[corpse.bag.length-1].id)}}catch(e){}
-  SL2.food=0;SL2.water=0;SL2.med=0;SL2.mat=0;SL2.book=0;SL2.ammo=0;SL2.arrows=0;SL2.arrowsWood=0;
-  SL2.cloth=0;SL2.fuelCan=0;SL2.torch=0;SL2.battery=0;SL2.torchOn=0;SL2.bandage=0;SL2.stick=0;SL2.stone=0;SL2.wounds=0;SL2.weapon={k:'hander',dur:100};
+  for(const k of KEYS)SL2[k]=0;
+  SL2.torchOn=0;SL2.backpackOn=0;SL2.wounds=0;SL2.weapon={k:'hander',dur:100};
   SL2.skill=1;SL2.inf=0; /* v19: död = inte infekterad */
   const partyAlive=!!(P.party&&P.party.mem&&P.party.mem.length>1);
   if(SL2.baseHouse>=0&&!partyAlive){SL2.baseLocked=1;SL2.gen=0}
   saveSL();
+  if(total>0){
+   const lostTxt=corpse.lost.length
+    ?corpse.lost.map(x=>x.c+' '+x.n).join(', '):'inget den här gången';
+   deathMsg='Du dog. 25% förlorat för gott: '+lostTxt+'. Resten ('+
+    corpse.keepN+' av '+total+' saker, 75%) ligger i kroppen/bagen — '+
+    'följ pilen tillbaka inom 20 minuter. Andra kan plundra den! Kunskaperna lärs om.';
+  }else deathMsg='Du dog. Du hade inget på dig att förlora.';
  }catch(e){}
  const r=_die.apply(this,arguments);
- try{msg('Du dog. Din kropp och bag ligger kvar där du föll — följ pilen tillbaka inom 20 minuter för att återfå en del. Andra kan plundra den!')}catch(e){}
+ try{msg(deathMsg);
+  /* v80: förlustlistan i egen ruta — msg-kön kortar till 96 tecken och
+     lägger den bakom "Du har fallit", listan måste synas hel. */
+  let el=document.getElementById('slDeathLoss');
+  if(!el){el=document.createElement('div');el.id='slDeathLoss';
+   el.style.cssText='position:fixed;left:50%;top:calc(max(8px,env(safe-area-inset-top)) + 52px);'
+    +'transform:translateX(-50%);z-index:47;pointer-events:none;'
+    +'max-width:min(92vw,520px);background:rgba(24,10,8,.88);'
+    +'border:1px solid #c96a5a;border-radius:12px;padding:9px 13px;'
+    +'color:#ffe3d6;font:700 13px/1.45 system-ui;text-align:center;'
+    +'text-shadow:0 1px 2px #000;box-shadow:0 6px 24px rgba(0,0,0,.55)';
+   document.body.append(el)}
+  el.textContent='💀 '+deathMsg;el.style.display='block';
+  clearTimeout(el._t);el._t=setTimeout(()=>{el.style.display='none'},14000);
+ }catch(e){}
  return r}}catch(e){}
 try{const _rs=respawn;respawn=function(){
  try{slInJeep=-1;slJeepV=0}catch(e){}
@@ -2618,7 +2677,7 @@ function slLootRows(){
   }
  }else if(slLootCtx.kind==='corpse'){
   const c=slLootCtx.c;
-  for(const k of['food','water','med','bandage','mat','book','ammo','arrows','arrowsWood','fuelCan','cloth','stick','stone']){
+  for(const k of['food','water','med','bandage','mat','book','ammo','arrows','arrowsWood','fuelCan','cloth','stick','stone','torch','battery','rawWater','safeWater','rawFood','cooked','berry','mushroom','fish','sheet','backpack']){
    if(c.items[k]>0){
     const key=k==='fuelCan'?'fuel':k,def=SLITEMS[key];
     rows.push({kind:key,n:def.n,sub:'×'+c.items[k]+' · '+def.d,
@@ -2637,6 +2696,7 @@ function slLootRows(){
     c.weapon=null;msg(it.n+' i väskan — equipa den där.');
     dirty=1;saveSL();drawHUD();return true}});
   (c.bag||[]).forEach((it,i)=>{
+   if(it.slItem)return; /* v80: stapelspegel — räknaren ovan representerar den, ingen dubbel loot */
    rows.push({weapon:it.slW||null,kind:it.slItem||null,
     n:it.n,sub:it.slW?'Skick '+Math.round(it.dur==null?100:it.dur)+'%'
      :it.slItem?'×'+(it.count||0):'',
@@ -7525,17 +7585,15 @@ try{const _sw26=slWear;slWear=function(w){
 }}catch(e){}
 /* --- död: kunskaper nollas (level kvar utan styrka), nya items i kroppen --- */
 try{const _die26=die;die=function(pvp){
- const stash={};
- for(const k of['rawWater','safeWater','rawFood','cooked','berry',
-  'mushroom','fish','backpack'])stash[k]=SL2[k]||0;
+ /* v80: nya items ligger redan i kroppen med 25%-förlusten avdragen
+    (die-wrappern överst) — återställ INTE fulla antal här, och skriv
+    inte över dödsmeddelandet med förlustlistan. Bara kunskaper nollas. */
  const r=_die26.apply(this,arguments);
  try{
-  const c=SL2.corpses&&SL2.corpses[SL2.corpses.length-1];
-  if(c&&c.own){for(const k in stash)c.items[k]=stash[k]}
-  for(const k in stash)SL2[k]=0;
+  for(const k of['rawWater','safeWater','rawFood','cooked','berry',
+   'mushroom','fish','backpack'])SL2[k]=0;
   SL2.skills={sjuk:0,snick:0,mat:0,mek:0};
   SL2.craftSkill=0;
-  msg('Kunskaperna måste läras om efter döden — leveln är kvar men ger ingen styrka.');
   saveSL();
  }catch(e){}
  return r}}catch(e){}
@@ -8182,11 +8240,9 @@ try{const _bb27=slBagButtons;slBagButtons=function(){
  return[...new Set([...base,...extra])]}}catch(e){}
 /* död: lakan tappas i kroppen som allt annat */
 try{const _die27=die;die=function(pvp){
- const sheet=SL2.sheet||0;
+ /* v80: lakan ligger redan i kroppen med 25%-förlusten avdragen */
  const r=_die27.apply(this,arguments);
- try{const c=SL2.corpses&&SL2.corpses[SL2.corpses.length-1];
-  if(c&&c.own)c.items.sheet=sheet;
-  SL2.sheet=0;saveSL()}catch(e){}
+ try{SL2.sheet=0;saveSL()}catch(e){}
  return r}}catch(e){}
 /* --- blodfläckar som stannar (golv + vägg, sparas, delas i bas) --- */
 function sl27AddBlood(x,y,big){
