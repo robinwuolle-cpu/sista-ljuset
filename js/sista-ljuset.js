@@ -12005,7 +12005,7 @@ try{const _gen37=GEN11.lindbyn;GEN11.lindbyn=function(Z,R,carve,P2){
 }}catch(e){}
 GEN11.vagen=(Z,R,carve,P2)=>{
  const N=Z.N,M=Z.M;M.fill(1);
- const roadX=y=>105+Math.round(Math.sin(y/23)*9);
+ const roadX=y=>105+Math.round(Math.sin(y/23)*9*Math.min(1,Math.min(y,210-y)/34)); /* v84: rak vid gränserna, mitt 105,5 */
  for(let y=2;y<N-2;y++){const cx=roadX(y);
   for(let x=cx-4;x<=cx+4;x++)M[y*N+x]=0}
  const rect=(x0,y0,x1,y1,v=0)=>{for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)
@@ -13098,9 +13098,19 @@ function sl41DrawRoads(){
    g.beginPath();g.moveTo(a*T,0);g.lineTo(a*T,660*T);g.stroke();
    g.beginPath();g.moveTo(44*T,a*T);g.lineTo(660*T,a*T);g.stroke();
   }
+  /* v84 Storgatan: riktig aveny fran torget till sodra gransen,
+     mitt 330,5 dar zonovergangen landar (forut ingen vag dar) */
+  g.fillStyle='#3c3f3d';g.fillRect(325.5*T,360*T,10*T,300*T);
+  g.strokeStyle='rgba(230,220,180,.5)';g.lineWidth=3;g.setLineDash([26,30]);
+  g.beginPath();g.moveTo(330.5*T,360*T);g.lineTo(330.5*T,660*T);g.stroke();
   g.setLineDash([]);
+ }else if(Z.z==='lindbyn'){
+  /* v84 Norrvagen asfalt till norra kanten, mitt 97,5 */
+  g.fillStyle='#4a4238';g.fillRect(94*T,0,7*T,90*T);
+  g.strokeStyle='rgba(230,220,180,.45)';g.lineWidth=3;g.setLineDash([24,28]);
+  g.beginPath();g.moveTo(97.5*T,0);g.lineTo(97.5*T,90*T);g.stroke();g.setLineDash([]);
  }else if(Z.z==='vagen'){
-  const roadX=y=>105+Math.round(Math.sin(y/23)*9);
+  const roadX=y=>105+Math.round(Math.sin(y/23)*9*Math.min(1,Math.min(y,210-y)/34)); /* v84: rak vid gränserna, mitt 105,5 */
   g.strokeStyle='#4a4238';g.lineWidth=9*T;g.lineCap='round';
   g.beginPath();
   for(let y=2;y<208;y+=4){const px=(roadX(y)+.5)*T,py=y*T;
@@ -15993,8 +16003,11 @@ try{const _mini71=mini;mini=function(){
     mc.beginPath();mc.moveTo(X(44),Y(a));mc.lineTo(s,Y(a));mc.stroke();
    }
    mc.setLineDash([]);
+   mc.fillStyle='#2e3230';mc.fillRect(X(325.5),Y(360),10*k,s);
+   mc.strokeStyle='rgba(240,228,190,.85)';mc.lineWidth=1.4;mc.setLineDash([5,5]);
+   mc.beginPath();mc.moveTo(X(330.5),Y(360));mc.lineTo(X(330.5),s);mc.stroke();mc.setLineDash([]);
   }else if(Z.z==='vagen'){
-   const roadX=y=>105+Math.round(Math.sin(y/23)*9);
+   const roadX=y=>105+Math.round(Math.sin(y/23)*9*Math.min(1,Math.min(y,210-y)/34)); /* v84: rak vid gränserna, mitt 105,5 */
    mc.strokeStyle='#33302a';mc.lineWidth=9*k;mc.lineCap='round';
    mc.beginPath();
    for(let y=2;y<208;y+=4){const px=X(roadX(y)+.5),py=Y(y);
@@ -16006,11 +16019,10 @@ try{const _mini71=mini;mini=function(){
     y===2?mc.moveTo(px,py):mc.lineTo(px,py)}
    mc.stroke();mc.setLineDash([]);
   }else if(Z.z==='lindbyn'){
-   mc.fillStyle='#8a7a5c';
-   mc.fillRect(X(104.2),0,2.6*k,s);
-   mc.fillRect(0,Y(104.2),s,2.6*k);
-   mc.strokeStyle='#8a7a5c';mc.lineWidth=2.6*k;
-   mc.beginPath();mc.arc(X(105.5),Y(105.5),2.7*k,0,6.29);mc.stroke();
+   mc.fillStyle='#4a4238';
+   mc.fillRect(X(94),0,7*k,Y(90));
+   mc.fillRect(X(30),Y(102),166*k,7*k);
+   mc.fillRect(X(156),Y(44),7*k,106*k);
   }
   /* spelarpricken ovanpå vägarna */
   mc.fillStyle='#fff';mc.strokeStyle='#1c4a7a';mc.lineWidth=2;

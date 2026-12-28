@@ -1,3 +1,8 @@
+## v84 · 2026-12-28 · Muse
+- Zonövergång inte på vägen (Robin skärmbilder v83): Storgatan fanns bara som namn på 330,5 men avenyerna ritas var 60:e ruta (316/376), så man landade mellan vägarna i Norrhamn helt utan väg. Skogsvägen svängde bort vid gränserna (mitt ~109,5 vid söderkanten mot övergångens 105,5) så bilen hamnade i vägkanten. Norrvägen i Älvudden saknade asfalt och minimapen visade gamla Lindbyn-vägen.
+- Fix: Storgatan riktig aveny (asfalt + mittlinje, mitt 330,5) från torget till södra gränsen i världen och minimapen; skogsvägens sväng tonas ut mot gränserna så mitten är 105,5 där övergången landar (gen, ritning och minimap samma formel); Norrvägen asfalt mitt 97,5 till norra kanten + minimapens Älvudden-vägar på riktiga lägen.
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 84), index.html (?v=84), version.json, LOGG.md.
+
 ## v83 · 2026-12-28 · Muse
 - Smygande spelare dold för motståndare (Robin): smyger en spelare ser motståndare varken namn eller hp-bar (och ingen minimap-prick) om spelaren inte är i combat.
 - Combat = gett/tagit skada (zombie/PvP) senaste 6 s eller zombie-aggro nära; avslöjar namn/hp, smyga igen efter striden döljer på nytt. Flaggan följer look-paketet (lk.slCbt), mottagaren avslöjar även lokalt vid hp-fall/sving.

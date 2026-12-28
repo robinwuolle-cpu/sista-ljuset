@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 83,
- "version": 83,
- "label": "Smygande spelare dold for motstandare",
- "note": "Smyger spelare ser motstandare varken namn eller hp-bar om inte i combat; lagkamrater ser alltid"
+ "v": 84,
+ "version": 84,
+ "label": "Vagen kontinuerlig over zongranserna",
+ "note": "Storgatan riktig aveny till sodra gransen, skogsvagen rak vid granserna, Norrvagen asfalt - bilen pa vagen hela vagen"
 }
