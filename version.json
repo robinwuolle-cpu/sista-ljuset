@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 74,
- "version": 74,
- "label": "Förrådspanel med flikar: saldo/förbrukning/nivåer/laghus/kvot/byggen",
- "note": "L1/R1 + touch, ingen scrollvagg"
+ "v": 75,
+ "version": 75,
+ "label": "Transporter i 32 vinklar",
+ "note": "Skapbil/minibuss, huv/dorr flyger av"
 }

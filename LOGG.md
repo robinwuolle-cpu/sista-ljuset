@@ -1,3 +1,13 @@
+## v75 — 2026-12-28 (Muse/Baxter) · TRANSPORTER I 32 VINKLAR
+- Robin: kan man göra 32 vinklar, motorhuv som flyger av etc; ändra designen på jeepen till transporter eller liknande; viktigt att den blir bra, granska hela transportern alla 32 vinklar/färger/skador/hjul/fönster/dörrar i spelstorlek mobil och animation, ingen låda.
+- Jeepen omgjord till Transporter-stil skåpbil/minibuss, egen design inga märken: kort sluttande nos, stor lutande vindruta, hög rak kaross med fönsterband och stolpar, skjutdörr höger med skena, delade bakdörrar med rutor, vertikala bakljus, takräfflor, speglar, hjulvalv, stötfångare/skyltar. Bara kameravända ytor.
+- 32 vinklar var 11,25 grad (var 18 var 20:e) med mjuk crossfade mellan närmaste sprites, båda roterade till exakt vinkel. Färger: vit/silver/blå/röd/svart/sand. Sprite-cache med tak (Sval mobil).
+- Skador kvar: bucklor, spruckna rutor, lös huv fladdrar, skjutdörr fladdrar; huv/dörr flyger av, ligger kvar på marken, öppet motorrum och mörk skjutdörrsöppning syns i alla relevanta vinklar; reparation sätter tillbaka delar. Passagerare förare+3, drift/handbroms/R2/L2, exakt bensin/skada orörda. UI säger transporter/bil.
+- Granskat: sheet alla 32 vinklar numrerade, färgsheet 6 färger, rotations-GIF, skadad + delar borta från fyra håll, spelstorlek mobil 844x390. Taket smalnades efter första granskningen så fönsterband/kaross syns och det inte blir en låda.
+- Test headless mobil, FAILS [], inga pageerrors: 32/11,25, reparation delar tillbaka, cache under tak, ~16,4 ms/frame mjukvarurendering (golv, inte iPhone-bevis). Skärmbilder/GIF i ~/workspace/sista-ljuset-v75/.
+- Obevisat: Robins iPhone-känsla för design/rotation, riktig multiplayer passagerare.
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 75), index.html (?v=75), version.json, LOGG.md. Inga nya Firebase-regler.
+
 ## v74 — 2026-12-28 (Muse/Baxter) · FÖRRÅDSPPANEL MED FLIKAR
 - Robin: snygga till förrådslistan med flikar att bläddra saldo-förbrukning-nivåer etc. Kolonins förråd/anslagstavla omgjord från en lång scrollvägg till 6 flikar: 📦 Saldo (lager/behov/dygn kvar med färgstaplar + lägg in ransoner + koloniförrådets in/ut), 🍗 Förbrukning (personer uppdelat, behov/dygn, djurfoder, överskott/underskott-räknare, skörd, förfall), 📈 Nivåer (nivå för nivå, nuvarande markerad), 🏠 Laghus/hyra (uthyrt, hyra, lagförråd, betala/lämna, styrande sätter hyra, maktkamp/logg från anslagstavlan), 🤝 Kvot (inbjudna bidragare, kvot kvar, bjud in/sätt kvot), 🏗️ Byggen (odlingar/djur, byggkostnad, underhåll, förfall). Bara aktiv flik syns, flikraden klistrad upptill, Stäng alltid synlig.
 - Bläddra: tryck (touch), L1/R1 handkontroll, Q/E + 1-6 tangentbord. Vald flik behålls när panelen byggs om efter synk/insättning.

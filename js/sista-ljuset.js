@@ -755,7 +755,7 @@ setInterval(()=>{
 },200);
 /* v7 jeep (Robin): sällsynta jeepar i olika färger, bensin + dunkar + mack. */
 SL2.fuelCan=SL2.fuelCan||0;
-const SLJEEP_COLS=[['militärgrön','#5a6e3a'],['röd','#a83a32'],['blå','#3a5a8a'],['sand','#c2a878'],['svart','#2e2e34']];
+const SLJEEP_COLS=[['vit','#e9e6dd'],['silver','#9aa0a6'],['blå','#3a5a8a'],['röd','#a83a32'],['svart','#2e2e34'],['sand','#c2a878']];
 if(!Array.isArray(SL2.jeeps)||!SL2.jeeps.length){
  SL2.jeeps=[[154,102,0],[172,102,1],[40,44,2],[172,122,3],[92,124,4],[39,174,0]].map(([x,y,c],i)=>
   ({x:x*T,y:y*T,a:i%2?Math.PI/2:0,col:c,fuel:35+((i*17)%45),hp:100}));
@@ -800,18 +800,23 @@ function slJeepHpSync(j){
  return j.hp;
 }
 function slJeepSprite(colIdx,angIdx,j){
- /* v48 jeep omgjord (Robin: "se bra ut i alla vinklar"): riktig kaross med
-    höjd/sidor/hytt, bara ytor som vetter mot kameran ritas (strålkastare,
-    reservhjul, rutor, dörrar syns aldrig genom karossen), ljussättning per
-    yta, hjulvalv, stötfångare, speglar, takräcke. Ingen förare i hytten. */
+ /* v75 Transporter-stil (Robin: jeepen blir transporter/skåpbil, 32
+    vinklar, viktigt att den blir bra, ingen låda): egen design utan
+    märken. Kort sluttande nos, stor lutande vindruta, hög rak
+    minibusskaross med fönsterband, skjutdörr höger, delade bakdörrar,
+    rundade hörn via avfasad profil, takräfflor, speglar, hjulvalv.
+    Bara kameravända ytor ritas. 32 vinklar var 11,25 grad. */
  const d=j?slJeepDmg(j):{front:0,rear:0,left:0,right:0,glass:0,door:0,hood:0,trunk:0};
+ const off=(j&&j.partOff)||{};
  const bk=v=>v>65?3:v>38?2:v>14?1:0;
- const key=colIdx+'_'+angIdx+'_'+[d.front,d.rear,d.left,d.right,d.glass,d.door,d.hood,d.trunk].map(bk).join('');
+ const key='v75_'+colIdx+'_'+angIdx+'_'+[d.front,d.rear,d.left,d.right,d.glass,d.door,d.hood,d.trunk].map(bk).join('')+(off.hood?'H':'')+(off.door?'D':'');
  if(slJeepCache[key])return slJeepCache[key];
+ const keys=Object.keys(slJeepCache);
+ if(keys.length>255)for(let i=0;i<64;i++)delete slJeepCache[keys[i]]; /* Sval: cache-tak */
  const col=SLJEEP_COLS[colIdx%SLJEEP_COLS.length][1];
- const a=angIdx*Math.PI/9,fx=Math.cos(a),fy=Math.sin(a),sx=-fy,sy=fx;
- const c=document.createElement('canvas');c.width=220;c.height=220;
- const q=c.getContext('2d');q.translate(110,114);
+ const a=angIdx*Math.PI/16,fx=Math.cos(a),fy=Math.sin(a),sx=-fy,sy=fx;
+ const c=document.createElement('canvas');c.width=240;c.height=240;
+ const q=c.getContext('2d');q.translate(120,128);
  const pt=(fwd,side,up)=>[fx*fwd+sx*side,fy*fwd*.82+sy*side*.82-(up||0)];
  const poly=(pts,fill,stroke,lw)=>{q.beginPath();pts.forEach((p,i)=>i?q.lineTo(p[0],p[1]):q.moveTo(p[0],p[1]));
   q.closePath();if(fill){q.fillStyle=fill;q.fill()}
@@ -822,183 +827,154 @@ function slJeepSprite(colIdx,angIdx,j){
   q.strokeStyle=stroke;q.lineWidth=lw||1.6;q.lineCap='round';q.stroke()};
  const shade=(hex,f)=>{const n=parseInt(hex.slice(1),16);
   return 'rgb('+Math.min(255,Math.round((n>>16&255)*f))+','+Math.min(255,Math.round((n>>8&255)*f))+','+Math.min(255,Math.round((n&255)*f))+')'};
- /* ljus från uppe vänster/framsidan: yta mot ljuset ljusare, bort mörkare */
- const lit=(nx,ny)=>Math.max(.5,Math.min(1.16,.84+.34*(nx*-.35+ny*.55)));
- const OUT='rgba(12,12,14,.5)';
- /* synlighet: yta vars utåtnormal vetter mot kameran (söder, +y i världen) */
- const visF=fy>.04,visR=fy<-.04,visRr=fx>.04,visL=fx<-.04; /* front, bak, höger sida, vänster sida */
- const glassFill=(dark)=>{
-  if(d.glass>62||dark)return 'rgba(26,34,40,.96)';
-  const gr=q.createLinearGradient(-40,-60,40,10);
-  gr.addColorStop(0,'rgba(196,228,246,.95)');gr.addColorStop(.45,'rgba(120,168,200,.92)');
-  gr.addColorStop(1,'rgba(62,94,120,.95)');return gr};
+ const lit=(nx,ny)=>Math.max(.48,Math.min(1.14,.83+.34*(nx*-.35+ny*.55)));
+ const OUT='rgba(12,12,14,.55)';
+ const visF=fy>.03,visR=fy<-.03,visRr=fx>.03,visL=fx<-.03;
+ const glassFill=dark=>{
+  if(d.glass>62||dark)return 'rgba(24,32,38,.97)';
+  const gr=q.createLinearGradient(-50,-70,50,0);
+  gr.addColorStop(0,'rgba(205,232,248,.96)');gr.addColorStop(.45,'rgba(118,166,198,.93)');
+  gr.addColorStop(1,'rgba(54,88,116,.96)');return gr};
  const dent=(fwd,side,up,r,amt)=>{
   if(amt<8)return;const p=pt(fwd,side,up);
   q.save();q.translate(p[0],p[1]);q.rotate(a*.6);
-  q.fillStyle='rgba(18,16,14,'+Math.min(.7,.22+amt/140)+')';
+  q.fillStyle='rgba(18,16,14,'+Math.min(.68,.2+amt/145)+')';
   q.beginPath();q.ellipse(0,0,r,r*.55,0,0,6.29);q.fill();
-  q.strokeStyle='rgba(235,230,215,.55)';q.lineWidth=1.5;
+  q.strokeStyle='rgba(235,230,215,.5)';q.lineWidth=1.4;
   for(let i=0;i<4;i++){q.beginPath();q.moveTo(-r*.7,(i-1.5)*r*.3);
    q.lineTo(r*.6,(i-1.2)*r*.32);q.stroke()}
-  if(amt>55){q.strokeStyle='rgba(150,92,52,.8)';
-   for(let i=0;i<5;i++){q.beginPath();q.moveTo(-r*.5+i*r*.25,r*.2);
-    q.lineTo(-r*.4+i*r*.25,r*.55);q.stroke()}}
   q.restore()};
  const cracks=(fwd,side,up,r,amt)=>{
   if(amt<18)return;const p=pt(fwd,side,up);
-  q.save();q.translate(p[0],p[1]);
-  q.strokeStyle='rgba(240,250,255,.9)';q.lineWidth=1.3;
+  q.save();q.translate(p[0],p[1]);q.strokeStyle='rgba(240,250,255,.9)';q.lineWidth=1.2;
   const n=amt>60?9:6;
-  for(let i=0;i<n;i++){const an=i/n*6.28+.4;
-   q.beginPath();q.moveTo(0,0);
+  for(let i=0;i<n;i++){const an=i/n*6.28+.4;q.beginPath();q.moveTo(0,0);
    q.lineTo(Math.cos(an)*r,Math.sin(an)*r*.7);q.stroke()}
   q.beginPath();q.arc(0,0,r*.45,0,6.29);q.stroke();
-  if(amt>62){q.fillStyle='rgba(8,10,12,.92)';
-   q.beginPath();q.ellipse(0,0,r*.5,r*.36,.4,0,6.29);q.fill()}
+  if(amt>62){q.fillStyle='rgba(8,10,12,.92)';q.beginPath();
+   q.ellipse(0,0,r*.5,r*.36,.4,0,6.29);q.fill()}
   q.restore()};
- /* skiva i plan med axlarna A/B (3D-riktningar): lampor, reservhjul, tanklock */
  const disc=(cen,A,B,r,fill,stroke)=>{
   const pts=[];for(let i=0;i<20;i++){const t=i/20*6.283;
    pts.push(pt(cen[0]+(A[0]*Math.cos(t)+B[0]*Math.sin(t))*r,
                cen[1]+(A[1]*Math.cos(t)+B[1]*Math.sin(t))*r,
                cen[2]+(A[2]*Math.cos(t)+B[2]*Math.sin(t))*r))}
-  poly(pts,fill,stroke,1.4)};
- const FWD=[1,0,0],SIDE=[0,1,0],UP=[0,0,1];
- /* ---- karossmått: längd -53..53, bredd ±23, midja 26, tak 46 ---- */
- const BL=9,BH=26; /* kaross underkant/midja */
- /* fjärrspegel (bortre sidan) bakom hytten */
+  poly(pts,fill,stroke,1.3)};
+ const SIDE=[0,1,0],UP=[0,0,1];
  const mirror=(sd,near)=>{
-  const base=[13,sd*21,36],tip=[15,sd*26.5,37.5];
-  line(base,tip,'rgba(20,20,22,.9)',2.2);
+  const base=[34,sd*22,40],tip=[36,sd*28,42];
+  line(base,tip,'rgba(20,20,22,.92)',2.4);
   const p=pt(tip[0],tip[1],tip[2]);
-  q.fillStyle=near?shade(col,.9):shade(col,.6);
-  q.strokeStyle=OUT;q.lineWidth=1.4;
-  q.beginPath();q.roundRect(p[0]-3,p[1]-4.6,6,9.2,2.2);q.fill();q.stroke();
-  if(near){q.fillStyle='rgba(180,215,240,.85)';
-   q.beginPath();q.roundRect(p[0]-1.9,p[1]-3.5,3.8,7,1.6);q.fill()}};
+  q.fillStyle=near?shade(col,.92):shade(col,.62);q.strokeStyle=OUT;q.lineWidth=1.4;
+  q.beginPath();q.roundRect(p[0]-3.2,p[1]-5.4,6.4,10.8,2.4);q.fill();q.stroke();
+  if(near){q.fillStyle='rgba(185,218,242,.88)';
+   q.beginPath();q.roundRect(p[0]-2,p[1]-4.2,4,8.4,1.7);q.fill()}};
  if(visRr)mirror(-1,false);else if(visL)mirror(1,false);
- /* ---- karossens lodräta ytor (bara kameravända) ---- */
- const sideFace=(sd)=>{
-  const f=lit(sx*sd,sy*sd),S=sd*23;
-  face([[-53,S,BL],[53,S,BL],[53,S,BH-2],[46,S,BH],[-46,S,BH],[-53,S,BH-2]],shade(col,f),OUT);
-  /* nedre band + smuts */
-  face([[-53,S,BL],[53,S,BL],[53,S,13],[-53,S,13]],shade(col,f*.72));
-  /* sidolist */
-  face([[-50,S*1.005,16.5],[50,S*1.005,16.5],[50,S*1.005,18.3],[-50,S*1.005,18.3]],shade(col,f*1.18));
-  /* hjulvalv (mörka bågar, hjulen ritas dynamiskt ovanpå) */
-  for(const wf of[36,-36]){
-   const pts=[];for(let i=0;i<=14;i++){const t=i/14*Math.PI;
-    pts.push(pt(wf+Math.cos(t)*16,S*1.01,12.5+Math.sin(t)*15.5))}
-   poly(pts,'#101114',shade(col,f*.55),2.4)}
-  /* dörrar: fram + bak, handtag */
-  const door=(f1,f2)=>{
-   face([[f1,S*1.008,12],[f2,S*1.008,12],[f2,S*1.008,BH-.6],[f1,S*1.008,BH-.6]],null,'rgba(10,10,12,.45)',1.5);
-   line([f1+2.5,S*1.02,BH-3.4],[f1+7,S*1.02,BH-3.4],'rgba(15,15,17,.8)',2.4)};
-  door(14,-3);door(-5,-23);
-  /* sidosteg mellan hjulen */
-  face([[-19,S*1.04,8.2],[19,S*1.04,8.2],[19,S*1.04,10.6],[-19,S*1.04,10.6]],'#26282c',OUT,1.2);
-  /* blinkers fram + reflex bak */
-  face([[47,S*1.01,20],[52,S*1.01,20],[52,S*1.01,22.4],[47,S*1.01,22.4]],'#e8912d');
-  face([[-52,S*1.01,20],[-47,S*1.01,20],[-47,S*1.01,22.4],[-52,S*1.01,22.4]],'#b03028');
-  if(sd<0)disc([-30,S*1.01,21],FWD,UP,2.6,shade(col,f*.7),'rgba(10,10,12,.5)'); /* tanklock vänster */
-  /* bucklor på denna sida */
-  dent(2,S*1.03,19,13,sd>0?d.right:d.left);
-  dent(38,S*1.03,21,9,(sd>0?d.right:d.left)*.7);
-  /* dörrskada höger sida: springa / saknad dörr (fladdrande dörr dynamiskt) */
-  if(sd>0&&d.door>30){
-   if(d.door>88)face([[-3,S*1.02,11],[14,S*1.02,11],[14,S*1.02,BH],[ -3,S*1.02,BH]],'rgba(6,7,8,.96)','rgba(0,0,0,.7)',2);
-   else face([[-3,S*1.015,11.5],[14,S*1.015,11.5],[14,S*1.015,BH-.4],[-3,S*1.015,BH-.4]],null,'rgba(0,0,0,.75)',2.6);
-  }
+ /* sidoprofil: kort nos, lutande vindruta, hög rak kaross, avfasad bak */
+ const sideFace=sd=>{
+  const f=lit(sx*sd,sy*sd),S=sd*24;
+  face([[-54,S,10],[52,S,10],[56,S,15],[56,S,26],[42,S,31],[30,S,52],[24,S,54],[-48,S,54],[-54,S,50],[-56,S,44],[-56,S,16]],
+       shade(col,f),OUT,1.8);
+  /* nedre band, sidolist, skjutdörrskena */
+  face([[-55,S*1.005,10],[54,S*1.005,10],[55,S*1.005,15],[-55,S*1.005,15]],shade(col,f*.68));
+  line([-52,S*1.01,27],[48,S*1.01,27],shade(col,f*1.16),2.2);
+  if(sd>0)line([-36,S*1.012,33],[15,S*1.012,33],'rgba(15,15,17,.55)',1.8);
+  /* hjulvalv */
+  for(const wf of[38,-38]){
+   const pts=[];for(let i=0;i<=16;i++){const t=i/16*Math.PI;
+    pts.push(pt(wf+Math.cos(t)*16.5,S*1.01,11+Math.sin(t)*15))}
+   poly(pts,'#0f1013',shade(col,f*.5),2.6)}
+  /* fönsterband: förarhytt + minibussfönster med stolpar */
+  const win=(pts,amt)=>{face(pts.map(p=>[p[0],S*1.012,p[1]]),glassFill(false),'rgba(10,12,14,.7)',2);
+   const cx=pts.reduce((t,p)=>t+p[0],0)/pts.length;cracks(cx,S*1.03,43,7.5,amt);
+   line([pts[0][0]-2,S*1.02,50],[pts[0][0]-8,S*1.02,37],'rgba(255,255,255,.32)',3)};
+  win([[39,35],[32,50],[19,50],[19,35]],d.glass*.85);
+  win([[15,36],[15,50],[-5,50],[-5,36]],d.glass*.8);
+  win([[-9,36],[-9,50],[-27,50],[-27,36]],d.glass*.72);
+  win([[-31,36],[-31,50],[-47,50],[-47,36]],d.glass*.65);
+  /* dörrar: framdörr + skjutdörr höger / panel vänster */
+  const doorOut=(f1,f2)=>face([[f1,S*1.008,12],[f2,S*1.008,12],[f2,S*1.008,52],[f1,S*1.008,52]],
+    null,'rgba(10,10,12,.42)',1.5);
+  doorOut(17,41);line([20,S*1.02,31],[25,S*1.02,31],'rgba(15,15,17,.85)',2.6);
+  if(sd>0){
+   if(off.door){
+    face([[-7,S*1.02,12],[16,S*1.02,12],[16,S*1.02,52],[-7,S*1.02,52]],'rgba(7,8,9,.97)','rgba(0,0,0,.8)',2.2);
+    face([[-4,S*1.03,17],[12,S*1.03,17],[12,S*1.03,25],[-4,S*1.03,25]],'rgba(92,72,52,.95)');
+    face([[8,S*1.03,25],[13,S*1.03,25],[13,S*1.03,38],[8,S*1.03,38]],'rgba(70,58,48,.95)');
+   }else{
+    doorOut(-7,16);line([11,S*1.02,31],[15,S*1.02,31],'rgba(15,15,17,.85)',2.6);
+    if(d.door>30)face([[-7,S*1.015,12],[16,S*1.015,12],[16,S*1.015,52],[-7,S*1.015,52]],
+      null,'rgba(0,0,0,.78)',2.8);
+   }
+  }else doorOut(-7,16);
+  /* blinkers/reflex/tanklock */
+  face([[49,S*1.01,21],[54,S*1.01,21],[54,S*1.01,24],[49,S*1.01,24]],'#e8912d');
+  face([[-55,S*1.01,20],[-51,S*1.01,20],[-51,S*1.01,25],[-55,S*1.01,25]],'#b03028');
+  if(sd<0)disc([-42,S*1.01,24],[1,0,0],UP,2.7,shade(col,f*.68),'rgba(10,10,12,.5)');
+  dent(2,S*1.03,21,12,sd>0?d.right:d.left);
+  dent(44,S*1.03,22,8,(sd>0?d.right:d.left)*.7);
+  dent(-44,S*1.03,22,9,(sd>0?d.right:d.left)*.6);
  };
  if(visL)sideFace(-1);
  if(visRr)sideFace(1);
- /* front */
+ /* front: låg nos, bred grill, vinklade strålkastare */
  if(visF){
   const f=lit(fx,fy);
-  face([[53,-23,BL],[53,23,BL],[53,23,BH-2],[46,23,BH],[46,-23,BH],[53,-23,BH-2]],shade(col,f),OUT);
-  face([[53.4,-11,13],[53.4,11,13],[53.4,11,22],[53.4,-11,22]],'#1d1f23',OUT,1.4); /* grill */
-  for(let i=-3;i<=3;i++)line([53.7,i*3,13.8],[53.7,i*3,21.2],'rgba(150,155,160,.75)',1.8);
-  for(const sd of[-16.5,16.5]){
+  face([[56,-24,10],[56,24,10],[56,24,26],[42,24,31],[42,-24,31],[56,-24,26]],shade(col,f),OUT,1.8);
+  face([[56.5,-10,15],[56.5,10,15],[56.5,10,23],[56.5,-10,23]],'#1c1e22',OUT,1.4);
+  for(let i=-2;i<=2;i++)line([56.8,i*3.6,15.8],[56.8,i*3.6,22.2],'rgba(155,160,165,.8)',1.7);
+  for(const sd of[-1,1]){
    const broken=(sd<0?d.left:d.right)>55||d.front>78;
-   disc([53.4,sd,18.5],SIDE,UP,4.6,broken?'#4a4238':'#ffedb0','rgba(20,18,10,.8)');
-   if(!broken)disc([53.8,sd,18.5],SIDE,UP,2,'#fff8dc');
-   face([[53.4,sd-3.4,11.6],[53.4,sd+3.4,11.6],[53.4,sd+3.4,13.6],[53.4,sd-3.4,13.6]],'#e8912d');}
-  face([[55.5,-24,7.5],[55.5,24,7.5],[55.5,24,11.5],[55.5,-24,11.5]],'#2b2d31',OUT,1.6); /* stötfångare */
-  face([[55.8,-6,8.4],[55.8,6,8.4],[55.8,6,11],[55.8,-6,11]],'#e8e6da','rgba(0,0,0,.5)',1); /* skylt */
-  dent(53.6,-8,20,10,d.front);dent(53.6,10,16,8,d.front*.75);
+   face([[56.5,sd*12,19],[56.5,sd*22,20.5],[56.5,sd*22,25],[56.5,sd*12,25.5]],
+        broken?'#4a4238':'#ffedb0','rgba(20,18,10,.8)',1.4);
+   if(!broken)face([[56.8,sd*14,20.4],[56.8,sd*20,21.2],[56.8,sd*20,24],[56.8,sd*14,24.2]],'#fff8dc');
+   face([[56.5,sd*12,15.5],[56.5,sd*20,15.5],[56.5,sd*20,18],[56.5,sd*12,18]],'#e8912d');}
+  face([[58,-25,7],[58,25,7],[58,25,11.5],[58,-25,11.5]],'#2b2d31',OUT,1.6);
+  face([[58.3,-6,8],[58.3,6,8],[58.3,6,11],[58.3,-6,11]],'#e8e6da','rgba(0,0,0,.5)',1);
+  dent(56.6,-8,20,9,d.front);dent(56.6,10,16,7,d.front*.75);
  }
- /* bak */
+ /* bak: delade bakdörrar med rutor, vertikala bakljus, inget reservhjul */
  if(visR){
   const f=lit(-fx,-fy);
-  face([[-53,23,BL],[-53,-23,BL],[-53,-23,BH-2],[-46,-23,BH],[-46,23,BH],[-53,23,BH-2]],shade(col,f),OUT);
-  for(const sd of[-19,19])
-   face([[-53.4,sd-3,15],[-53.4,sd+3,15],[-53.4,sd+3,22],[-53.4,sd-3,22]],
-        d.rear>70?'#5a2a24':'#c22e24','rgba(30,5,5,.7)',1.2); /* bakljus */
-  face([[-55.5,24,7.5],[-55.5,-24,7.5],[-55.5,-24,11.5],[-55.5,24,11.5]],'#2b2d31',OUT,1.6);
-  face([[-55.8,6,8.4],[-55.8,-6,8.4],[-55.8,-6,11],[-55.8,6,11]],'#e8e6da','rgba(0,0,0,.5)',1);
-  line([-54,-14,7],[-57,-14,5.5],'#3a3c40',3.4); /* avgasrör */
-  dent(-53.6,12,19,9,d.rear);
+  face([[-56,24,10],[-56,-24,10],[-56,-24,50],[-50,-24,54],[-50,24,54],[-56,24,50]],shade(col,f),OUT,1.8);
+  for(const sd of[-1,1]){
+   face([[-56.5,sd*3,36],[-56.5,sd*20,36],[-56.5,sd*20,50],[-56.5,sd*3,50]],
+        glassFill(true),'rgba(10,12,14,.7)',2);
+   face([[-56.5,sd*20.5,16],[-56.5,sd*23.5,16],[-56.5,sd*23.5,30],[-56.5,sd*20.5,30]],
+        d.rear>70?'#5a2a24':'#c22e24','rgba(30,5,5,.7)',1.2);
+   line([-56.6,sd*3,31],[-56.6,sd*8,31],'rgba(15,15,17,.85)',2.6);}
+  line([-56.6,0,12],[-56.6,0,52],'rgba(10,10,12,.55)',2);
+  face([[-58,25,7],[-58,-25,7],[-58,-25,11.5],[-58,25,11.5]],'#2b2d31',OUT,1.6);
+  face([[-58.3,6,8],[-58.3,-6,8],[-58.3,-6,11],[-58.3,6,11]],'#e8e6da','rgba(0,0,0,.5)',1);
+  line([-56,-14,7],[-59,-14,5.5],'#3a3c40',3.4);
+  cracks(-56.8,10,43,8,d.glass*.7);dent(-56.6,-10,22,9,d.rear);
  }
- /* ---- ovansidor: motorhuv, bakdäck, midjerim ---- */
- const hoodLift=d.hood>38?Math.min(8,(d.hood-38)/8):0;
- face([[16,-21,BH],[48,-21,BH-1.6],[53,-19,BH-2.4],[53,19,BH-2.4],[48,21,BH-1.6],[16,21,BH]],
-      shade(col,1.1),OUT,1.4); /* motorhuv */
- line([20,0,BH+.2],[48,0,BH-1.4],shade(col,.88),2); /* huvens mittveck */
- if(hoodLift>1)face([[16,-20,BH],[16,20,BH],[16,20,BH+hoodLift],[16,-20,BH+hoodLift]],'rgba(10,10,10,.88)');
- face([[-53,-21,BH-2],[-44,-21,BH],[-44,21,BH],[-53,21,BH-2]],shade(col,1.02),OUT,1.4); /* bakdäck */
- face([[16,-23,BH],[-44,-23,BH],[-44,-21,BH],[16,-21,BH]],shade(col,.95));
- face([[-44,23,BH],[16,23,BH],[16,21,BH],[-44,21,BH]],shade(col,.95));
- dent(34,-9,BH+.4,11,d.hood);dent(34,10,BH+.2,9,d.hood*.8);
- dent(-48,0,BH-.6,10,d.trunk);
- /* ---- hytt: -44..16, tak 46, vindruta lutar ---- */
- const CH=46,CB=BH;
- const cabSide=(sd)=>{
-  const f=lit(sx*sd,sy*sd),S=sd*21.5;
-  face([[-44,S,CB],[16,S,CB],[9,S,CH],[-40,S,CH]],shade(col,f),OUT);
-  const win=(pts,amt)=>{face(pts,glassFill(false),'rgba(10,12,14,.65)',2);
-   const cx=pts.reduce((s,p)=>s+p[0],0)/pts.length;
-   cracks(cx,S*1.03,36.5,8,amt)};
-  win([[12.5,S*1.01,CB+4],[1,S*1.01,CB+4],[1,S*1.01,CH-3.4],[8.6,S*1.01,CH-3.4]],d.glass*.85);
-  win([[-2,S*1.01,CB+4],[-20,S*1.01,CB+4],[-20,S*1.01,CH-3.4],[-2,S*1.01,CH-3.4]],d.glass*.8);
-  win([[-23,S*1.01,CB+4],[-38,S*1.01,CB+4],[-37,S*1.01,CH-3.4],[-23,S*1.01,CH-3.4]],d.glass*.7);
-  /* reflexstrimma i rutorna */
-  line([10,S*1.02,CH-5],[2,S*1.02,CB+6],'rgba(255,255,255,.35)',3);
- };
- if(visL)cabSide(-1);
- if(visRr)cabSide(1);
- if(visF){ /* vindruta */
-  face([[16.4,-20.5,CB],[16.4,20.5,CB],[9.4,19.5,CH],[9.4,-19.5,CH]],shade(col,lit(fx,fy)*.92),OUT);
-  face([[16.9,-18,CB+2.6],[16.9,18,CB+2.6],[10.6,17,CH-3],[10.6,-17,CH-3]],glassFill(false),'rgba(10,12,14,.7)',2.2);
-  line([17.2,-13,CB+3.4],[13.4,-6,CB+9],'rgba(18,20,22,.85)',2.2); /* torkare */
-  line([17.2,13,CB+3.4],[13.4,6,CB+9],'rgba(18,20,22,.85)',2.2);
-  line([15,-12,CH-6],[17.4,-3,CB+5],'rgba(255,255,255,.4)',4);
-  cracks(14,0,36,12,d.glass);cracks(15,-11,33,7,d.glass*.8);
+ /* ovansidor: kort motorhuv (eller öppet motorrum), vindruta, tak */
+ if(off.hood){
+  face([[42,-16,30],[56,-15,26],[56,15,26],[42,16,30]],'rgba(16,15,14,.97)',OUT,1.6);
+  face([[46,-12,29],[52,-12,27.6],[52,12,27.6],[46,12,29]],'#34373c','rgba(0,0,0,.7)',1.4);
+  line([48,-8,29.4],[48,8,28.4],'#151619',3);line([51,-8,28.6],[51,8,27.8],'#555a60',2);
+ }else{
+  face([[42,-17,31],[56,-16,26.5],[56,16,26.5],[42,17,31]],shade(col,1.08),OUT,1.5);
+  line([44,0,30.8],[54,0,27],shade(col,.86),2);
+  const lift=d.hood>38?Math.min(7,(d.hood-38)/8):0;
+  if(lift>1)face([[42,-20,31],[42,20,31],[42,20,31+lift],[42,-20,31+lift]],'rgba(10,10,10,.88)');
+  dent(49,-8,29,9,d.hood);dent(49,9,28.6,8,d.hood*.8);
  }
- if(visR){ /* bakruta */
-  face([[-44.4,20.5,CB],[-44.4,-20.5,CB],[-40.4,-19.5,CH],[-40.4,19.5,CH]],shade(col,lit(-fx,-fy)*.92),OUT);
-  face([[-44.9,17,CB+3.4],[-44.9,-17,CB+3.4],[-41.6,-16,CH-3.4],[-41.6,16,CH-3.4]],glassFill(true),'rgba(10,12,14,.7)',2.2);
-  line([-45.2,10,CH-7],[-45.4,2,CB+6],'rgba(255,255,255,.3)',3.4);
-  cracks(-43,0,36,9,d.glass*.75);
+ if(visF||Math.abs(fy)>.25){
+  face([[42,-17,31],[42,17,31],[30,16,53],[30,-16,53]],shade(col,lit(fx,fy)*.9),OUT,1.5);
+  face([[41,-15,34],[41,15,34],[31.5,14,50.5],[31.5,-14,50.5]],glassFill(false),'rgba(10,12,14,.72)',2.2);
+  line([41.5,-12,35],[37,-5,44],'rgba(18,20,22,.85)',2.2);
+  line([41.5,12,35],[37,5,44],'rgba(18,20,22,.85)',2.2);
+  line([34,-13,49],[41,-4,36],'rgba(255,255,255,.38)',4);
+  cracks(37,0,42,11,d.glass);cracks(39,-10,38,6.5,d.glass*.8);
  }
- /* tak med överhäng + takräcke + antenn */
- face([[10.5,-20.5,CH],[-41.5,-20.5,CH],[-41.5,20.5,CH],[10.5,20.5,CH]],shade(col,1.16),OUT,1.8);
- for(const sd of[-13,13]){
-  line([7,sd,CH+1.6],[-38,sd,CH+1.6],'#2e3034',3);
-  for(const rf of[5,-14,-36])line([rf,sd,CH],[rf,sd,CH+1.6],'#2e3034',2.6);}
- line([-38,-18,CH],[-39,-18.6,CH+10],'rgba(25,25,28,.9)',1.6);
- {const p=pt(-39,-18.6,CH+10);q.fillStyle='#222';q.beginPath();q.arc(p[0],p[1],1.8,0,6.29);q.fill()}
- /* reservhjul på bakluckan: bara när baken vetter mot kameran/sidan */
- if(fy<.16){
-  disc([-55.5,0,27],SIDE,UP,12.6,'#151619','rgba(0,0,0,.75)');
-  disc([-56.6,0,27],SIDE,UP,10.4,'#202226');
-  disc([-57,0,27],SIDE,UP,6.4,'#7d828a','rgba(0,0,0,.6)');
-  disc([-57.4,0,27],SIDE,UP,2.4,'#3c3f44');
-  for(let i=0;i<5;i++){const t=i/5*6.283+.5;
-   disc([-57.2,Math.cos(t)*4.2,27+Math.sin(t)*4.2],SIDE,UP,1,'#2c2e33')}
- }
- /* närliggande spegel sist */
+ face([[30,-15.5,54],[-50,-15.5,54],[-50,15.5,54],[30,15.5,54]],shade(col,1.14),OUT,1.8);
+ for(const sd of[-10,-5,0,5,10])line([27,sd,54.4],[-47,sd,54.4],shade(col,.92),1.6);
+ line([-46,-18,54],[-47,-18.6,63],'rgba(25,25,28,.9)',1.6);
+ {const p=pt(-47,-18.6,63);q.fillStyle='#222';q.beginPath();q.arc(p[0],p[1],1.8,0,6.29);q.fill()}
  if(visRr)mirror(1,true);else if(visL)mirror(-1,true);
- else{mirror(1,true);mirror(-1,true)} /* rakt framifrån/bakifrån: båda */
+ else{mirror(1,true);mirror(-1,true)}
  slJeepCache[key]=c;return c;
 }
 const slSparks=[];
@@ -1017,8 +993,8 @@ function drawJeep(j){
  /* v71 (Robin: jeepen hackar mellan vinklarna): crossfade mellan de
     tva narmaste 18-vinkel-sprites i stallet for hardt byte var 20:e
     grad (geometrin poppade + residualrotationen nollstalldes). */
- const _f71=j.a/(Math.PI/9),_i0=Math.floor(_f71),_fr=_f71-_i0;
- const angIdx=((_i0%18)+18)%18,angIdx2=(angIdx+1)%18;
+ const _f71=j.a/(Math.PI/16),_i0=Math.floor(_f71),_fr=_f71-_i0;
+ const angIdx=((_i0%32)+32)%32,angIdx2=(angIdx+1)%32;
  const spr=slJeepSprite(j.col,angIdx,j),spr2=slJeepSprite(j.col,angIdx2,j);
  const sh33=j.slShake33?Math.max(0,1-(Date.now()-j.slShake33)/420):0;
  const x=Math.round(j.x+Math.sin(Date.now()/26)*3.2*sh33),
@@ -1075,56 +1051,56 @@ function drawJeep(j){
   }
  };
  const nearSd=fx>=0?1:-1;
- wheel(36,-nearSd,false);wheel(-36,-nearSd,false); /* bortre sidan */
- const _step=Math.PI/9;
+ wheel(38,-nearSd,false);wheel(-38,-nearSd,false); /* bortre sidan */
+ const _step=Math.PI/16;
  g.save();g.globalAlpha*=1-_fr;g.rotate(_fr*_step);
- g.drawImage(spr,-110,-114);g.restore();
+ g.drawImage(spr,-120,-128);g.restore();
  if(_fr>.02){g.save();g.globalAlpha*=_fr;g.rotate(-(1-_fr)*_step);
-  g.drawImage(spr2,-110,-114);g.restore()}
- /* v20: ingen synlig förare/person i jeepen (Robin) */
- wheel(36,nearSd,true);wheel(-36,nearSd,true); /* närliggande sidan */
+  g.drawImage(spr2,-120,-128);g.restore()}
+ /* v20: ingen synlig förare/person i transportern (Robin) */
+ wheel(38,nearSd,true);wheel(-38,nearSd,true); /* närliggande sidan */
  /* fladdrande dörr (halvöppen, slår i fartvind) — bara när höger sida syns */
  const spd=(slInJeep>=0&&SL2.jeeps[slInJeep]===j)?Math.abs(slJeepV):0;
  if(d.door>32&&d.door<=88&&!(j.partOff&&j.partOff.door)&&fx>.05){
   const flap=.35+Math.min(.8,spd/420)*(.55+.45*Math.sin(tm*11))+(d.door>62?.25:0);
-  const hinge=pt(14,23.5,11),tip=pt(14-Math.sin(flap)*17,23.5+Math.cos(flap)*9,11);
-  const tipT=pt(14-Math.sin(flap)*17,23.5+Math.cos(flap)*9,25.4),hingeT=pt(14,23.5,25.4);
+  const hinge=pt(16,24.5,11),tip=pt(16-Math.sin(flap)*23,24.5+Math.cos(flap)*10,11);
+  const tipT=pt(16-Math.sin(flap)*23,24.5+Math.cos(flap)*10,52),hingeT=pt(16,24.5,52);
   g.beginPath();g.moveTo(hinge[0],hinge[1]);g.lineTo(tip[0],tip[1]);
   g.lineTo(tipT[0],tipT[1]);g.lineTo(hingeT[0],hingeT[1]);g.closePath();
   g.fillStyle=SLJEEP_COLS[j.col%SLJEEP_COLS.length][1];g.fill();
   g.strokeStyle='rgba(0,0,0,.6)';g.lineWidth=2;g.stroke();
-  const wp=pt(14-Math.sin(flap)*8.5,23.5+Math.cos(flap)*4.5,33);
+  const wp=pt(16-Math.sin(flap)*11,24.5+Math.cos(flap)*5,43);
   g.fillStyle='rgba(140,185,215,.9)';g.beginPath();g.arc(wp[0],wp[1],4.6,0,6.29);g.fill();
  }
  /* v71: dörren borta = mörk dörröppning synlig, ingen dörr */
  if(j.partOff&&j.partOff.door&&fx>.05){
-  const p1=pt(14,23.5,10),p2=pt(-23,23.5,10),p3=pt(-23,23.5,40),p4=pt(14,23.5,40);
+  const p1=pt(16,24.5,11),p2=pt(-7,24.5,11),p3=pt(-7,24.5,52),p4=pt(16,24.5,52);
   g.beginPath();g.moveTo(p1[0],p1[1]);g.lineTo(p2[0],p2[1]);
   g.lineTo(p3[0],p3[1]);g.lineTo(p4[0],p4[1]);g.closePath();
   g.fillStyle='rgba(12,10,8,.94)';g.fill();
   g.strokeStyle='rgba(0,0,0,.8)';g.lineWidth=2.4;g.stroke();
-  const s1=pt(-16,23.5,16),s2=pt(6,23.5,16);
+  const s1=pt(-4,24.5,20),s2=pt(12,24.5,20);
   g.strokeStyle='rgba(90,70,50,.9)';g.lineWidth=5;
   g.beginPath();g.moveTo(s1[0],s1[1]);g.lineTo(s2[0],s2[1]);g.stroke();
  }
  /* motorhuv/baklucka fladdrar halvöppna */
- if(d.hood>38||(j.partOff&&j.partOff.hood)){
-  const lift=4+Math.min(8,(d.hood-38)/8)+(spd>60?Math.sin(tm*13)*2.4*Math.min(1,spd/300):0);
-  const p1=pt(16,-20,26+lift),p2=pt(50,-20,24.6),p3=pt(50,20,24.6),p4=pt(16,20,26+lift);
+ if(d.hood>38&&!(j.partOff&&j.partOff.hood)){
+  const lift=3+Math.min(7,(d.hood-38)/8)+(spd>60?Math.sin(tm*13)*2.2*Math.min(1,spd/300):0);
+  const p1=pt(42,-20,31+lift),p2=pt(56,-20,26.5),p3=pt(56,20,26.5),p4=pt(42,20,31+lift);
   g.beginPath();g.moveTo(p1[0],p1[1]);g.lineTo(p2[0],p2[1]);g.lineTo(p3[0],p3[1]);g.lineTo(p4[0],p4[1]);g.closePath();
   g.fillStyle='rgba(30,28,26,.92)';g.fill();
   g.strokeStyle=SLJEEP_COLS[j.col%SLJEEP_COLS.length][1];g.lineWidth=3;g.stroke();
  }
  if(d.trunk>38&&fy<.3){
   const lift=3+Math.min(7,(d.trunk-38)/9)+(spd>60?Math.sin(tm*10+2)*2*Math.min(1,spd/300):0);
-  const p1=pt(-52,-18,24.4),p2=pt(-44,-18,26+lift),p3=pt(-44,18,26+lift),p4=pt(-52,18,24.4);
+  const p1=pt(-56,-20,12),p2=pt(-58,-20,12+lift),p3=pt(-58,20,12+lift),p4=pt(-56,20,12);
   g.beginPath();g.moveTo(p1[0],p1[1]);g.lineTo(p2[0],p2[1]);g.lineTo(p3[0],p3[1]);g.lineTo(p4[0],p4[1]);g.closePath();
   g.fillStyle='rgba(30,28,26,.88)';g.fill();
   g.strokeStyle=SLJEEP_COLS[j.col%SLJEEP_COLS.length][1];g.lineWidth=3;g.stroke();
  }
  /* rök från motorn vid stor skada */
  if(d.front>48||j.hp<42){
-  const base=pt(40,0,28),amt=Math.min(1,(d.front-40)/55+(42-j.hp)/60);
+  const base=pt(48,0,30),amt=Math.min(1,(d.front-40)/55+(42-j.hp)/60);
   for(let i=0;i<7;i++){
    const ph=(tm*.55+i/7)%1;
    const px=base[0]+Math.sin(tm*2+i*2.1)*7*ph+ph*16;
@@ -1153,7 +1129,7 @@ function drawJeep(j){
   g.fillText('räckvidd ~'+(Math.max(0,j.fuel)/.015*4/1000).toFixed(1).replace('.',',')+' km',x,y-74);g.restore();
  }
 }
-window.SLjeepSprite=slJeepSprite;window.SLdrawJeep=drawJeep;
+window.SLjeepSprite=slJeepSprite;window.SLdrawJeep=drawJeep;window.SL75={angles:32,stepDeg:11.25,cache:()=>Object.keys(slJeepCache).length,cols:SLJEEP_COLS.map(c=>c[0])};
 try{const _ve=v5Ents;v5Ents=function(ents,vis,tm){_ve.apply(this,arguments);
  try{if(Z&&slOutdoor())for(const j of SL2.jeeps)
   if((j.z||'lindbyn')===Z.z&&vis({x:j.x,y:j.y},140))ents.push({y:j.y+22,d:()=>drawJeep(j)})}catch(e){}}}catch(e){}
@@ -1161,9 +1137,9 @@ try{const _fa2=findAct;findAct=function(){
  try{
   if(hero&&P.dead<=0&&Z&&slOutdoor()){
    if(slInJeep>=0){const j=SL2.jeeps[slInJeep];
-    return{k:'sl',l:'Gå ur jeepen ('+SLJEEP_COLS[j.col][0]+') · ⛽ '+Math.round(j.fuel)+'%',f:()=>{
+    return{k:'sl',l:'Gå ur transportern ('+SLJEEP_COLS[j.col][0]+') · ⛽ '+Math.round(j.fuel)+'%',f:()=>{
      slInJeep=-1;slJeepV=0;P.x=j.x+Math.cos(j.a+Math.PI/2)*52;P.y=j.y+Math.sin(j.a+Math.PI/2)*52;
-     msg('Du gick ur jeepen. Den står kvar här med '+Math.round(j.fuel)+'% bensin.');saveSL();drawHUD()}}}
+     msg('Du gick ur transportern. Den står kvar här med '+Math.round(j.fuel)+'% bensin.');saveSL();drawHUD()}}}
    let best=-1,bd=1e9;
    SL2.jeeps.forEach((j,i)=>{if((j.z||'lindbyn')!==Z.z)return;const d=Math.hypot(j.x-P.x,j.y-P.y);if(d<bd){bd=d;best=i}});
    if(best>=0&&bd<95){const j=SL2.jeeps[best];
@@ -1172,9 +1148,9 @@ try{const _fa2=findAct;findAct=function(){
       SL2.fuelCan--;j.fuel=Math.min(100,j.fuel+30);
       msg('Tankat! Bensin '+Math.round(j.fuel)+'% · dunkar kvar '+SL2.fuelCan);
       try{snd('coin')}catch(e){}saveSL();drawHUD()}};
-    return{k:'sl',l:'Sätt dig i jeepen ('+SLJEEP_COLS[j.col][0]+') · ⛽ '+Math.round(j.fuel)+'%',f:()=>{
+    return{k:'sl',l:'Sätt dig i transportern ('+SLJEEP_COLS[j.col][0]+') · ⛽ '+Math.round(j.fuel)+'%',f:()=>{
      slInJeep=best;slJeepV=0;P.x=j.x;P.y=j.y;
-     msg(j.fuel>0?'Jeep igång — vänster spak styr, R2 gasar analogt, L2 bromsar analogt, Kryss/Cirkel reserv (touch: GAS/BROMS). Den låter mycket, zombies hör den!'
+     msg(j.fuel>0?'Transportern igång — vänster spak styr, R2 gasar analogt, L2 bromsar analogt, Kryss/Cirkel reserv (touch: GAS/BROMS). Den låter mycket, zombies hör den!'
       :'Tanken är tom! Hämta en bensindunk i verkstad/industri/hamn/bondgård eller vid macken.');
      saveSL();drawHUD()}}}
   }
@@ -1282,7 +1258,7 @@ let slJeepLastT=0,slJeepSaveT=0,slScrapeT=0;
   }
   if(j.fuel<=0&&gas){
    slJeepV=Math.max(0,slJeepV-420*dt);
-   if(Math.random()<dt*2)msg('Tanken är tom — jeepen rullar ut. Fyll en bensindunk!');
+   if(Math.random()<dt*2)msg('Tanken är tom — transportern rullar ut. Fyll en bensindunk!');
   }
   /* styrning: svänger bara i rörelse, backning vänder svängen */
   if(Math.abs(slJeepV)>4&&steer){
@@ -1350,7 +1326,7 @@ let slJeepLastT=0,slJeepSaveT=0,slScrapeT=0;
     const impact=Math.abs(slJeepV);
     if(impact>55){
      const r=slJeepDamage(j,impact,hit.lx,hit.ly);
-     msg('Krock! Jeepens skick '+Math.round(j.hp)+'%'
+     msg('Krock! Transporterns skick '+Math.round(j.hp)+'%'
       +(r.glassBroke?' · rutan krossades!':'')
       +(j.dmg.door>88?' · dörren lossnade!':j.dmg.door>62?' · dörren hänger och fladdrar!':'')
       +(j.dmg.hood>38?' · motorhuven står halvöppen!':''));
@@ -1360,7 +1336,7 @@ let slJeepLastT=0,slJeepSaveT=0,slScrapeT=0;
      if(hit.ly>0)d.right=Math.min(100,d.right+2.5);else d.left=Math.min(100,d.left+2.5);
      if(hit.lx>0)d.front=Math.min(100,d.front+1.5);else d.rear=Math.min(100,d.rear+1.5);
      slJeepHpSync(j);slJeepCrashFx(j,hit.lx,hit.ly,.12);slCarScrapeSound();saveSL();
-     msg('Skrap! Jeepens skick '+Math.round(j.hp)+'%');
+     msg('Skrap! Transporterns skick '+Math.round(j.hp)+'%');
     }
     slJeepV=impact>55?-slJeepV*.16:0;slJeepLat*=.2;
    }else{
@@ -1444,7 +1420,7 @@ let slJeepLastT=0,slJeepSaveT=0,slScrapeT=0;
        m.aggro=1;m.slMem={x:j.x,y:j.y,t:Date.now(),k:'jeep'};
       }
       slJeepV*=.84; /* dunsen bromsar bilen lite */
-      msg('Du körde på en zombie! Den kastades omkull. Jeepens skick '
+      msg('Du körde på en zombie! Den kastades omkull. Transporterns skick '
        +Math.round(j.hp)+'%');
       saveSL();
      }}
@@ -1462,7 +1438,7 @@ try{addEventListener('beforeunload',()=>saveSL());
 
 
 /* v11 jeep-markörer på minimapen (Robin frågade vart jeeparna är):
-   🚙 i jeepens färg, klämd till minimap-kanten om den är utanför vyn */
+   🚙 i transporterns färg, klämd till minimap-kanten om den är utanför vyn */
 try{const _mini=mini;mini=function(){_mini.apply(this,arguments);
  try{if(!Z||!slOutdoor()||typeof mc==='undefined')return;
   const s=208,tx=P.x/T,ty=P.y/T,span=40,k=s/span;
@@ -2512,10 +2488,10 @@ function slUseItem(k){
    msg(SL2.clothOn?'Tjocka kläder på — bett gör mindre skada.':'Kläderna avtagna, ligger i väskan.')}
   else if(k==='fuel'){
    const j=(SL2.jeeps||[]).find(j2=>Math.hypot(j2.x-P.x,j2.y-P.y)<130);
-   if(!j){msg('Bensindunk i väskan — gå till en jeep och fyll där.');return false}
-   if(j.fuel>=99){msg('Jeepens tank är redan full.');return false}
+   if(!j){msg('Bensindunk i väskan — gå till en transporter och fyll där.');return false}
+   if(j.fuel>=99){msg('Transporterns tank är redan full.');return false}
    SL2.fuelCan--;j.fuel=Math.min(100,j.fuel+30);
-   msg('Du fyller jeepen från dunken. Tank '+Math.round(j.fuel)+'% · dunkar kvar '+SL2.fuelCan);
+   msg('Du fyller transportern från dunken. Tank '+Math.round(j.fuel)+'% · dunkar kvar '+SL2.fuelCan);
    try{snd('coin')}catch(e){}
   }
   else{msg(SLITEMS[k].icon+' '+SLITEMS[k].n+' ×'+slItemCount(k)+' — '+SLITEMS[k].d+'.');return false}
@@ -4780,7 +4756,7 @@ try{const _lo19=slLootOpen;slLootOpen=function(){
 try{const _da19=doAct;doAct=function(){
  if(slInCar()){
   const l=(typeof ACT!=='undefined'&&ACT)?ACT.l:'';
-  if(!/Gå ur jeepen/.test(l))return;
+  if(!/Gå ur transportern/.test(l))return;
  }
  return _da19.apply(this,arguments)}}catch(e){}
 /* grepp/bett ska inte nå föraren i bilen */
@@ -4966,10 +4942,10 @@ function slCarButtons(){
    b.addEventListener('touchend',off);b.addEventListener('pointerleave',off)};
   hold(gas,v=>slGasTouch=v);hold(brake,v=>slBrakeTouch=v);hold(hand,v=>slHandTouch=v);
   exit.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();
-   if(slInCar()&&typeof ACT!=='undefined'&&ACT&&/Gå ur jeepen/.test(ACT.l))doAct();
+   if(slInCar()&&typeof ACT!=='undefined'&&ACT&&/Gå ur transportern/.test(ACT.l))doAct();
    else if(slInCar()){const j=SL2.jeeps[slInJeep];slInJeep=-1;slJeepV=0;
     P.x=j.x+Math.cos(j.a+Math.PI/2)*52;P.y=j.y+Math.sin(j.a+Math.PI/2)*52;
-    msg('Du gick ur jeepen. Den står kvar här med '+Math.round(j.fuel)+'% bensin · skick '+Math.round(j.hp)+'%.');
+    msg('Du gick ur transportern. Den står kvar här med '+Math.round(j.fuel)+'% bensin · skick '+Math.round(j.hp)+'%.');
     saveSL();drawHUD()}});
   document.body.appendChild(wrap);
  }
@@ -5055,14 +5031,14 @@ function slCarToggle20(){
   }
   const j=SL2.jeeps[slInJeep];slInJeep=-1;slJeepV=0;
   P.x=j.x+Math.cos(j.a+Math.PI/2)*52;P.y=j.y+Math.sin(j.a+Math.PI/2)*52;
-  msg('Du gick ur jeepen. Den står kvar här med '+Math.round(j.fuel)
+  msg('Du gick ur transportern. Den står kvar här med '+Math.round(j.fuel)
    +'% bensin · skick '+Math.round(j.hp)+'%.');
   saveSL();drawHUD();return true;
  }
  const best=slNearJeep20();if(best<0)return false;
  const j=SL2.jeeps[best];slInJeep=best;slJeepV=0;P.x=j.x;P.y=j.y;
  const n=slPadNames();
- msg(j.fuel>0?'Jeep igång — vänster spak styr, R2 gasar analogt, L2 bromsar analogt, '
+ msg(j.fuel>0?'Transportern igång — vänster spak styr, R2 gasar analogt, L2 bromsar analogt, '
    +n.attack+' handbroms, '+n.takeAll+' går ur. Den låter mycket, zombies hör den!'
   :'Tanken är tom! Hämta en bensindunk i verkstad/industri/hamn/bondgård eller vid macken.');
  saveSL();drawHUD();return true;
@@ -5070,7 +5046,7 @@ function slCarToggle20(){
 window.SLcarToggle20=slCarToggle20;
 /* fartspärr även för pil upp-interact och touch Gå ur */
 try{const _da20=doAct;doAct=function(){
- if(slInCar()&&typeof ACT!=='undefined'&&ACT&&/Gå ur jeepen/.test(ACT.l)
+ if(slInCar()&&typeof ACT!=='undefined'&&ACT&&/Gå ur transportern/.test(ACT.l)
   &&Math.abs(slJeepV||0)>60){
   if(Date.now()-slBrakeHintT20>1500){slBrakeHintT20=Date.now();
    msg('Bromsa först — du kan inte gå ur i fart.')}
@@ -5115,8 +5091,8 @@ setInterval(()=>{
   const n=slPadNames();
   const txt=slInCar()
    ?(Math.abs(slJeepV||0)>60?'🎮 Bromsa först för att gå ur'
-     :'🎮 '+n.takeAll+': Gå ur jeepen')
-   :'🎮 '+n.takeAll+': Sätt dig i jeepen';
+     :'🎮 '+n.takeAll+': Gå ur transportern')
+   :'🎮 '+n.takeAll+': Sätt dig i transportern';
   if(el.dataset.txt!==txt){el.dataset.txt=txt;el.dataset.since=Date.now();
    el.textContent=txt;el.style.opacity='1'}
   else if(Date.now()-(+el.dataset.since||0)>3500)el.style.opacity='.35';
@@ -8032,7 +8008,7 @@ try{const _rows27=slLootRows;slLootRows=function(){
      +Math.round(SL2.weapon.dur)+'% · +45% för 1 material/2 pinnar'
      :'Inget vapen equipat',
     take:()=>sl27RepairWeapon()},
-   {kind:'mat',n:'🚙 Reparera jeepen',
+   {kind:'mat',n:'🚙 Reparera transportern',
     sub:(()=>{const j=SL2.jeeps.reduce((b,x)=>Math.hypot(x.x-P.x,x.y-P.y)<Math.hypot(b.x-P.x,b.y-P.y)?x:b,SL2.jeeps[0]);
      return 'Närmaste jeep skick '+Math.round(j.hp)+'%'
       +((j.partOff&&j.partOff.hood)?' · motorhuven borta':'')
@@ -11175,7 +11151,7 @@ function sl34Toggle(force){
  if(want){
   if(!document.body.classList.contains('playing'))return false;
   if(typeof slInJeep!=='undefined'&&slInJeep>=0){
-   msg('🧎 Du kan inte smyga i jeepen — gå ur först.');return false}
+   msg('🧎 Du kan inte smyga i transportern — gå ur först.');return false}
   if(P&&P.dead>0)return false;
  }
  if(want===sl34Sneak)return sl34Sneak;
@@ -11684,7 +11660,7 @@ function sl36DropItem(k){
  const c=SLITEM_COUNTER[k];if(!c)return false;
  if((SL2[c]|0)<=0)return false;
  if(typeof slInJeep!=='undefined'&&slInJeep>=0){
-  msg('🚙 Gå ur jeepen först för att släppa saker.');return false}
+  msg('🚙 Gå ur transportern först för att släppa saker.');return false}
  SL2[c]--;
  if(k==='cloth'&&(SL2.cloth|0)<=0)SL2.clothOn=0;
  if(k==='backpack'&&(SL2.backpack|0)<=0)SL2.backpackOn=0;
@@ -11702,7 +11678,7 @@ function sl36DropWeapon(id){
  if(!it&&equipped)it=hero.eq.vapen;
  if(!it)return false;
  if(typeof slInJeep!=='undefined'&&slInJeep>=0){
-  msg('🚙 Gå ur jeepen först för att släppa saker.');return false}
+  msg('🚙 Gå ur transportern först för att släppa saker.');return false}
  if(equipped){hero.eq.vapen=null;SL2.eqW=null;
   SL2.weapon={k:'hander',dur:100}}
  hero.bag=(hero.bag||[]).filter(x=>x.id!==id);
@@ -12527,7 +12503,7 @@ function sl39DrawColonists(ents,vis,tm){
    try{
     /* v66: ren kolonist-look. Förut kopierades spelarens LKF rakt av:
        slInf gav kolonisterna spelarens gröna infektionssilhuett och
-       slCar (satt när spelaren sitter i jeepen) dolde figuren helt —
+       slCar (satt när spelaren sitter i transportern) dolde figuren helt —
        Karim försvann/ändrades i bil mot ute. Även vapen/blod/smyg/
        block/utrustning ärvdes. Nu bara egen dy + eget utseende. */
     const lk={dy:c.dy,ap:c.ap,nw:1};
@@ -14294,7 +14270,7 @@ window.SL45={sleepSpot:sl45SleepSpot,
    .map((s,idx)=>sl45MapSleeper(hi,s,idx))}};
 
 /* ===== v51 · PASSAGERARE I JEEPN (Robin godkände 2026-12-27) =====
-   Förare + 3 passagerare = hela laget (max 4). Första i jeepen
+   Förare + 3 passagerare = hela laget (max 4). Första i transportern
    kör (plats 0), nästa tar ledig passagerarplats 1-3, femte får
    "Jeepen är full (4/4)". I/ur med interact (pil upp/touch),
    Triangel/Y och touch Gå ur — samma vägar som förut, alla går
@@ -14362,7 +14338,7 @@ function sl51Enter(idx){
  }else{
   const driver=occ.find(o=>o.seat===0);
   msg('🚙 Du sitter som passagerare (plats '+(seat+1)+'/4, '
-   +occ.length+'/4 i jeepen)'
+   +occ.length+'/4 i transportern)'
    +(driver?' — '+driver.n+' kör.':' — väntar på förare.')
    +' Ingen strid i bilen, zombies når dig inte här inne. '
    +'Gå ur med interact/Triangel/Gå ur när bilen står stilla.');
@@ -14385,7 +14361,7 @@ function sl51Exit(force){
  const ca=Math.cos(j.a),sa=Math.sin(j.a);
  P.x=j.x+off[0]*ca-off[1]*sa;P.y=j.y+off[0]*sa+off[1]*ca;
  slInJeep=-1;sl51Seat=-1;slJeepV=0;slJeepLat=0;sl51Speed=0;
- msg('Du gick ur jeepen'+(seat>0?' (passagerare)':'')
+ msg('Du gick ur transportern'+(seat>0?' (passagerare)':'')
   +'. Den står kvar här med '+Math.round(j.fuel)
   +'% bensin · skick '+Math.round(j.hp)+'%.');
  try{if(typeof sl25PushJeeps==='function')sl25PushJeeps()}catch(e){}
@@ -14403,7 +14379,7 @@ try{const _fa51=findAct;findAct=function(){
    if(typeof slInJeep!=='undefined'&&slInJeep>=0){
     const j=SL2.jeeps[slInJeep],occ=sl51Occupants(slInJeep);
     return{k:'sl',show:1,
-     l:'Gå ur jeepen ('+(sl51Seat===0?'förare':'passagerare plats '
+     l:'Gå ur transportern ('+(sl51Seat===0?'förare':'passagerare plats '
        +(sl51Seat+1))+', '+occ.length+'/4) · ⛽ '+Math.round(j.fuel)+'%',
      f:()=>sl51Exit()};
    }
@@ -14414,9 +14390,9 @@ try{const _fa51=findAct;findAct=function(){
      const occ=sl51Occupants(best),free=sl51FreeSeat(best);
      return{k:'sl',show:1,
       l:free<0?'🚙 Jeepen är full (4/4)'
-       :free===0?'Sätt dig i jeepen och kör ('+SLJEEP_COLS[j.col][0]
+       :free===0?'Sätt dig i transportern och kör ('+SLJEEP_COLS[j.col][0]
          +', '+occ.length+'/4) · ⛽ '+Math.round(j.fuel)+'%'
-       :'Sitt med som passagerare ('+occ.length+'/4 i jeepen) · ⛽ '
+       :'Sitt med som passagerare ('+occ.length+'/4 i transportern) · ⛽ '
          +Math.round(j.fuel)+'%',
       f:()=>sl51Enter(best)};
     }
@@ -14959,7 +14935,7 @@ window.SL46={v:46};
    gas/back, 35% av det vid rullning/broms. Full tank ~6 667
    rutor = ~26,7 km (1 ruta = 4 m) = ~4,6 tur/retur spawn->
    Norrhamns centrum, Älvudden tvärs 3,2%, Norrhamn tvärs 9,9%.
-   Bensindunk +30% i jeepen (2 000 rutor, ~1,4 tur/retur;
+   Bensindunk +30% i transportern (2 000 rutor, ~1,4 tur/retur;
    generatorn +45% som förut, mindre tank). Mack/dunkar behövs
    fortfarande på långa expeditioner. Exakt bensinminne orört:
    samma j.fuel sparas/delas som förut, mätaren visar räckvidd. */
@@ -15822,9 +15798,9 @@ try{const _ve71=v6Ents;v6Ents=function(ents,vis,tm){
 function repair(){
  try{
   const j=SL2.jeeps.reduce((b,x)=>Math.hypot(x.x-P.x,x.y-P.y)<Math.hypot(b.x-P.x,b.y-P.y)?x:b,SL2.jeeps[0]);
-  if(Math.hypot(j.x-P.x,j.y-P.y)>420){msg('🚙 Jeepen är för långt bort — parkera den vid verkstaden.');return false}
+  if(Math.hypot(j.x-P.x,j.y-P.y)>420){msg('🚙 Transportern är för långt bort — parkera den vid verkstaden.');return false}
   if(j.hp>=100&&!(j.partOff&&(j.partOff.hood||j.partOff.door))){
-   msg('🚙 Jeepen är redan i fullt skick.');return false}
+   msg('🚙 Transportern är redan i fullt skick.');return false}
   if((SL2.mat||0)<2){msg('🚙 Reparation kräver 2 material. Leta i verkstad/industri/lager.');return false}
   SL2.mat-=2;const d=window.SLjeepDmg(j);
   for(const k in d)d[k]=Math.max(0,d[k]-35);
@@ -15833,7 +15809,7 @@ function repair(){
   if(d.door<40)j.partOff.door=0;
   if(!j.partOff.hood&&!j.partOff.door)j.lostParts=[];
   j.hp=Math.max(0,Math.round(100-(d.front+d.rear+d.left+d.right+d.glass+d.door+d.hood)/7));try{saveSL()}catch(e){}
-  try{msg('🔧 Jeep reparerad! Skick '+Math.round(j.hp)+'%'
+  try{msg('🔧 Transporter reparerad! Skick '+Math.round(j.hp)+'%'
    +(j.partOff.hood?' · motorhuven saknas fortfarande':'')
    +(j.partOff.door?' · dörren saknas fortfarande':''))}catch(e){}
   return true;
