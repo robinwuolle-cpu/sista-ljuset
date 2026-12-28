@@ -1,3 +1,27 @@
+## v78 — UI-förbättringar x8 + snabbvapenbyte (2026-12-28)
+Robin kör alla + enkelt byta vapen utan meny.
+1 Lagerkoll-rad i kolonin: nivå, mat/vatten/bensin/ammo + dygn kvar
+färgkodat. 2 Varningar som ikonrad, tryck visar detalj.
+3 Interact-knappen visar alltid vad den gör (✋ + text, synlig).
+4 Minimap större vid tryck (92→300 px), vägar kvar, koloni-ruta 🏰
+och lagmedlemmar gröna med namn i stor vy. 5 Väska: sökfält,
+sortering namn/tyngst/sämst skick, tunga saker ⚖️-markerade.
+6 Lagpanel: hälsa/hunger/törst/plats per medlem (synkas i
+medlems-push). 7 Uppdragsrad under varningarna med progress +
+avstånd till kolonisten. 8 Klocka + plundringstid i en pill uppe
+i mitten. Snabbvapenbyte: vapenrad vid attackknappen med ikon,
+skick% och ammo/pilar, tryck byter direkt, ⟳/Q/pil höger
+cirkulerar senaste vapen, ingen meny/paus i strid.
+Testat headless mobil 844×390, FAILS [], inga pageerrors:
+lagerkoll, uppdrag 98 m, klockpill, ikonrad+detalj, minimap
+tryck stor/liten, Q-cirkulering kniv→yxa→båge, interact-text,
+väska sök yxa/sortering/tunga, lagpanel ❤️/🍗.
+Skärmbilder i ~/workspace/sista-ljuset-v78/.
+Obevisat: iPhone-känsla, handkontroll pil höger, riktig
+multiplayer lagmedlemmar på minimap.
+Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 78),
+index.html (?v=78), version.json, LOGG.md. Inga nya regler.
+
 ## v77 — Markblod under bilen (2026-12-28)
 Robin skärmbild v76: blod på marken låg som overlay över transportern.
 Rotorsak: fläckar/pölar/spår ritades redan i marklagret, men likpölen +

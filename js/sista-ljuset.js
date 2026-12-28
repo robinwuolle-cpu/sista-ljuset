@@ -421,7 +421,8 @@ function drawHUD(){
  bar('med',SL2.inf,SL2.inf>=75?'#ff5a4d':SL2.inf>=40?'#ffd23d':'#8fd14a',SL2.inf>=75);
  if(slBars.med)slBars.med.style.display=SL2.inf>0?'':'none';
  const wepEl=hudEl.querySelector('#slWep');if(wepEl)wepEl.remove();
- if(slClock){slClock.textContent=raidOpen()?'⚠️🕗 20:00–22:30':'🕗 20:00–22:30';
+ if(slClock){const _n78=new Date(),_t78=String(_n78.getHours()).padStart(2,'0')+':'+String(_n78.getMinutes()).padStart(2,'0');
+  slClock.textContent='🕗 '+_t78+(raidOpen()?' · ⚠️ PLUNDRING 20:00–22:30':' · plundring 20:00–22:30');
   slClock.style.borderColor=raidOpen()?'#ff5a4d':'rgba(255,210,120,.4)';
   slClock.style.color=raidOpen()?'#ffb1a1':'#ffe9c4';}
  slPlace();
@@ -5950,6 +5951,9 @@ async function sl25PushMember(extra){
  const d=sl25Db();if(!d||!sl25Code)return false;
  const m=Object.assign({n:sl25Name(),lastSeen:Date.now(),offline:0,
   dead:(typeof P!=='undefined'&&P&&P.dead>0)?1:0,
+  hp:(typeof P!=='undefined'&&P)?Math.max(0,Math.round(P.hp)):120,
+  hunger:Math.round(SL2.hunger||0),thirst:Math.round(SL2.thirst||0),
+  zone:(typeof Z!=='undefined'&&Z)?Z.z:'',
   sleep:sl25SleepObj()},extra||{});
  try{await d.doc(sl25TeamPath(sl25Code)).update({members:{[uid]:m}});
   return true}catch(e){return false}
@@ -6773,9 +6777,14 @@ function sl25RenderPanel(){
    const online=sl25MemberOnline(m);
    const state=m.dead?'💀 död':online?'🟢 online':
     (m.sleep?'💤 sover i basen':'⚪ offline');
+   const zn={lindbyn:'Älvudden',norrhamn:'Norrhamn',vagen:'Vägen norrut'}[m.zone]||m.zone||'';
    body.append(sl25Row((m.uid===uid?'⭐ ':'👤 ')+
     '<b>'+String(m.n||'Överlevare')+'</b>&nbsp;· '+state+
-    (m.uid===uid?' · du':'')));
+    (m.uid===uid?' · du':'')+
+    '<br><small style="color:#cbbfa5">❤️ '+(m.hp==null?'?':m.hp)
+    +' · 🍗 '+(m.hunger==null?'?':m.hunger+'%')
+    +' · 💧 '+(m.thirst==null?'?':m.thirst+'%')
+    +(zn?' · 📍 '+zn:'')+'</small>'));
   }
   const b=sl25LocalBase();
   body.append(sl25Row(b.house>=0?
@@ -16669,4 +16678,360 @@ window.SL73={get,persons,need,days:daysLeft,colonists,slots,
   mat:col().store.mat|0}}};
 })();
 
+})();
+
+/* ===== v78 · UI-FÖRBÄTTRINGAR x8 + SNABBVAPENBYTE (Robin kör alla
+   + enkelt byta vapen utan meny) =====
+   1 lagerkoll-rad i kolonin, 2 varningar ikonrad (tryck=detalj),
+   3 interact-knappen visar vad den gör, 4 minimap större vid tryck
+   (vägar/koloni/lagmedlemmar), 5 väska sök/sortering/tunga,
+   6 lagpanel hälsa/hunger/plats, 7 uppdragsrad med avstånd,
+   8 klocka+plundringstid i en pill. + vapenrad: tryck byt direkt,
+   ⟳/Q/pil höger cirkulerar, skick/ammo syns, ingen paus/meny.
+   Ren mitten kvar, mobil + handkontroll. */
+(function(){
+'use strict';
+const $q=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+try{const st=document.createElement('style');st.id='sl78Css';
+st.textContent=
+ '#sl78Stock{position:fixed;top:calc(max(6px,env(safe-area-inset-top)) + 30px);left:50%;transform:translateX(-50%);z-index:46;pointer-events:none;background:rgba(10,14,10,.62);border:1px solid rgba(255,210,120,.45);color:#ffe9c4;border-radius:999px;padding:3px 10px;font:700 11.5px system-ui;white-space:nowrap}'
+ +'#sl78Quest{position:fixed;left:max(8px,env(safe-area-inset-left));z-index:46;pointer-events:none;background:rgba(10,14,10,.55);border:1px solid rgba(160,200,255,.4);color:#dceaff;border-radius:8px;padding:3px 8px;font:600 11px system-ui;max-width:min(60vw,262px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+ +'#slWarn{pointer-events:auto!important;cursor:pointer}'
+ +'#slWarn .sl78Ico{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;margin-right:4px;border-radius:8px;background:rgba(255,120,80,.18);font-size:15px}'
+ +'#slWarn .sl78Detail{display:block;margin-top:3px}'
+ +'#mini.sl78Big{width:min(62vw,300px)!important;height:min(62vw,300px)!important}'
+ +'#sl78Wep{position:fixed;right:calc(max(8px,env(safe-area-inset-right)) + 96px);bottom:calc(max(6px,env(safe-area-inset-bottom)) + 118px);z-index:46;display:flex;flex-direction:column;gap:4px;align-items:flex-end}'
+ +'#sl78Wep button{pointer-events:auto;min-width:44px;min-height:34px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:rgba(12,14,12,.66);color:#ffe9c4;font:700 11px system-ui;padding:2px 7px;cursor:pointer}'
+ +'#sl78Wep button.cur{border-color:#ffd66a;background:rgba(90,64,10,.75);box-shadow:0 0 10px rgba(255,214,106,.5)}'
+ +'#act.sl78Show{display:block!important}'
+ +'#sl78BagTools{display:flex;gap:6px;margin:6px 0;flex-wrap:wrap}'
+ +'#sl78BagTools input{flex:1;min-width:120px;min-height:36px;border-radius:9px;border:1px solid rgba(255,210,120,.45);background:rgba(0,0,0,.45);color:#ffe9c4;padding:0 10px;font:600 13px system-ui}'
+ +'#sl78BagTools select{min-height:36px;border-radius:9px;border:1px solid rgba(255,210,120,.45);background:rgba(20,16,10,.9);color:#ffe9c4;font:600 12px system-ui}'
+ +'.sl78Heavy{outline:2px solid rgba(255,160,60,.8)!important}';
+document.head.append(st)}catch(e){}
+function mk(id){let el=document.getElementById(id);
+ if(!el){el=document.createElement('div');el.id=id;
+  document.body.append(el)}return el}
+const playing=()=>document.body.classList.contains('playing')
+ &&typeof P!=='undefined'&&P;
+/* 1 lagerkoll i kolonin */
+function stockRow(){
+ const el=mk('sl78Stock');let show=false,txt='';
+ try{
+  if(playing()&&window.SL38&&SL38.inColony()){
+   const c=SL38.get(),r=c.r73;
+   if(r&&r.stock){
+    const col=Math.max(2,8+((r.level|0)-1)*2-(r.left|0));
+    let persons=col;
+    if(c.ruler)persons+=Math.max(1,r.rulerMembers|0||1);
+    for(const code in (r.houses||{}))
+     persons+=Math.max(1,r.houses[code].members|0||1);
+    const need={food:persons,water:persons,
+     fuel:Math.max(1,Math.round(persons/4)),
+     ammo:Math.max(1,Math.round(persons/3))};
+    const d=k=>Math.floor((r.stock[k]|0)/Math.max(1,need[k]));
+    const colr=k=>d(k)<2?'#ff8a7a':d(k)<4?'#ffd66a':'#9fe39a';
+    txt='🏰 Nv '+(r.level|0||1)+' · '
+     +[['food','🍗'],['water','🧴'],['fuel','⛽'],['ammo','🔸']]
+      .map(([k,i])=>i+' '+(r.stock[k]|0)
+       +' <span style="color:'+colr(k)+'">('+d(k)+' dygn)</span>')
+      .join(' · ');
+    show=true;
+   }
+  }
+ }catch(e){}
+ el.style.display=show?'':'none';
+ if(show&&el.innerHTML!==txt)el.innerHTML=txt;
+}
+/* 8 klocka + plundringstid i en pill */
+function clockPill(){
+ try{const el=document.getElementById('slClock');if(!el)return;
+  const now=new Date();
+  const hh=String(now.getHours()).padStart(2,'0'),
+   mm=String(now.getMinutes()).padStart(2,'0');
+  const raid=(typeof raidOpen==='function'&&raidOpen());
+  const txt='🕗 '+hh+':'+mm+(raid
+   ?' · ⚠️ PLUNDRING 20:00–22:30':' · plundring 20:00–22:30');
+  if(el.textContent!==txt)el.textContent=txt;
+ }catch(e){}
+}
+/* 2 varningar: ikonrad, tryck visar detalj */
+let warnOpen=false,warnSrc='';
+function warnIcons(){
+ try{const el=document.getElementById('slWarn');if(!el)return;
+  const rows=[...el.querySelectorAll('.slWarnRow')]
+   .map(r=>r.textContent.trim()).filter(Boolean);
+  if(!rows.length){ /* ikonform: återställ detalj efter omskrivning */
+   if(warnOpen&&warnSrc&&!el.querySelector('.sl78Detail'))
+    for(const t of warnSrc.split('|')){
+     const sp=document.createElement('span');
+     sp.className='sl78Detail';sp.textContent=t;el.append(sp)}
+   return}
+  warnSrc=rows.join('|');
+  const ico=t=>{const m=t.match(/^(\S+)/);return m?m[1]:'⚠️'};
+  el.innerHTML=rows.map(t=>'<span class="sl78Ico" title="'
+    +esc(t)+'">'+esc(ico(t))+'</span>').join('')
+   +(warnOpen?rows.map(t=>'<span class="sl78Detail">'
+     +esc(t)+'</span>').join(''):'');
+  el.onclick=e=>{e.stopPropagation();warnOpen=!warnOpen;
+   el.querySelectorAll('.sl78Detail').forEach(d=>d.remove());
+   if(warnOpen)for(const t of warnSrc.split('|')){
+    const s=document.createElement('span');
+    s.className='sl78Detail';s.textContent=t;el.append(s)}};
+ }catch(e){}
+}
+/* 3 interact-knappen visar vad den gör */
+function actLabel(){
+ try{const b=document.getElementById('act');if(!b)return;
+  if(typeof ACT!=='undefined'&&ACT&&ACT.l){
+   const t='✋ '+ACT.l;
+   if(b.textContent!==t)b.textContent=t;
+   b.hidden=false;b.classList.add('sl78Show');b.title=ACT.l;
+  }
+ }catch(e){}
+}
+/* 4 minimap större vid tryck + lagmedlemmar/koloni-markör */
+let miniBig=false;
+try{const miniEl=document.getElementById('mini');
+ if(miniEl){miniEl.title='Tryck: större karta';
+  miniEl.addEventListener('click',e=>{
+   e.stopPropagation();e.preventDefault();
+   miniBig=!miniBig;
+   miniEl.classList.toggle('sl78Big',miniBig);
+  },true);
+ }
+ const _mini78=mini;mini=function(){
+  _mini78.apply(this,arguments);
+  try{
+   if(!Z||typeof mc==='undefined'||typeof P==='undefined'||!P)return;
+   const s=208,span=40,k=s/span,tx=P.x/T,ty=P.y/T;
+   const X=t=>(t-tx)*k+s/2,Y=t=>(t-ty)*k+s/2;
+   mc.save();mc.beginPath();mc.rect(0,0,s,s);mc.clip();
+   /* kolonin i Norrhamn */
+   if(Z.z==='norrhamn'){
+    mc.strokeStyle='#ffd66a';mc.lineWidth=2;
+    mc.strokeRect(X(386),Y(292),61*k,68*k);
+    mc.fillStyle='#ffd66a';mc.font='700 10px system-ui';
+    mc.textAlign='center';
+    mc.fillText('🏰',Math.max(10,Math.min(s-10,X(416))),
+     Math.max(12,Math.min(s-4,Y(292)-3)));
+   }
+   /* lagmedlemmar: gröna prickar med namn, klämda till kanten */
+   const mates=new Set();
+   try{for(const m of SL25.state().members)mates.add(m.uid)}
+   catch(e){}
+   if(mates.size&&typeof peers!=='undefined')
+    for(const q of peers.values()){
+     if(!q||q.z!==Z.z||!mates.has(q.by))continue;
+     const px=Math.max(8,Math.min(s-8,X(q.x/T))),
+      py=Math.max(8,Math.min(s-8,Y(q.y/T)));
+     mc.fillStyle='#7dff9a';mc.strokeStyle='#0c3a18';
+     mc.lineWidth=1.6;mc.beginPath();mc.arc(px,py,5,0,6.29);
+     mc.fill();mc.stroke();
+     if(miniBig&&q.n){mc.fillStyle='#dfffd8';
+      mc.font='700 9px system-ui';mc.textAlign='center';
+      mc.fillText(String(q.n).slice(0,10),px,py-8)}
+    }
+   mc.restore();
+  }catch(e){}
+ };
+}catch(e){}
+/* 7 uppdragsrad med avstånd till målet */
+function questRow(){
+ const el=mk('sl78Quest');let show=false,txt='';
+ try{
+  if(playing()&&typeof SL2!=='undefined'&&SL2.quest39
+   &&window.SL39){
+   const q=SL39.quests.find(x=>x.id===SL2.quest39.id);
+   if(q){
+    const from=SL39.colonists.find(c=>c.id===q.from);
+    let dist='';
+    if(from&&typeof Z!=='undefined'&&Z&&Z.z==='norrhamn'){
+     const p=SL39.pos(from.id);
+     const m=Math.round(Math.hypot(P.x-p.x,P.y-p.y)/T*4);
+     dist=' · '+from.n+' '+m+' m';
+    }else if(from)dist=' · lämna till '+from.n+' (Norrhamn)';
+    const prog=q.need.kills
+     ?' '+(SL2.quest39.kills|0)+'/'+q.need.kills:'';
+    txt='📜 '+q.t+prog+dist;show=true;
+   }
+  }
+ }catch(e){}
+ el.style.display=show?'':'none';
+ if(show){
+  el.style.top=((window.SL57warnBottom||112)+4)+'px';
+  if(el.textContent!==txt)el.textContent=txt;
+ }
+}
+/* snabbvapenbyte: vapenrad + cirkulera */
+let recent78=[];
+function weaponList(){
+ try{
+  if(typeof slWepSync==='function')slWepSync();
+  const items=[...(hero.bag||[]),hero.eq&&hero.eq.vapen]
+   .filter(Boolean).filter(it=>it.slW&&SLWEAPONS[it.slW]);
+  const seen=new Set(),out=[];
+  for(const it of items)if(!seen.has(it.id)){seen.add(it.id);out.push(it)}
+  out.sort((a,b)=>{
+   const ia=recent78.indexOf(a.id),ib=recent78.indexOf(b.id);
+   return (ia<0?99:ia)-(ib<0?99:ib)});
+  return out;
+ }catch(e){return[]}
+}
+function ammoTxt(k){
+ try{
+  if(k==='bage'||k==='armborst')
+   return ' · 🏹'+((SL2.arrows|0)+(SL2.arrowsWood|0));
+  if(['pistol','hagel','gevar'].includes(k))
+   return ' · 🔸'+(SL2.ammo|0);
+ }catch(e){}
+ return '';
+}
+function swapTo(it){
+ if(!it)return false;
+ recent78=[it.id,...recent78.filter(x=>x!==it.id)].slice(0,8);
+ const ok=window.SLEquipWeapon(it.id);
+ weaponRow();return ok;
+}
+function cycleWeapon(){
+ const list=weaponList();if(list.length<2){
+  try{msg('Bara ett vapen — hitta fler i husen.')}catch(e){}
+  return false}
+ const cur=hero.eq&&hero.eq.vapen?hero.eq.vapen.id:null;
+ const i=list.findIndex(it=>it.id===cur);
+ return swapTo(list[(i+1)%list.length]);
+}
+let wepKey='';
+function weaponRow(){
+ const el=mk('sl78Wep');
+ let show=false;
+ try{
+  show=playing()&&!(typeof pnlK!=='undefined'&&pnlK)
+   &&!(typeof SL2!=='undefined'&&SL2.inCar);
+ }catch(e){}
+ el.style.display=show?'flex':'none';
+ if(!show){wepKey='';return}
+ const list=weaponList();
+ const cur=hero.eq&&hero.eq.vapen?hero.eq.vapen.id:null;
+ const key=list.map(it=>it.id+':'+Math.round(it.dur==null?100:it.dur))
+  .join(',')+'|'+cur+'|'+(SL2.ammo|0)+'|'
+  +((SL2.arrows|0)+(SL2.arrowsWood|0));
+ if(key===wepKey)return;wepKey=key;
+ el.innerHTML='';
+ for(const it of list.slice(0,5)){
+  const w=SLWEAPONS[it.slW];
+  const b=document.createElement('button');
+  b.type='button';b.className=it.id===cur?'cur':'';
+  b.textContent=w.icon+' '+Math.round(it.dur==null?100:it.dur)+'%'
+   +ammoTxt(it.slW);
+  b.title=w.n+' — tryck för att byta direkt';
+  b.onclick=e=>{e.stopPropagation();
+   if(it.id===cur)cycleWeapon();else swapTo(it)};
+  el.append(b);
+ }
+ if(list.length>1){
+  const c=document.createElement('button');
+  c.type='button';c.textContent='⟳ Byt';
+  c.title='Cirkulera vapen (Q / pil höger)';
+  c.onclick=e=>{e.stopPropagation();cycleWeapon()};
+  el.append(c);
+ }
+}
+addEventListener('keyup',e=>{
+ try{
+  if(!playing())return;
+  if(e.target&&(e.target.tagName==='INPUT'
+   ||e.target.tagName==='TEXTAREA'))return;
+  if(typeof pnlK!=='undefined'&&pnlK)return;
+  if(e.key==='q'||e.key==='Q'){e.preventDefault();cycleWeapon()}
+ }catch(err){}
+},true);
+/* handkontroll: pil höger cirkulerar (intern knapp 9) */
+let padPrev78=[];
+try{const _pp78=padPoll;padPoll=function(){
+ const r=_pp78.apply(this,arguments);
+ try{
+  if(playing()&&!(typeof pnlK!=='undefined'&&pnlK)){
+   let gp=null;
+   try{gp=typeof padPick==='function'?padPick():null}catch(e){}
+   if(!gp){const L=navigator.getGamepads?navigator.getGamepads():[];
+    for(const p of L)if(p&&p.connected){gp=p;break}}
+   if(gp){const BT=gp.buttons||[];
+    const pressed=!!(BT[9]&&BT[9].pressed);
+    if(pressed&&!padPrev78[9])cycleWeapon();
+    padPrev78=Array.prototype.map.call(BT,x=>!!(x&&x.pressed));
+   }
+  }
+ }catch(e){}
+ return r;
+}}catch(e){}
+/* 5 väska: sök + sortering + tunga markerade */
+const HEAVY78=/yxa|hammare|kofot|baseball|machete|hagel|gevär|bensin|material|sten/i;
+function bagTools(){
+ try{
+  if(typeof pnlK==='undefined'||pnlK!=='inv'
+   ||typeof pnlB==='undefined'||!pnlB)return;
+  let tools=pnlB.querySelector('#sl78BagTools');
+  if(!tools){
+   tools=document.createElement('div');tools.id='sl78BagTools';
+   const inp=document.createElement('input');
+   inp.id='sl78BagSearch';inp.placeholder='🔎 Sök i väskan…';
+   inp.setAttribute('aria-label','Sök i väskan');
+   const sel=document.createElement('select');
+   sel.id='sl78BagSort';sel.setAttribute('aria-label','Sortera väskan');
+   sel.innerHTML='<option value="">Sortera: standard</option>'
+    +'<option value="name">Namn A–Ö</option>'
+    +'<option value="heavy">Tyngst först</option>'
+    +'<option value="dur">Sämst skick först</option>';
+   tools.append(inp,sel);
+   pnlB.prepend(tools);
+   inp.addEventListener('input',applyBag);
+   sel.addEventListener('change',applyBag);
+  }
+  /* tunga saker markerade */
+  pnlB.querySelectorAll('#slWepBag > *,#slLootBag > *')
+   .forEach(b=>{
+    if(HEAVY78.test(b.textContent)&&!b.querySelector('.sl78Kg')){
+     b.classList.add('sl78Heavy');
+     const s=document.createElement('span');
+     s.className='sl78Kg';s.textContent=' ⚖️ tung';
+     s.style.cssText='color:#ffb060;font-weight:800';
+     b.append(s);
+    }
+   });
+ }catch(e){}
+}
+function applyBag(){
+ try{
+  const q=(($q('#sl78BagSearch')||{}).value||'').toLowerCase();
+  const sort=($q('#sl78BagSort')||{}).value||'';
+  for(const cid of['slWepBag','slLootBag','slCraftBag']){
+   const box=document.getElementById(cid);if(!box)continue;
+   const rows=[...box.children];
+   for(const row of rows)
+    row.style.display=(!q||row.textContent.toLowerCase()
+     .includes(q))?'':'none';
+   if(sort){
+    const key=row=>{
+     const t=row.textContent;
+     if(sort==='name')return t.trim().toLowerCase();
+     if(sort==='heavy')return HEAVY78.test(t)?0:1;
+     const m=t.match(/(\d+)\s*%/);return m?+m[1]:999;
+    };
+    rows.sort((a,b)=>{const ka=key(a),kb=key(b);
+     return ka<kb?-1:ka>kb?1:0});
+    for(const row of rows)box.append(row);
+   }
+  }
+ }catch(e){}
+}
+setInterval(clockPill,100);
+setInterval(()=>{try{
+ stockRow();clockPill();warnIcons();actLabel();questRow();
+ weaponRow();bagTools();
+}catch(e){}},300);
+window.SL78={cycle:cycleWeapon,swap:swapTo,
+ weapons:()=>weaponList().map(it=>it.id),
+ miniBig:()=>miniBig};
 })();
