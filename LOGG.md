@@ -1,3 +1,29 @@
+## v79 — Handelsrutt + bilförråd (2026-12-28)
+Robin gillar förslag 7 + skåpet på bilen som förråd även utanför
+eventet. Transporterns skåp är eget förråd alltid: lasta/lossa
+vid bilen (📦-knapp vid bilen + panel), volymtak 160 och
+vikttak 420 kg, last synlig för andra (📦-etikett över bilen,
+delas i event/sl25_jeeps med ägare/lås), stöld bara plundringstid
+20:00–22:30 eller om ägaren lämnat skåpet olåst. Lasten sparas
+exakt med bilen — går den sönder står lasten kvar i den.
+Handelsrutt: kolonin beställer ransoner efter sitt underskott
+(upp till ~4 dygn, ny order varje speldygn i r73.order). Ta
+ordern, lasta i Älvudden, kör till Norrhamn, leverera vid
+kolonin: kolonilagret fylls, +inflytande och betalning i
+ammo/bensindunk. Orderrad uppe visar last/beställt. Lastad bil
+(8+ saker) drar zombies extra inom ~620+ px. Order tagen av
+annat lag kan inte tas/levereras av andra; levererad order
+stängs för dagen.
+Testat headless mobil 844×390 (se test79.py): skåp lasta/lossa,
+volymtak, lås/stöldregler, order från underskott, accept,
+leverans fyller lager + betalning/inflytande, orderrad.
+Skärmbilder i ~/workspace/sista-ljuset-v79/.
+Obevisat: iPhone-känsla, riktig multiplayer stöld/leverans
+mellan två lag, zombie-dragning i riktigt spel.
+Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 79),
+index.html (?v=79), version.json, LOGG.md. Inga nya regler,
+Spark, klientstyrt.
+
 ## v78 — UI-förbättringar x8 + snabbvapenbyte (2026-12-28)
 Robin kör alla + enkelt byta vapen utan meny.
 1 Lagerkoll-rad i kolonin: nivå, mat/vatten/bensin/ammo + dygn kvar

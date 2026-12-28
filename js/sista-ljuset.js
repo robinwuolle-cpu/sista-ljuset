@@ -6247,7 +6247,8 @@ function sl25JeepJson(remote){
      !(typeof slInJeep!=='undefined'&&slInJeep===i))return null;
   const c=sl25CleanJeep(j,i,remote||[]);
   return[c.x,c.y,c.fuel,c.hp,c.col,c.z,c.driver,
-   (c.seats||[]).map(x=>x.uid+':'+x.seat).join(',')]}));
+   (c.seats||[]).map(x=>x.uid+':'+x.seat).join(','),
+   JSON.stringify(c.cargo||{}),c.cargoOwner||'',c.cargoLock?1:0]}));
 }
 function sl25CleanJeep(j,i,remote){
  const r=(remote&&remote[i])||{};
@@ -6265,6 +6266,10 @@ function sl25CleanJeep(j,i,remote){
    Object.fromEntries(['front','rear','left','right','glass','door',
     'hood','trunk'].map(k=>[k,Math.max(0,100-(+j.hp==null?100:+j.hp))])),
   driver:(mine&&mySeat===0)?uid:((r.driver&&Date.now()-(r.t||0)<6000)?r.driver:''),
+  cargo:j.cargo?JSON.parse(JSON.stringify(j.cargo)):(r.cargo||{}),
+  cargoOwner:j.cargoOwner||r.cargoOwner||'',
+  cargoOwnerName:j.cargoOwnerName||r.cargoOwnerName||'',
+  cargoLock:j.cargoLock==null?(r.cargoLock==null?1:r.cargoLock):j.cargoLock,
   t:Date.now()};
 }
 async function sl25PushJeeps(){
@@ -6296,6 +6301,10 @@ function sl25ApplyJeeps(remote){
   j.x=+rj.x||j.x||0;j.y=+rj.y||j.y||0;j.a=+rj.a||0;j.col=rj.col|0;
   j.fuel=Math.max(0,Math.min(100,+rj.fuel||0));
   j.hp=Math.max(0,Math.min(100,rj.hp==null?100:+rj.hp));
+  if(rj.cargo)j.cargo=JSON.parse(JSON.stringify(rj.cargo));
+  if(rj.cargoOwner!=null)j.cargoOwner=rj.cargoOwner;
+  if(rj.cargoOwnerName!=null)j.cargoOwnerName=rj.cargoOwnerName;
+  if(rj.cargoLock!=null)j.cargoLock=rj.cargoLock;
   if(rj.dmg)j.dmg=JSON.parse(JSON.stringify(rj.dmg));
   else j.dmg=Object.fromEntries(['front','rear','left','right',
    'glass','door','hood','trunk'].map(k=>[k,100-j.hp]));
@@ -17034,4 +17043,320 @@ setInterval(()=>{try{
 window.SL78={cycle:cycleWeapon,swap:swapTo,
  weapons:()=>weaponList().map(it=>it.id),
  miniBig:()=>miniBig};
+
+/* ===== v79 · HANDELSRUTT + BILFÖRRÅD (Robin 2026-12-28 gillar 7
+   + skåpet på bilen som förråd även utanför eventet)
+   Transporterns skåp är ett eget förråd alltid: lasta/lossa vid
+   bilen, volym- och viktgräns, synligt för andra (📦-etikett +
+   delat i event/sl25_jeeps), stjäla bara plundringstid 20:00–
+   22:30 eller om ägaren lämnat skåpet olåst. Lasten sparas
+   exakt med bilen (position/bensin/skick) — går bilen sönder
+   står lasten kvar i den där den stannade.
+   Handelsrutt: kolonin beställer ransoner efter sitt underskott
+   (ny order varje speldygn). Ta ordern i kolonin, lasta i
+   Älvudden, kör till Norrhamn och leverera vid kolonin:
+   inflytande + betalning i ammo/bensindunk. Lastad bil drar
+   zombies extra (lukt/ljud) och lasten kan plundras i tid. */
+(function(){
+'use strict';
+const CAPV=160,CAPKG=420;
+const IT={
+ food:{f:'food',n:'Mat',i:'🍗',v:1,kg:.8},
+ water:{f:'water',n:'Vatten',i:'🧴',v:1,kg:1},
+ med:{f:'med',n:'Medicin',i:'💊',v:.5,kg:.3},
+ bandage:{f:'bandage',n:'Bandage',i:'🩹',v:.3,kg:.1},
+ fuel:{f:'fuelCan',n:'Bensindunk',i:'⛽',v:5,kg:8},
+ ammo:{f:'ammo',n:'Ammo',i:'🔸',v:.05,kg:.03},
+ mat:{f:'mat',n:'Material',i:'🧱',v:2,kg:3},
+ book:{f:'book',n:'Bok',i:'📖',v:1,kg:.6},
+ stick:{f:'stick',n:'Pinnar',i:'🪵',v:1,kg:.5},
+ stone:{f:'stone',n:'Sten',i:'🪨',v:1,kg:1.5},
+ arrows:{f:'arrows',n:'Stenpilar',i:'🏹',v:.2,kg:.1},
+ arrowsWood:{f:'arrowsWood',n:'Träpilar',i:'🏹',v:.2,kg:.08},
+ cloth:{f:'cloth',n:'Tjocka kläder',i:'🧥',v:2,kg:1.2}};
+const RES79=[['food','🍗'],['water','🧴'],['fuel','⛽'],['ammo','🔸']];
+const me79=()=>{try{return window.SL40.state().me}
+ catch(e){return{code:'solo:gast',name:'Överlevare'}}};
+function cargo(j){if(!j.cargo||typeof j.cargo!=='object')j.cargo={};
+ for(const k in IT)j.cargo[k]=Math.max(0,Math.floor(j.cargo[k]||0));
+ if(j.cargoLock==null)j.cargoLock=1;return j.cargo}
+function load79(j){const c=cargo(j);let v=0,kg=0,n=0;
+ for(const k in IT){v+=c[k]*IT[k].v;kg+=c[k]*IT[k].kg;n+=c[k]}
+ return{v:Math.round(v*10)/10,kg:Math.round(kg*10)/10,n}}
+function mine79(j){return !j.cargoOwner||j.cargoOwner===me79().code}
+function canTake79(j){return mine79(j)||!j.cargoLock
+ ||(window.SLraidOpen&&SLraidOpen())}
+function nearJeep79(){let best=-1,bd=1e9;
+ try{(SL2.jeeps||[]).forEach((j,i)=>{
+  if((j.z||'lindbyn')!==Z.z)return;
+  const d=Math.hypot(j.x-P.x,j.y-P.y);
+  if(d<bd){bd=d;best=i}})}catch(e){}
+ return bd<130?best:-1}
+function sync79(){try{saveSL()}catch(e){}
+ try{if(window.SL25&&SL25.pushJeeps)SL25.pushJeeps()}catch(e){}
+ try{drawHUD()}catch(e){}}
+function put79(idx,k,amt){const j=SL2.jeeps[idx];if(!j||!IT[k])return 0;
+ const c=cargo(j),L=load79(j);
+ let want=Math.min(amt|0,Math.max(0,SL2[IT[k].f]|0));
+ want=Math.min(want,Math.floor((CAPV-L.v)/IT[k].v),
+  Math.floor((CAPKG-L.kg)/IT[k].kg));
+ if(want<=0)return 0;
+ SL2[IT[k].f]-=want;c[k]+=want;
+ if(!j.cargoOwner){j.cargoOwner=me79().code;
+  j.cargoOwnerName=me79().name}
+ sync79();return want}
+function take79(idx,k,amt){const j=SL2.jeeps[idx];if(!j||!IT[k])return 0;
+ if(!canTake79(j)){msg('🔒 Skåpet är låst av '
+  +(j.cargoOwnerName||'ägaren')
+  +'. Plundring 20:00–22:30 kan det brytas.');return 0}
+ const c=cargo(j),want=Math.min(amt|0,c[k]);
+ if(want<=0)return 0;
+ c[k]-=want;SL2[IT[k].f]=(SL2[IT[k].f]|0)+want;
+ if(load79(j).n<=0&&!mine79(j)){j.cargoOwner='';j.cargoOwnerName=''}
+ sync79();return want}
+/* ---- handelsorder från kolonins underskott ---- */
+const day79=()=>Math.floor(Date.now()/(2*60*60*1000));
+function order79(force){try{
+ const r=window.SL73.get();let o=r.order;
+ if(!force&&o&&o.day===day79()&&!o.done)return o;
+ if(o&&o.day===day79()&&o.done&&!force)return o;
+ const need=window.SL73.need(),days=window.SL73.days();
+ const want={};
+ /* beställ upp till ~4 dygn på det som är kortast */
+ for(const [k] of RES79){
+  const per=k==='fuel'?5:1; /* 1 dunk = 5 bensin i lagret */
+  const short=Math.max(0,need[k]*4-(r.stock[k]|0));
+  let units=Math.ceil(short/per);
+  if(k==='food'||k==='water')units=Math.max(units,10);
+  units=Math.min(units,k==='fuel'?4:k==='ammo'?24:30);
+  if(units>0)want[k]=units}
+ if(!Object.keys(want).length)want.food=10,want.water=10;
+ const total=Object.values(want).reduce((a,b)=>a+b,0);
+ o={day:day79(),want,done:0,takenBy:'',takenName:'',
+  pay:{ammo:Math.max(4,Math.round(total/4)),
+   fuel:total>=30?1:0},
+  inf:Math.max(8,Math.round(total/2))};
+ r.order=o;try{window.SL38.push('Ny handelsorder')}catch(e){}
+ return o}catch(e){return null}}
+function accept79(){const o=order79();if(!o)return false;
+ if(o.done){msg('🏰 Dagens handelsorder är redan levererad. '
+  +'Ny order nästa speldygn.');return false}
+ if(o.takenBy&&o.takenBy!==me79().code){
+  msg('🚐 Ordern är tagen av '+(o.takenName||'ett annat lag')
+   +'.');return false}
+ o.takenBy=me79().code;o.takenName=me79().name;
+ try{window.SL38.push(me79().name+' tog handelsordern')}catch(e){}
+ msg('🚐 Handelsorder tagen: lasta '
+  +Object.entries(o.want).map(([k,n])=>n+' '+IT[k].n.toLowerCase())
+   .join(', ')+' i Älvudden och kör till kolonin i Norrhamn. '
+  +'Belöning: +'+o.inf+' inflytande, '+o.pay.ammo+' ammo'
+  +(o.pay.fuel?', 1 bensindunk':'')+'.');
+ return true}
+function cargoHas79(idx,want){const c=cargo(SL2.jeeps[idx]);
+ return Object.entries(want).every(([k,n])=>c[k]>=n)}
+function deliver79(idx){const o=order79();const j=SL2.jeeps[idx];
+ if(!o||!j)return false;
+ if(o.done){msg('🏰 Ordern är redan levererad.');return false}
+ if(o.takenBy&&o.takenBy!==me79().code){
+  msg('🚐 Ordern tillhör '+(o.takenName||'ett annat lag')+'.');
+  return false}
+ if(!window.SL38.inColony()){
+  msg('🏰 Leveransen sker vid kolonin i Norrhamn.');return false}
+ if(!cargoHas79(idx,o.want)){
+  const c=cargo(j);
+  msg('📦 Lasten räcker inte: '
+   +Object.entries(o.want).map(([k,n])=>IT[k].i+' '+c[k]+'/'+n)
+    .join(' · ')+'. Lasta mer i Älvudden.');return false}
+ const c=cargo(j),r=window.SL73.get();
+ for(const [k,n] of Object.entries(o.want)){
+  c[k]-=n;r.stock[k]=(r.stock[k]|0)+(k==='fuel'?n*5:n)}
+ o.done=1;o.doneBy=me79().name;
+ try{window.SL38.push(me79().name+' levererade handelsordern')}
+ catch(e){}
+ SL2.ammo=(SL2.ammo|0)+o.pay.ammo;
+ if(o.pay.fuel)SL2.fuelCan=(SL2.fuelCan|0)+o.pay.fuel;
+ try{window.SL40.addInfluence(o.inf,'handelsrutt')}catch(e){}
+ msg('🏰 Levererat! Kolonilagret fyllt. +'+o.inf
+  +' inflytande, +'+o.pay.ammo+' ammo'
+  +(o.pay.fuel?', +1 bensindunk':'')+'.');
+ try{snd('coin')}catch(e){}
+ sync79();return true}
+/* ---- panel ---- */
+let openIdx=-1;
+function el79(){let ov=document.getElementById('sl79Ov');
+ if(ov)return ov;
+ ov=document.createElement('div');ov.id='sl79Ov';
+ ov.style.cssText='position:fixed;inset:0;z-index:90;display:none;'
+  +'align-items:center;justify-content:center;'
+  +'background:rgba(4,6,4,.55)';
+ ov.innerHTML='<div style="width:min(94vw,460px);max-height:88vh;'
+  +'overflow:auto;background:rgba(16,18,14,.97);'
+  +'border:1px solid rgba(255,210,120,.5);border-radius:14px;'
+  +'padding:12px;color:#ffe9c4;font:600 13px system-ui" '
+  +'id="sl79Body"></div>';
+ ov.addEventListener('click',e=>{if(e.target===ov)close79()});
+ document.body.append(ov);return ov}
+function close79(){const ov=document.getElementById('sl79Ov');
+ if(ov)ov.style.display='none';openIdx=-1}
+function btn79(parent,txt,fn,dis){const b=document.createElement('button');
+ b.textContent=txt;b.disabled=!!dis;
+ b.style.cssText='min-height:32px;border-radius:9px;'
+  +'border:1px solid rgba(255,210,120,.45);'
+  +'background:rgba(60,44,16,.85);color:#ffe9c4;'
+  +'font:700 12px system-ui;padding:4px 9px;cursor:pointer;'
+  +(dis?'opacity:.45':'');
+ b.onclick=()=>{fn();render79()};parent.append(b);return b}
+function render79(){if(openIdx<0)return;
+ const j=SL2.jeeps[openIdx];if(!j){close79();return}
+ const body=document.getElementById('sl79Body');if(!body)return;
+ const c=cargo(j),L=load79(j),o=order79();
+ body.innerHTML='';
+ const h=document.createElement('div');
+ h.innerHTML='<b style="font-size:16px">📦 Transporterns skåp</b>'
+  +'<br><small>Last '+L.v+'/'+CAPV+' volym · '+L.kg+'/'+CAPKG
+  +' kg · '+(j.cargoLock?'🔒 låst':'🔓 olåst')
+  +(j.cargoOwnerName?' · ägare '+j.cargoOwnerName:'')
+  +'<br>Andra ser lasten. Stöld bara plundringstid '
+  +'20:00–22:30 eller om skåpet är olåst. Lasten står kvar '
+  +'i bilen om den går sönder.</small>';
+ body.append(h);
+ const bar=document.createElement('div');
+ bar.style.cssText='height:8px;border-radius:5px;'
+  +'background:rgba(255,255,255,.14);margin:8px 0;overflow:hidden';
+ bar.innerHTML='<div style="height:100%;width:'
+  +Math.min(100,L.v/CAPV*100)+'%;background:'
+  +(L.v/CAPV>.9?'#ff8a7a':L.v/CAPV>.65?'#ffd66a':'#9fe39a')
+  +'"></div>';body.append(bar);
+ for(const k in IT){const have=SL2[IT[k].f]|0;
+  if(!have&&!c[k])continue;
+  const row=document.createElement('div');
+  row.style.cssText='display:flex;gap:5px;align-items:center;'
+   +'margin:4px 0;flex-wrap:wrap';
+  const lab=document.createElement('span');
+  lab.style.cssText='flex:1;min-width:150px';
+  lab.textContent=IT[k].i+' '+IT[k].n+' · skåp '+c[k]
+   +' · väska '+have;row.append(lab);
+  btn79(row,'Lasta 1',()=>put79(openIdx,k,1),!have);
+  btn79(row,'Lasta allt',()=>put79(openIdx,k,9999),!have);
+  btn79(row,'Ta 1',()=>take79(openIdx,k,1),!c[k]||!canTake79(j));
+  btn79(row,'Ta allt',()=>take79(openIdx,k,9999),
+   !c[k]||!canTake79(j));
+  body.append(row)}
+ const acts=document.createElement('div');
+ acts.style.cssText='display:flex;gap:6px;flex-wrap:wrap;'
+  +'margin-top:10px';
+ if(mine79(j))btn79(acts,j.cargoLock
+  ?'🔓 Lämna olåst':'🔒 Lås skåpet',()=>{
+   j.cargoLock=j.cargoLock?0:1;
+   if(!j.cargoOwner){j.cargoOwner=me79().code;
+    j.cargoOwnerName=me79().name}
+   msg(j.cargoLock?'🔒 Skåpet låst. Bara plundringstid '
+    +'kan andra ta lasten.':'🔓 Skåpet olåst — vem som '
+    +'helst kan ta lasten.');sync79()});
+ body.append(acts);
+ /* handelsordern */
+ const oh=document.createElement('div');
+ oh.style.cssText='margin-top:12px;border-top:1px solid '
+  +'rgba(255,210,120,.3);padding-top:8px';
+ if(o){oh.innerHTML='<b>🚐 Kolonins handelsorder</b><br>'
+  +(o.done?'✅ Levererad idag av '+(o.doneBy||'')+'. '
+    +'Ny order nästa speldygn.'
+   :'Kolonin beställer: '+Object.entries(o.want)
+     .map(([k,n])=>IT[k].i+' '+n+' '+IT[k].n.toLowerCase())
+     .join(', ')+'.<br>Belöning: +'+o.inf+' inflytande, '
+     +o.pay.ammo+' ammo'+(o.pay.fuel?', 1 bensindunk':'')
+     +'.<br><small>Ta ordern, lasta i Älvudden, kör till '
+     +'kolonin i Norrhamn. Lastad bil drar zombies extra och '
+     +'lasten kan plundras 20:00–22:30.</small>'
+     +(o.takenBy?'<br>Tagen av: '+o.takenName:''))}
+ body.append(oh);
+ const oacts=document.createElement('div');
+ oacts.style.cssText='display:flex;gap:6px;flex-wrap:wrap;'
+  +'margin-top:6px';
+ if(o&&!o.done){
+  if(!o.takenBy||o.takenBy===me79().code)
+   btn79(oacts,o.takenBy?'🚐 Ordern är din'
+    :'🚐 Ta handelsordern',()=>accept79(),!!o.takenBy);
+  btn79(oacts,'🏰 Leverera vid kolonin',
+   ()=>deliver79(openIdx),
+   !(window.SL38&&SL38.inColony()))}
+ btn79(oacts,'Stäng',()=>close79());
+ body.append(oacts)}
+function open79(idx){if(idx==null||idx<0)idx=nearJeep79();
+ if(idx<0){msg('📦 Ingen transporter i närheten.');return false}
+ openIdx=idx;el79().style.display='flex';render79();return true}
+/* ---- HUD-knapp vid bilen + orderrad ---- */
+function mk79(id,css){let e=document.getElementById(id);
+ if(!e){e=document.createElement('button');e.id=id;
+  e.style.cssText=css;document.body.append(e)}return e}
+setInterval(()=>{try{
+ const playing=document.body.classList.contains('playing')
+  &&typeof P!=='undefined'&&P&&P.dead<=0;
+ const idx=playing?nearJeep79():-1;
+ const b=mk79('sl79Btn','position:fixed;z-index:47;'
+  +'right:calc(max(8px,env(safe-area-inset-right)) + 8px);'
+  +'bottom:calc(max(6px,env(safe-area-inset-bottom)) + 210px);'
+  +'min-height:42px;border-radius:12px;'
+  +'border:1px solid rgba(255,210,120,.55);'
+  +'background:rgba(12,14,12,.72);color:#ffe9c4;'
+  +'font:800 13px system-ui;padding:4px 12px;cursor:pointer');
+ if(idx>=0&&(typeof slInJeep==='undefined'||slInJeep<0)){
+  const L=load79(SL2.jeeps[idx]);
+  b.textContent='📦 Skåp'+(L.n?' · last '+L.n:'');
+  b.style.display='block';b.onclick=()=>open79(idx);
+ }else b.style.display='none';
+ /* orderrad: liten, under lagerkollen, bara med aktiv order */
+ const pill=mk79('sl79Order','position:fixed;z-index:46;'
+  +'top:calc(max(6px,env(safe-area-inset-top)) + 58px);'
+  +'left:50%;transform:translateX(-50%);pointer-events:none;'
+  +'background:rgba(10,14,10,.62);'
+  +'border:1px solid rgba(160,200,255,.45);color:#dceaff;'
+  +'border-radius:999px;padding:3px 10px;'
+  +'font:700 11.5px system-ui;white-space:nowrap');
+ const o=playing?order79():null;
+ if(o&&!o.done&&o.takenBy===me79().code){
+  const idx2=(typeof slInJeep!=='undefined'&&slInJeep>=0)
+   ?slInJeep:nearJeep79();
+  const c=idx2>=0?cargo(SL2.jeeps[idx2]):{};
+  pill.textContent='🚐 Handelsorder: '
+   +Object.entries(o.want).map(([k,n])=>IT[k].i+' '
+    +(c[k]|0)+'/'+n).join(' · ')
+   +(window.SL38&&SL38.inColony()?' · leverera vid skåpet!':'');
+  pill.style.display='block';
+ }else pill.style.display='none';
+}catch(e){}},400);
+/* lastad bil drar zombies extra (lukt från maten + tung last) */
+setInterval(()=>{try{
+ if(typeof slInJeep==='undefined'||slInJeep<0)return;
+ const j=SL2.jeeps[slInJeep];if(!j)return;
+ const L=load79(j);if(L.n<8)return;
+ if(typeof mobs==='undefined')return;
+ for(const m of mobs){if(m.dead||m.t>1)continue;
+  const d=Math.hypot(m.x-j.x,m.y-j.y);
+  if(d<620+L.n*4&&Math.random()<.5){
+   m.aggro=1;m.hx=j.x;m.hy=j.y}}
+}catch(e){}},2500);
+/* 📦-etikett över lastad bil, synlig för andra */
+try{const _ve79=v5Ents;v5Ents=function(ents,vis,tm){
+ _ve79.apply(this,arguments);
+ try{if(Z&&slOutdoor())for(const j of SL2.jeeps){
+  if((j.z||'lindbyn')!==Z.z)continue;
+  const L=load79(j);if(!L.n)continue;
+  if(!vis({x:j.x,y:j.y},160))continue;
+  ents.push({y:j.y+23,d:()=>{try{
+   g.save();g.font='800 11px system-ui';
+   g.textAlign='center';
+   const t='📦 last '+L.n+(j.cargoLock?' 🔒':' 🔓');
+   const w=g.measureText(t).width+12;
+   g.fillStyle='rgba(10,12,10,.66)';
+   g.beginPath();g.roundRect(j.x-w/2,j.y-118,w,17,8);g.fill();
+   g.fillStyle='#ffe9c4';g.fillText(t,j.x,j.y-106);
+   g.restore()}catch(e){}}})}}catch(e){}}}catch(e){}
+window.SL79={open:open79,close:close79,put:put79,take:take79,
+ load:idx=>load79(SL2.jeeps[idx]),cargo:idx=>cargo(SL2.jeeps[idx]),
+ order:()=>order79(),accept:accept79,deliver:deliver79,
+ near:nearJeep79,canTake:idx=>canTake79(SL2.jeeps[idx]),
+ cap:{v:CAPV,kg:CAPKG}};
+})();
+
 })();

@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 78,
- "version": 78,
- "label": "UI x8 + snabbvapenbyte",
- "note": "Lagerkoll, varningikoner, interact-text, stor minimap, vaska sok/sortering, lagpanel, uppdragsrad, klockpill, vapenrad Q/pil hoger"
+ "v": 79,
+ "version": 79,
+ "label": "Handelsrutt + bilforrad",
+ "note": "Kolonin bestaller ransoner, lasta Alvudden kor Norrhamn leverans inflytande+betalning, transporterns skap eget forrad volym/vikt las plundring"
 }
