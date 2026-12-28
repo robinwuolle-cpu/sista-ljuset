@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 99,
- "version": 99,
- "label": "Layout fixa allt",
- "note": "Tom chatt blir liten knapp, meddelanderaden kortare och snabbare bort, dubblerad tid i minimapen bort, NYTT-märket innanför menyknappen, stor minimap krympt till 220 px, väskans sökfält i flödet och flikar på en rad, panelrubrik krympt, menyn kompakt utan Mörkervalv-rester, inloggningen rätt text för Sista Ljuset utan överlapp eller tom yta."
+ "v": 100,
+ "version": 100,
+ "label": "Radio, verkstad nivå 2, sjukdom, snabbvård, loot-behov, minimap-markörer, gömställen",
+ "note": "Radio med väder och hordvarning, verkstad nivå 2 med full reparation och björnfällor, sjuka kolonister botas med medicin, snabbvård vid attackknappen (G / D-pad vänster), loot sorteras efter behov, kantmarkörer för bas/gömställe/bil på minimapen, huvudbas plus upp till 3 gömställen med eget förråd."
 }

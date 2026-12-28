@@ -2793,6 +2793,10 @@ function slLootOpen(kind,ctx,title){
  slLootEl=ov;slLootRender();
 }
 window.SLLootOpen=slLootOpen;
+window.SL100HOUSES=HOUSES;window.SL100ITEMS=SLITEMS;
+window.SLdrawHUD=drawHUD;window.SLLootCtx=()=>slLootCtx;
+window.SLLootRowsWrap=fn=>{const o=slLootRows;
+ slLootRows=function(){return fn(o,arguments)}};
 
 
 /* väskkolumnen scrollar så vapen/loot-sektionerna aldrig kläms ihop */
@@ -19581,3 +19585,440 @@ window.SL99={layout:'chatt-knapp,msg-kort,mini-220,nytt-innanfor,vaska-enrad,men
 })();
 
 })();
+
+/* ===== v100 · RADIO + VERKSTAD NIVÅ 2 + KOLONISJUKDOM +
+   SNABBVÅRD + LOOT EFTER BEHOV + MINIMAP-MARKÖRER +
+   GÖMSTÄLLEN (Robin valde 4,5,6,7,8,9,10 2026-12-28)
+   4 Radio: väder nu/nästa + hordvarning (väska + 📻-knapp).
+   5 Verkstad nivå 2: uppgradera vapenverkstaden, full
+     reparation till 100%, björnfällor.
+   6 Sjukdom: sjuka kolonister (låg mat/vatten) botas med
+     medicin vid anslagstavlan — medicin botar sjukdom,
+     aldrig zombieinfektion.
+   7 Snabbvård vid attackknappen: bandage vid rivsår,
+     annars medicin vid infektion. Tangentbord G,
+     handkontroll D-pad vänster (R/L1 är BLOCK, F/R3 lampa).
+   8 Loot sorteras efter behov (⭐ Behövs nu överst).
+   9 Minimap: kantmarkörer 🏠 bas, 📦 gömställe, 🚙 bil
+     med avstånd när de är utanför kartan/annan zon.
+   10 Gömställen: huvudbas + upp till 3 små gömställen
+     med eget förråd. Mitten ren, små knappar i kanterna. */
+(function(){
+'use strict';
+const saveSL=()=>{try{window.SLsave()}catch(e){}};
+const slItemSync=()=>{try{window.SLItemSync()}catch(e){}};
+const drawHUD=()=>{try{window.SLdrawHUD()}catch(e){}};
+const HOUSES=window.SL100HOUSES||[];
+const SLITEMS=window.SL100ITEMS||{};
+const slHouseZone=i=>i<30?'lindbyn':i<40?'vagen':'norrhamn';
+const slOutdoor100=()=>!!(typeof Z!=='undefined'&&Z&&['lindbyn','vagen','norrhamn'].includes(Z.z));
+const inHouse100=()=>{try{return window.SL91H?SL91H.at():-1}catch(e){return -1}};
+SL2.hides100=Array.isArray(SL2.hides100)?SL2.hides100:[];
+SL2.workshop2=SL2.workshop2?1:0;
+SL2.bearTraps=Array.isArray(SL2.bearTraps)?SL2.bearTraps:[];
+const HIDE_KEYS=['food','water','med','bandage','mat','ammo',
+ 'fuelCan','arrows','arrowsWood','stick','stone','book','sheet'];
+const hideAt=hi=>SL2.hides100.find(h=>h.house===hi)||null;
+
+/* ---- 4 RADIO ---- */
+function weatherAt(slot){
+ try{if(window.SL31&&SL31.weather&&slot===Math.floor(Date.now()/600e3))
+  return SL31.weather()}catch(e){}
+ const r=((slot*2654435761)>>>0)%100;
+ return r<16?'dimma':r<30?'snö':'klart';
+}
+function radioText(){
+ const slot=Math.floor(Date.now()/600e3);
+ const now=weatherAt(slot),next=weatherAt(slot+1);
+ let horde=false,active=false;
+ try{const h=window.SL94&&SL94.horde?SL94.horde():null;
+  if(h){horde=!!h.tonight;active=h.state==='active'}}catch(e){}
+ const mins=10-(Math.floor(Date.now()/60000)%10);
+ return '📻 Radio: väder nu '+now+', om ~'+mins+' min '+next+'. '
+  +(active?'🌑 HORDEN ÄR HÄR — göm dig tyst och mörkt!'
+   :horde?'🌑 Hordnatt i natt — barrikadera, gardiner för, '
+    +'släck ljuset innan mörkret.'
+   :'Ingen hord väntad i natt.');
+}
+function radioListen(){msg(radioText());
+ try{snd('coin')}catch(e){}return radioText()}
+/* 📻 liten knapp nere vänster bredvid chattknappen */
+let radioBtn=null;
+setInterval(()=>{try{
+ if(!document.body.classList.contains('playing')){
+  if(radioBtn)radioBtn.style.display='none';return}
+ if(!radioBtn){
+  radioBtn=document.createElement('button');radioBtn.type='button';
+  radioBtn.id='sl100Radio';radioBtn.textContent='📻';
+  radioBtn.title='Radio: väder + hordvarning';
+  radioBtn.setAttribute('aria-label','Radio, väder och hordvarning');
+  radioBtn.style.cssText='position:fixed;z-index:41;width:40px;'
+   +'height:40px;border-radius:12px;border:1px solid '
+   +'rgba(255,255,255,.28);background:rgba(10,14,10,.55);'
+   +'font-size:19px;cursor:pointer;'
+   +'left:calc(max(8px,env(safe-area-inset-left)) + 48px);'
+   +'bottom:max(8px,env(safe-area-inset-bottom))';
+  radioBtn.onclick=e=>{e.stopPropagation();radioListen()};
+  document.body.append(radioBtn);
+ }
+ radioBtn.style.display='block';
+}catch(e){}},600);
+
+/* ---- 5 VERKSTAD NIVÅ 2 + BJÖRNFÄLLOR ---- */
+function upgradeWorkshop(){
+ if(SL2.workshop2){msg('🔨 Vapenverkstaden är redan nivå 2.');return false}
+ if((SL2.mat||0)<8||(SL2.stick||0)<4){
+  msg('Verkstad nivå 2 kräver 8 material + 4 pinnar (har '
+   +(SL2.mat||0)+' material, '+(SL2.stick||0)+' pinnar).');return false}
+ SL2.mat-=8;SL2.stick-=4;SL2.workshop2=1;
+ msg('🔨 Vapenverkstaden nivå 2! Full reparation till 100% '
+  +'och björnfällor upplåsta.');
+ try{snd('coin')}catch(e){}
+ if(typeof sl26Gain==='function')window.SL26gain&&SL26gain('snick',.6);
+ slItemSync();saveSL();drawHUD();return true;
+}
+function fullRepair(){
+ if(!SL2.workshop2){msg('Full reparation kräver verkstad nivå 2.');return false}
+ const k=SL2.weapon&&SL2.weapon.k;
+ if(!k||k==='hander'){msg('Inget vapen equipat att reparera.');return false}
+ if(SL2.weapon.dur>=100){msg(SLWEAPONS[k].n+' är redan i fullt skick.');return false}
+ if((SL2.mat||0)<2){msg('Full reparation kräver 2 material.');return false}
+ SL2.mat-=2;SL2.weapon.dur=100;
+ try{const it=hero.eq&&hero.eq.vapen;
+  if(it&&it.slW){it.dur=100;
+   const rec=SL2.weapons.find(x=>x.id===it.id);
+   if(rec)rec.dur=100}}catch(e){}
+ msg('🔨 '+SLWEAPONS[k].n+' fullt reparerad — skick 100%.');
+ try{snd('coin')}catch(e){}
+ if(typeof sl26Gain==='function')window.SL26gain&&SL26gain('snick',.5);
+ slItemSync();saveSL();drawHUD();
+ try{window.SLAtkBtnSync()}catch(e){}
+ return true;
+}
+function placeBearTrap(){
+ if(!SL2.workshop2){msg('Björnfälla kräver verkstad nivå 2.');return false}
+ if((SL2.mat||0)<2||(SL2.stick||0)<1){
+  msg('Björnfälla kräver 2 material + 1 pinne.');return false}
+ SL2.mat-=2;SL2.stick--;
+ SL2.bearTraps.push({z:Z?Z.z:'lindbyn',x:Math.round(P.x),
+  y:Math.round(P.y+26),hp:3});
+ while(SL2.bearTraps.length>12)SL2.bearTraps.shift();
+ msg('🪤 Björnfälla satt vid fötterna — zombie som kliver i '
+  +'den skadas hårt och fastnar. ('+SL2.bearTraps.length+' satta)');
+ try{snd('coin')}catch(e){}
+ slItemSync();saveSL();drawHUD();return true;
+}
+setInterval(()=>{try{
+ if(!hero||!P||P.dead>0||typeof mobs==='undefined'||!Z)return;
+ let changed=false;
+ for(const tr of SL2.bearTraps){
+  if(tr.hp<=0||tr.z!==Z.z)continue;
+  for(const m of mobs){
+   if(!m||m.dead||m.t>1)continue;
+   if(Math.hypot(m.x-tr.x,m.y-tr.y)<34){
+    tr.hp--;changed=true;
+    m.hp-=60;m.slStunUntil=Date.now()+4000;
+    m.slTrapX=m.x;m.slTrapY=m.y;m.aggro=0;
+    try{pop(m.x,m.y-60,'🪤 BJÖRNFÄLLA','#ffb84d')}catch(e){}
+    msg('🪤 Björnfällan slog igen om en zombie! '
+     +(m.hp<=0?'Den dog.':'Den sitter fast.')+' Fällan har '
+     +tr.hp+' användningar kvar.');
+    if(m.hp<=0){m.dead=1;try{killMob(m)}catch(e){}}
+    break;
+   }
+  }
+ }
+ SL2.bearTraps=SL2.bearTraps.filter(t=>t.hp>0);
+ if(changed)saveSL();
+}catch(e){}},300);
+
+/* ---- 6 SJUKDOM I KOLONIN: medicin botar ---- */
+function cureSick(){
+ let r=null;try{r=window.SL73&&SL73.get()}catch(e){}
+ if(!r||!(r.sick>0)){msg('🤒 Inga sjuka kolonister just nu.');return false}
+ if((SL2.med||0)<1){
+  msg('🤒 '+r.sick+' kolonister sjuka — medicin behövs '
+   +'(apotek/sjukhus). Fyll också mat/vatten så fler inte '
+   +'blir sjuka.');return false}
+ SL2.med--;r.sick=Math.max(0,r.sick-1);
+ try{window.SL38.push('Medicin till sjuk kolonist')}catch(e){}
+ try{if(window.SL94&&SL94.logDiary)
+  SL94.logDiary('💊 En sjuk kolonist fick medicin och '
+   +'tillfrisknar ('+r.sick+' sjuka kvar).')}catch(e){}
+ msg('💊 Medicin given — kolonisten tillfrisknar. '
+  +r.sick+' sjuka kvar, medicin kvar '+SL2.med+'.');
+ try{snd('coin')}catch(e){}
+ slItemSync();saveSL();drawHUD();return true;
+}
+/* knapp i kolonipanelen när någon är sjuk */
+setInterval(()=>{try{
+ const body=document.querySelector('#sl38Body');
+ if(!body||body.querySelector('#sl100Cure'))return;
+ const ov=document.querySelector('#sl38Ov');
+ if(!ov||ov.style.display==='none')return;
+ let sick=0;try{sick=window.SL73.state().sick|0}catch(e){}
+ if(sick<=0)return;
+ const b=document.createElement('button');b.type='button';
+ b.id='sl100Cure';b.className='sl38Row';
+ b.textContent='💊 Ge medicin till sjuk kolonist ('+sick
+  +' sjuka · har '+((SL2.med|0))+' medicin)';
+ b.style.cssText='display:block;width:100%;min-height:48px;'
+  +'margin:6px 0;border:1px solid rgba(255,210,120,.55);'
+  +'border-radius:12px;background:rgba(60,40,14,.85);'
+  +'color:#ffe9c4;font-weight:800;font-size:14px;cursor:pointer';
+ b.onclick=e=>{e.stopPropagation();cureSick();
+  b.textContent='💊 Ge medicin till sjuk kolonist ('
+   +((window.SL73.state().sick|0))+' sjuka · har '
+   +((SL2.med|0))+' medicin)'};
+ body.prepend(b);
+}catch(e){}},400);
+
+/* ---- 7 SNABBVÅRD ---- */
+function quickCare(){
+ if(!hero||!P||P.dead>0)return false;
+ if((SL2.wounds||0)>0)return window.SLUseItem('bandage');
+ if((SL2.inf||0)>0)return window.SLUseItem('med');
+ msg('🩹 Ingen blödning eller infektion — spara bandage '
+  +'och medicin. (Snabbvård: G / D-pad vänster)');
+ return false;
+}
+let careBtn=null;
+setInterval(()=>{try{
+ const atk=document.querySelector('#bAtk');
+ const playing=document.body.classList.contains('playing');
+ if(!atk||!playing){if(careBtn)careBtn.style.display='none';return}
+ if(!careBtn){
+  careBtn=document.createElement('button');careBtn.type='button';
+  careBtn.id='sl100Care';
+  careBtn.title='Snabbvård: bandage/medicin (G / D-pad vänster)';
+  careBtn.setAttribute('aria-label',
+   'Snabbvård, bandage eller medicin');
+  careBtn.style.cssText='position:fixed;z-index:41;width:46px;'
+   +'height:46px;border-radius:50%;border:1px solid '
+   +'rgba(255,255,255,.35);background:rgba(20,26,18,.62);'
+   +'color:#ffe9c4;font-size:13px;font-weight:800;cursor:pointer';
+  careBtn.onclick=e=>{e.stopPropagation();quickCare()};
+  document.body.append(careBtn);
+ }
+ const r=atk.getBoundingClientRect();
+ careBtn.style.left=Math.max(4,r.left-54)+'px';
+ careBtn.style.top=(r.top-52)+'px';
+ careBtn.style.display='block';
+ const need=(SL2.wounds||0)>0?'🩹×'+(SL2.bandage|0)
+  :(SL2.inf||0)>0?'💊×'+(SL2.med|0):'🩹';
+ careBtn.textContent=need;
+ careBtn.style.boxShadow=((SL2.wounds||0)>0||(SL2.inf||0)>0)
+  ?'0 0 0 2px #ff8a5a,0 0 14px rgba(255,120,60,.7)':'';
+ careBtn.style.opacity=((SL2.wounds||0)>0||(SL2.inf||0)>0)?1:.65;
+}catch(e){}},350);
+document.addEventListener('keydown',e=>{
+ if(e.repeat)return;
+ if((e.key==='g'||e.key==='G')
+  &&document.body.classList.contains('playing')
+  &&!(typeof pnlK!=='undefined'&&pnlK)
+  &&!/INPUT|TEXTAREA/.test((e.target&&e.target.tagName)||''))
+  quickCare();
+});
+let padCarePrev=false;
+setInterval(()=>{try{
+ const gp=navigator.getGamepads?[...navigator.getGamepads()]
+  .find(g=>g&&g.connected):null;
+ const on=!!(gp&&gp.buttons&&gp.buttons[14]
+  &&gp.buttons[14].pressed); /* D-pad vänster */
+ if(on&&!padCarePrev
+  &&document.body.classList.contains('playing')
+  &&!(typeof pnlK!=='undefined'&&pnlK))quickCare();
+ padCarePrev=on;
+}catch(e){}},80);
+
+/* ---- 8 LOOT EFTER BEHOV + 5/10 RADER ---- */
+function needScore(r){
+ const k=r.kind||'';
+ let s=0;
+ if(k==='bandage'&&(SL2.wounds||0)>0)s+=100;
+ if(k==='med'&&(SL2.inf||0)>0)s+=95;
+ if((k==='food'||k==='cooked')&&(SL2.hunger||100)<35)s+=80;
+ if((k==='water'||k==='safeWater')&&(SL2.thirst||100)<35)s+=80;
+ if(k==='bandage'&&(SL2.bandage|0)<2)s+=40;
+ if(k==='med'&&(SL2.med|0)<1)s+=38;
+ if(k==='ammo'&&(SL2.ammo|0)<6)s+=35;
+ if((k==='arrows'||k==='arrowsWood')
+  &&((SL2.arrows|0)+(SL2.arrowsWood|0))<6)s+=33;
+ if(k==='food'&&(SL2.food|0)<2)s+=30;
+ if(k==='water'&&(SL2.water|0)<2)s+=30;
+ if(k==='fuel'&&(SL2.fuelCan|0)<1)s+=25;
+ if(r.weapon&&(!SL2.weapon||SL2.weapon.k==='hander'
+  ||(SL2.weapon.dur||100)<35))s+=45;
+ if(k==='mat'&&(SL2.mat|0)<4)s+=20;
+ return s;
+}
+try{window.SLLootRowsWrap(function(_rows100,args100){
+ const ctx=window.SLLootCtx?SLLootCtx():null;
+ if(ctx&&ctx.kind==='hide100'){
+  const h=hideAt(ctx.house);if(!h)return[];
+  const rows=[];
+  for(const k of HIDE_KEYS){
+   const key=k==='fuelCan'?'fuel':k,def=SLITEMS[key];
+   if(!def)continue;
+   if((h.store[k]|0)>0)rows.push({kind:key,
+    n:def.n+' (i gömstället)',
+    sub:'×'+h.store[k]+' · tryck för att ta till väskan',
+    take:()=>{SL2[k]=(SL2[k]||0)+h.store[k];h.store[k]=0;
+     msg(def.icon+' '+def.n+' till väskan');
+     slItemSync();saveSL();drawHUD();return true}});
+   if((SL2[k]|0)>0)rows.push({kind:key,
+    n:def.n+' (i väskan)',
+    sub:'×'+SL2[k]+' · tryck för att lägga i gömstället',
+    take:()=>{h.store[k]=(h.store[k]|0)+SL2[k];SL2[k]=0;
+     msg(def.icon+' '+def.n+' lagt i gömstället');
+     slItemSync();saveSL();drawHUD();return true}});
+  }
+  rows.push({kind:'mat',n:'🗑️ Överge gömstället',
+   sub:'Förrådet töms tillbaka till väskan, platsen frigörs',
+   take:()=>{for(const k of HIDE_KEYS)
+     SL2[k]=(SL2[k]||0)+(h.store[k]|0);
+    SL2.hides100=SL2.hides100.filter(x=>x.house!==ctx.house);
+    msg('📦 Gömstället övergivet — allt tillbaka i väskan.');
+    slItemSync();saveSL();drawHUD();
+    try{window.SLLootClose()}catch(e){}return true}});
+  return rows;
+ }
+ const rows=_rows100.apply(null,args100);
+ if(ctx&&ctx.kind==='wep27'){
+  rows.push(SL2.workshop2
+   ?{kind:'mat',n:'🔨 Verkstad nivå 2 ✓',
+     sub:'Full reparation + björnfällor upplåsta',
+     take:()=>{msg('🔨 Vapenverkstaden är nivå 2.');return false}}
+   :{kind:'mat',n:'⬆️ Uppgradera verkstaden till nivå 2',
+     sub:'8 material + 4 pinnar · låser upp full reparation '
+      +'till 100% och björnfällor · har material '
+      +(SL2.mat|0)+' · pinnar '+(SL2.stick|0),
+     take:()=>upgradeWorkshop()});
+  if(SL2.workshop2){
+   const wk=SL2.weapon&&SL2.weapon.k;
+   rows.push({kind:'mat',n:'✨ Full reparation till 100%',
+    sub:wk&&wk!=='hander'?SLWEAPONS[wk].n+' skick '
+     +Math.round(SL2.weapon.dur)+'% · 2 material = 100%'
+     :'Inget vapen equipat',
+    take:()=>fullRepair()});
+   rows.push({kind:'mat',n:'🪤 Sätt björnfälla vid fötterna',
+    sub:'2 material + 1 pinne · zombie skadas hårt + fastnar '
+     +'· 3 användningar · satta: '+SL2.bearTraps.length,
+    take:()=>placeBearTrap()});
+  }
+  return rows;
+ }
+ if(ctx&&['loot','corpse','store','raidstore'].includes(ctx.kind)){
+  for(const r of rows)r._need=needScore(r);
+  rows.sort((a,b)=>(b._need||0)-(a._need||0));
+  for(const r of rows)if(r._need>=40
+   &&!/Behövs nu/.test(r.sub||''))
+   r.sub='⭐ Behövs nu · '+(r.sub||'');
+ }
+ return rows;
+})}catch(e){}
+
+/* ---- 10 GÖMSTÄLLEN: interact i hus ---- */
+try{const _fa100=findAct;findAct=function(){
+ try{
+  if(hero&&P.dead<=0&&Z
+   &&!(typeof slInJeep!=='undefined'&&slInJeep>=0)){
+   const hi=inHouse100();
+   if(hi>=0&&hi<HOUSES.length-12&&SL2.baseHouse>=0
+    &&hi!==SL2.baseHouse
+    &&Math.hypot(6*T-P.x,9*T-P.y)<95){
+    const h=hideAt(hi);
+    if(h)return{k:'sl',
+     l:'📦 Gömställets förråd ('+HOUSES[hi][4]+')',
+     f:()=>window.SLLootOpen('hide100',{house:hi},
+      'Gömställe — '+HOUSES[hi][4])};
+    if(SL2.hides100.length<3)return{k:'sl',
+     l:'📦 Gör '+HOUSES[hi][4]+' till gömställe ('
+      +SL2.hides100.length+'/3)',
+     f:()=>{SL2.hides100.push({house:hi,store:{}});
+      msg('📦 '+HOUSES[hi][4]+' är ett gömställe. '
+       +'Huvudbasen är kvar — lägg reservmat/medicin här '
+       +'vid hyllorna. Barrikadera som vanligt.');
+      try{snd('coin')}catch(e){}saveSL();drawHUD()}};
+   }
+  }
+ }catch(e){}
+ return _fa100.apply(this,arguments);
+}}catch(e){}
+
+/* ---- 9 MINIMAP KANTMARKÖRER ---- */
+try{const _mini100=mini;mini=function(){
+ const r=_mini100.apply(this,arguments);
+ try{
+  if(!Z||typeof mc==='undefined'||!P)return r;
+  const s=208,span=40,k=s/span,tx=P.x/T,ty=P.y/T;
+  const zoneOrder={lindbyn:0,vagen:1,norrhamn:2};
+  const myZone=slOutdoor100()?(zoneOrder[Z.z]??0)
+   :(zoneOrder[slHouseZone(Math.max(0,inHouse100()))]??0);
+  const marks=[];
+  const addMark=(icon,wx,wy,zone,label)=>{
+   const zo=zoneOrder[zone]??myZone;
+   let dx,dy,dist;
+   if(zo===myZone&&slOutdoor100()){
+    dx=(wx/T-tx)*k;dy=(wy/T-ty)*k;
+    dist=Math.round(Math.hypot(wx-P.x,wy-P.y)/T);
+    if(Math.abs(dx)<span*k/2-16&&Math.abs(dy)<span*k/2-16)
+     return; /* syns redan på kartan */
+   }else{
+    dx=0;dy=zo>myZone?-1:1;dist=null;
+    if(zo===myZone)return;
+   }
+   const ang=Math.atan2(dy,dx);
+   const ex=s/2+Math.cos(ang)*(s/2-24);
+   const ey=Math.max(52,Math.min(s-42,
+    s/2+Math.sin(ang)*(s/2-24)));
+   marks.push({icon,ex,ey,dist,label});
+  };
+  if(SL2.baseHouse>=0&&HOUSES[SL2.baseHouse]){
+   const h=HOUSES[SL2.baseHouse];
+   addMark('🏠',(h[0]+h[2]/2)*T,(h[1]+h[3]/2)*T,
+    slHouseZone(SL2.baseHouse),'bas');
+  }
+  for(const hd of SL2.hides100){
+   const h=HOUSES[hd.house];if(!h)continue;
+   addMark('📦',(h[0]+h[2]/2)*T,(h[1]+h[3]/2)*T,
+    slHouseZone(hd.house),'gömställe');
+  }
+  if(SL2.jeeps&&SL2.jeeps.length){
+   let best=null,bd=1e18;
+   for(const j of SL2.jeeps){
+    const zo=zoneOrder[j.z||'lindbyn']??0;
+    const d=Math.abs(zo-myZone)*1e6
+     +Math.hypot(j.x-P.x,j.y-P.y);
+    if(d<bd){bd=d;best=j}}
+   if(best)addMark('🚙',best.x,best.y,best.z||'lindbyn','bil');
+  }
+  window.__sl100marks=marks.map(m=>m.label
+   +(m.dist!=null?' '+m.dist+'m':' annan zon'));
+  for(const m of marks){
+   mc.save();
+   mc.beginPath();mc.arc(m.ex,m.ey,13,0,6.29);
+   mc.fillStyle='rgba(16,20,14,.88)';mc.fill();
+   mc.strokeStyle='rgba(255,214,106,.9)';mc.lineWidth=1.6;
+   mc.stroke();
+   mc.font='12px sans-serif';mc.textAlign='center';
+   mc.textBaseline='middle';mc.fillText(m.icon,m.ex,m.ey+1);
+   if(m.dist!=null){
+    mc.font='800 9px system-ui';mc.fillStyle='#ffe9c4';
+    mc.strokeStyle='rgba(0,0,0,.9)';mc.lineWidth=3;
+    mc.strokeText(m.dist+'m',m.ex,m.ey+20);
+    mc.fillText(m.dist+'m',m.ex,m.ey+20);
+   }
+   mc.restore();
+  }
+ }catch(e){}
+ return r;
+}}catch(e){}
+
+window.SL100={radio:radioText,listen:radioListen,
+ workshop2:()=>!!SL2.workshop2,upgrade:upgradeWorkshop,
+ fullRepair,bearTrap:placeBearTrap,cureSick,quickCare,
+ needScore,hides:()=>SL2.hides100,
+ marks:()=>window.__sl100marks||[]};
+})();
+
