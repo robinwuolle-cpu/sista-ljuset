@@ -1,3 +1,7 @@
+## v90 · 2026-12-28 · Muse
+- Startskarmen ren (Robin bild v89 landskap: "Dar ser den lite marklig ut"): v89 ritade affischen tva ganger (hel lager + morkad cover-backdrop) sa en dubbel/beskuren kant syntes mitt i bilden och Spela-knappen lag stor over affischen. Nu EN affisch: landskap som vansterpanel i hela hojden med mjuk gradient-overgang till solid mork yta dar karaktarerna ligger, Spela-knappen flyttad under karaktarerna pa den morka ytan, undertexten dold i landskap. Portratt: affischen upptill som tonar ut i solid mork yta. Inloggningen samma enda affisch. Ingen andra bild, ingen dubbelkant.
+- Filer: index.html (v90-CSS, ?v=90), js/10-v11.js (BUILD 90), version.json, LOGG.md.
+
 ## v89 · 2026-12-28 · Muse
 - Startskarmen pa mobil (Robin bilder v88): affischen beskars av cover — titeln avklippt pa sidorna i portratt och jatteliten over "Dina karaktarer" i landskap. Nu ritas affischen hel som eget lager (portratt: hela bredden upptill, landskap: hela hojden till vanster) over en kraftigt morkad cover-backdrop, sa hela titeln SISTA LJUSET syns och karaktarskorten ligger pa mork lasbar yta; "Dina karaktarer" fick mork pill-bakgrund. Logga ut flyttad fran titeln till nedre vanstra hornet. Inloggningen fick samma hela affisch.
 - Svenska texter: Enter World -> Spela (namn under), Nv -> Lv pa karaktarskorten och kolonins niva, "En ny legend vantar" -> "En ny overlevare vantar".
