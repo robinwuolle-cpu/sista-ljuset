@@ -9676,7 +9676,11 @@ function sl29Render(){
  sub.textContent=mode==='raid'
   ?'Plundringstid 20:00–22:30 — tryck för att stjäla. Ägarna ser stölden i loggen.'
   :'Lagkamrater lägger in och tar ut allt här. Andra ser lådan men kan '
-   +'bara plundra 20:00–22:30. Totalt '+sl29Total(st)+' saker i förrådet.';
+   +'bara plundra 20:00–22:30. Saldo: '+sl29Total(st)+' saker · '
+   +SL29_TABS.slice(0,4).map(([k,label])=>label+' '
+    +((k==='vapen'?st.weapons.length:0)
+     +(SL28_CAT[k==='vapen'?'vapenItems':k]||[])
+      .reduce((a,x)=>a+(st[x]|0),0))).join(' · ')+'.';
  for(const b of sl29El.querySelectorAll('#sl29Tabs button')){
   const on=b.dataset.tab===sl29Tab;
   b.style.background=on?'linear-gradient(#e8b34a,#b97f22)'
@@ -15976,10 +15980,12 @@ const col=()=>window.SL38.get();
 function get(){const c=col();
  if(!c.r73||typeof c.r73!=='object')c.r73=def();
  const r=c.r73,d=def();
- r.stock=Object.assign({},d.stock,r.stock||{});
- r.rent=Object.assign({},d.rent,r.rent||{});
- r.built=Object.assign({},d.built,r.built||{});
- r.decay=Object.assign({},d.decay,r.decay||{});
+ /* v74: ersätt aldrig objekten — hållna referenser (panel,
+    Math.min(cap(),r.stock[k])=…) skrev då i gamla kopian och
+    insättning/hyra/skörd försvann tyst */
+ for(const f of['stock','rent','built','decay']){
+  r[f]=r[f]&&typeof r[f]==='object'?r[f]:{};
+  for(const k in d[f])if(r[f][k]==null)r[f][k]=d[f][k]}
  r.houses=r.houses||{};r.invited=r.invited||{};
  r.level=Math.max(1,Math.min(5,r.level|0||1));
  if(r.lastDay==null)r.lastDay=dayNow();
@@ -16319,33 +16325,133 @@ const canOpenStore=()=>!col().ruler||ruling()||plunderNow();
 const myInvite=()=>get().invited[me().code]||null;
 function quotaLeft(iv,k){return Math.max(0,(iv.quota[k]|0)-((iv.paid||{})[k]|0))}
 /* panel */
+/* v74 flikar (Robin): saldo-förbrukning-nivåer-laghus-kvot-byggen,
+   L1/R1 + Q/E + 1-6 + touch, ingen scrollvägg */
+const TABS74=[['saldo','📦 Saldo'],['forbrukning','🍗 Förbrukning'],
+ ['nivaer','📈 Nivåer'],['laghus','🏠 Laghus/hyra'],
+ ['kvot','🤝 Kvot'],['byggen','🏗️ Byggen']];
+let tab74='saldo';
+function showTab74(k){tab74=k;
+ document.querySelectorAll('#sl73Panel .sl74Tab').forEach(b=>{
+  const on=b.dataset.tab===k;
+  b.style.background=on?'linear-gradient(#e8b34a,#b97f22)'
+   :'rgba(255,240,210,.07)';
+  b.style.color=on?'#241505':'#ffe9c4'});
+ document.querySelectorAll('#sl73Panel .sl74Sec').forEach(d=>{
+  d.style.display=d.dataset.sec===k?'block':'none'});
+ const box=document.querySelector('#sl38Box');
+ if(box)box.scrollTop=0;
+ return k}
+function moveTab74(d){const i=TABS74.findIndex(t=>t[0]===tab74);
+ try{snd('coin')}catch(e){}
+ return showTab74(TABS74[(i+d+TABS74.length)%TABS74.length][0])}
+addEventListener('keydown',e=>{try{
+ if(!document.querySelector('#sl73Panel'))return;
+ const t=e.target;
+ if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;
+ const k=e.key.toLowerCase();
+ if(k==='q'){e.preventDefault();e.stopPropagation();moveTab74(-1)}
+ else if(k==='e'){e.preventDefault();e.stopPropagation();moveTab74(1)}
+ else if(k>='1'&&k<='6'){e.preventDefault();e.stopPropagation();
+  showTab74(TABS74[+k-1][0])}
+}catch(err){}},true);
+let padPrev74=[];
+setInterval(()=>{try{
+ if(!document.querySelector('#sl73Panel')){padPrev74=[];return}
+ let gp=null;
+ try{gp=typeof padPick==='function'?padPick():null}catch(e){}
+ if(!gp){const L=navigator.getGamepads?navigator.getGamepads():[];
+  for(const q of L)if(q&&q.connected){gp=q;break}}
+ if(gp&&gp.buttons){const b=i=>!!(gp.buttons[i]&&gp.buttons[i].pressed);
+  if(b(3)&&!padPrev74[3])moveTab74(-1); /* L1 intern slot 3 */
+  if(b(4)&&!padPrev74[4])moveTab74(1);  /* R1 intern slot 4 */
+  padPrev74=Array.prototype.map.call(gp.buttons,x=>!!(x&&x.pressed))}
+}catch(e){}},120);
 function refreshPanel(){const el=document.querySelector('#sl73Panel');
- if(el)el.remove()}
+ if(!el)return;
+ const prior=el.querySelector('#sl73Prior'),body=el.parentElement;
+ if(prior&&body)body.append(prior); /* förråd/tavla-innehåll kvar */
+ el.remove()}
 function panel(body){
- const c=col(),r=get(),nd=need(),days=daysLeft();
+ let c=col(),r=get();const nd=need(),days=daysLeft();
  const wrap=document.createElement('div');wrap.id='sl73Panel';
+ if(!document.querySelector('#sl74Css')){
+  const st=document.createElement('style');st.id='sl74Css';
+  st.textContent='#sl74Tabs{position:sticky;top:-12px;z-index:2;'
+   +'display:flex;gap:5px;flex-wrap:wrap;padding:10px 0 8px;'
+   +'background:rgba(14,17,14,.98)}'
+   +'.sl74Tab{flex:1 1 30%;min-height:42px;padding:4px 6px;'
+   +'border-radius:10px;border:1px solid rgba(255,210,120,.4);'
+   +'font:800 13px system-ui;cursor:pointer;white-space:nowrap}'
+   +'.sl74Bar{height:8px;border-radius:5px;margin:2px 2px 8px;'
+   +'background:rgba(255,240,210,.12);overflow:hidden}'
+   +'.sl74Bar i{display:block;height:100%;border-radius:5px}'
+   +'.sl74Foot{font:600 11.5px system-ui;opacity:.75;'
+   +'text-align:center;padding:8px 0 2px}';
+  document.head.append(st)}
+ const tabs=document.createElement('div');tabs.id='sl74Tabs';
+ for(const[k,label]of TABS74){const b=document.createElement('button');
+  b.type='button';b.className='sl74Tab';b.dataset.tab=k;
+  b.textContent=label;b.onclick=()=>showTab74(k);tabs.append(b)}
+ wrap.append(tabs);
+ const secs={};let cur='saldo';
+ for(const[k]of TABS74){const d=document.createElement('div');
+  d.className='sl74Sec';d.dataset.sec=k;secs[k]=d;wrap.append(d)}
+ const foot=document.createElement('div');foot.className='sl74Foot';
+ foot.textContent='Flikar: tryck · L1/R1 kontroll · Q/E tangentbord';
+ wrap.append(foot);
  const info=t=>{const d=document.createElement('div');
-  d.className='sl38Info';d.textContent=t;wrap.append(d)};
+  d.className='sl38Info';d.textContent=t;secs[cur].append(d);return d};
  const btn=(label,fn,dis)=>{const b=document.createElement('button');
   b.className='sl38Row';b.type='button';b.textContent=label;
-  if(dis)b.disabled=true;b.onclick=()=>{try{fn()}catch(e){}};
-  wrap.append(b);return b};
+  if(dis)b.disabled=true;
+  b.onclick=()=>{try{c=col();r=get(); /* färsk data, snapshot kan ha bytt objekt */
+   if(typeof my!=='undefined')my=myHouse();
+   if(typeof inv!=='undefined')inv=myInvite();
+   fn()}catch(e){}};
+  secs[cur].append(b);return b};
  info('🏰 Koloni nivå '+r.level+'/5 · '+colonists()+' kolonister'
   +(r.sick?' ('+r.sick+' sjuka)':'')+' · '+persons()
   +' personer totalt'+(c.ruler?' (kolonister + '+c.ruler.name
   +' + laghus)':'')+'. Mur/vakter styrka '+(r.level*20)+'%'
   +(r.guardAmmo?'':' · ⚠️ vakterna utan ammo!')
   +(r.genOn?'':' · ⚠️ generatorn slocknad (bensin slut)'));
- for(const[k,nm]of RES)
+ for(const[k,nm]of RES){
   info(nm+': lager '+(r.stock[k]|0)+' · behov '+nd[k]
    +'/dygn · räcker '+days[k]+' dygn'+(days[k]<2?' ⚠️':''));
+  const bar=document.createElement('div');bar.className='sl74Bar';
+  const fill=document.createElement('i');
+  fill.style.width=Math.min(100,days[k]/7*100)+'%';
+  fill.style.background=days[k]<2?'#d84a3a'
+   :days[k]<4?'#e8a33a':'#7ab84a';
+  bar.append(fill);secs.saldo.append(bar)}
+ cur='forbrukning';
+ const feed=feedNeed();
+ info('👥 Personer: '+persons()+' = '+colonists()+' kolonister'
+  +(c.ruler?' + '+Math.max(1,r.rulerMembers|0||1)+' styrande lag ('
+   +c.ruler.name+')':'')
+  +' + '+Object.values(r.houses).reduce((a,h)=>
+   a+Math.max(1,h.members|0||1),0)+' i laghus. '
+  +'Besökare utan laghus räknas inte.');
+ info('Behov per speldygn (2 h): '+RES.map(([k,nm])=>
+  nm+' '+nd[k]).join(' · ')+'. 1 mat + 1 vatten per person, '
+  +'bensin ~1 per 4 personer (generator), ammo ~1 per 3 '
+  +'(vakter)'
+  +((feed.food||feed.water)?', djurfoder +'+feed.food+' mat +'
+   +feed.water+' vatten':'')+'.');
+ info('Överskott: '+(r.surplus|0)+'/3 dygn mot nivå upp · '
+  +'underskott: '+(r.deficit|0)+'/2 dygn mot nivå ner'
+  +(r.neglect?' · ⚠️ försummelse '+(r.neglect|0)
+   +' dygn, mur '+(r.wall==null?100:r.wall)+'%':'')
+  +'. Aktiv skötsel nollställer förfallet.');
  const prod=production();
  info('Skörd/dygn just nu: +'+prod.food+' mat, +'+prod.water
   +' vatten. Överskott (2+ dygn kvar på allt) 3 dygn = nivå '
   +'upp. Underskott 2 dygn = nivå ner + kolonist lämnar. '
   +'Lagertak '+cap()+'/resurs. Material i förrådet: '
   +(c.store.mat|0)+' (underhåll betalas därifrån).');
- const openStore=canOpenStore(),inv=myInvite();
+ cur='saldo';
+ const openStore=canOpenStore();let inv=myInvite();
  if(col().ruler&&!ruling()&&!plunderNow())
   info('🔒 Koloniförrådet och ransonlagret öppnas bara av '
    +'styrande laget ('+col().ruler.name+'). Du ser saldot men '
@@ -16367,7 +16473,8 @@ function panel(body){
     push(me().name+' lade in ransoner '+nm);
     try{window.SL40.addInfluence(1,'ransoner')}catch(e){}
     saveSL();drawHUD();refreshPanel()},have<=0||!quotaOk)}
- info('📈 Utveckling nivå för nivå:');
+ cur='nivaer';
+ info('📈 Utveckling nivå för nivå (nu: nivå '+r.level+'):');
  const LVL=['Nivå 1: 8 kolonister · mur/vakter 20% · lagertak 80 · 2 laghus',
   'Nivå 2: 10 kolonister · mur/vakter 40% · lagertak 120 · 3 laghus · 🥔 potatisfält + 🌧️ regntunnor låses upp',
   'Nivå 3: 12 kolonister · mur/vakter 60% · lagertak 160 · 4 laghus · 🐔 kycklingar låses upp',
@@ -16377,6 +16484,7 @@ function panel(body){
   +(r.level>i+1?' ✓':'')));
  info('Fler kolonister = fler personer som äter/dricker — '
   +'utvecklingen måste matas.');
+ cur='byggen';
  info('🏗️ Odlingar & djur (nivå låser upp, bygge + underhåll '
   +'kostar):');
  for(const k in BUILD){const b=BUILD[k],n=r.built[k]|0,dec=r.decay[k]|0;
@@ -16389,6 +16497,14 @@ function panel(body){
   if(n<b.max){const err=canBuild(k);
    btn('Bygg '+b.nm+' — '+costText(b)
     +(err?' ('+err+')':(!openStore?' (bara styrande laget)':'')),()=>build(k),!!err||!openStore)}}
+ cur='kvot';
+ if(inv)info('🤝 Du är inbjuden bidragare: saldo syns under '
+  +'Saldo, du fyller bara din kvot där, tar aldrig ut. '
+  +'Kvot kvar idag: '+RES.map(([k,nm])=>nm+' '
+  +quotaLeft(inv,k)+'/'+(inv.quota[k]|0)).join(' · '));
+ else if(!ruling())info('🤝 Kvot: styrande laget bjuder in '
+  +'bidragande lag. Inbjudna ser saldo på allt och fyller '
+  +'bara sin kvot, tar aldrig ut.');
  const invCodes=Object.keys(r.invited);
  if(invCodes.length)info('🤝 Inbjudna bidragande lag: '
   +invCodes.map(code=>{const iv=r.invited[code];
@@ -16414,7 +16530,8 @@ function panel(body){
      delete r.invited[code];
      push(me().name+' tog bort inbjudan');refreshPanel()})}
  }
- const my=myHouse(),used=Object.keys(r.houses).length;
+ cur='laghus';
+ let my=myHouse();const used=Object.keys(r.houses).length;
  info('🏠 Laghus: '+used+'/'+slots()+' uthyrda · hyra '
   +rentText(r.rent)+'/medlem/dygn + 1 mat + 1 ammo '
   +'trygghetsavgift per lag till kolonilagret (egen '
@@ -16488,7 +16605,21 @@ function panel(body){
      nx[k]=Math.max(0,cur-1);r.rentNext=nx;
      push(me().name+' ändrade hyran');refreshPanel()},cur<=0)}
  }
+ /* befintligt förråd/anslagstavla-innehåll in i rätt flik,
+    Stäng-knappen alltid synlig under panelen */
+ const titleEl=document.querySelector('#sl38Title');
+ const priorTab=titleEl&&/anslagstavla/i.test(titleEl.textContent)
+  ?'laghus':'saldo';
+ let prior=body.querySelector('#sl73Prior');
+ if(!prior){prior=document.createElement('div');prior.id='sl73Prior';
+  [...body.children].forEach(ch=>{
+   if(ch.textContent==='Stäng')ch.id='sl73Close';
+   else prior.append(ch)})}
+ secs[priorTab].append(prior);
+ const closeBtn=body.querySelector('#sl73Close');
  body.append(wrap);
+ if(closeBtn)body.append(closeBtn);
+ showTab74(tab74);
 }
 setInterval(()=>{try{
  const ov=document.querySelector('#sl38Ov');
@@ -16501,8 +16632,9 @@ setInterval(()=>{try{
    body.querySelectorAll('button.sl38Row').forEach(b=>{
     if(b.textContent!=='Stäng')b.disabled=true});
   panel(body)}
-}catch(e){}},600);
+}catch(e){}},250);
 window.SL73={get,persons,need,days:daysLeft,colonists,slots,
+ tab:()=>tab74,setTab:showTab74,moveTab:moveTab74,tabs:TABS74.map(t=>t[0]),
  processDay,payRent,rentDue,build,canBuild,production,day:dayNow,
  state:()=>{const r=get();return{level:r.level,stock:r.stock,
   persons:persons(),need:need(),days:daysLeft(),
