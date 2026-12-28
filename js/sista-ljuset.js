@@ -17840,13 +17840,14 @@ window.SL83steps={count:()=>steps.length,
 })();
 
 
-/* ===== v86b/v95/v96 · ÖVERLEVNADSLEVEL (Robin 2026-12-28): dör man
+/* ===== v86b/v95/v96/v97 · ÖVERLEVNADSLEVEL (Robin 2026-12-28): dör man
    förlorar man sin level. Level betyder inget för styrka,
    bara indikation hur länge man levt i ett liv. Varje level
-   kräver mer tid än förra. Trappa per tio levels (v96):
+   kräver mer tid än förra. Trappa per tio levels (v96/v97):
    1-10 1 tim, 10-20 2 tim, 20-30 3,5 tim, efter 30 dubbelt:
-   30-40 10 tim, 40-50 14 tim, 50-60 19 tim.
-   Totalt till Lv60 = 178 200 s = 49,5 tim levande i ett liv.
+   30-40 10 tim, 40-50 14 tim, 50-60 47 tim 16 min 40 s.
+   Lv55-60 tar exakt lika lång tid som Lv1-55: 140 000 s vardera.
+   Totalt till Lv60 = 280 000 s = 77 tim 46 min 40 s i ett liv.
    Tid till nästa level visas i HUD vid Lv, stapeln visar
    framsteg inom aktuell level. Nollställs vid död, död/offline
    räknas inte. Visas Lv 60 Namn vid health bar, andra ser den
@@ -17860,7 +17861,8 @@ const needOf=lv=>{if(lv>=MAXLV)return 0;
  if(lv<30)return 900+80*(lv-20);         /* 20-30: 3,5 tim */
  if(lv<40)return 2430+260*(lv-30);       /* 30-40: 10 tim, dubbelt efter 30 */
  if(lv<50)return 4860+40*(lv-40);        /* 40-50: 14 tim */
- return 5400+320*(lv-50)};               /* 50-60: 19 tim */
+ if(lv<55)return 5400+320*(lv-50);       /* 50-55: 30 200 s */
+ return 24000+2000*(lv-55)};             /* 55-60: 140 000 s = lika mycket som 1-55 */
 const CUM=[0,0];for(let lv=1;lv<MAXLV;lv++)CUM[lv+1]=CUM[lv]+needOf(lv);
 const TOTAL=CUM[MAXLV];
 function lvlOf(sec){sec=Math.max(0,sec||0);let lv=1;
@@ -17919,7 +17921,7 @@ const api={level:()=>lvlOf(SL2.survSec),sec:()=>SL2.survSec||0,
   try{localStorage.setItem('sl_state_v4',JSON.stringify(SL2))}catch(e){}
   try{if(typeof hud==='function')hud(true)}catch(e){}
   return lvlOf(SL2.survSec)}};
-window.SL86level=api;window.SL95level=api;window.SL96level=api;
+window.SL86level=api;window.SL95level=api;window.SL96level=api;window.SL97level=api;
 })();
 
 

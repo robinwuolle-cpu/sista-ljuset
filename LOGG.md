@@ -1,3 +1,7 @@
+## v97 — Lv55–60 lika lång tid som Lv1–55 (2026-12-28)
+Robin: 55–60 ska ta lika lång tid som 1–55. Trappan fram till Lv55 är oförändrad från v96 och tar exakt 140 000 sekunder (38 tim 53 min 20 s). Sista fem levels tar nu också exakt 140 000 sekunder tillsammans: Lv55→56 24 000 s, 56→57 26 000 s, 57→58 28 000 s, 58→59 30 000 s, 59→60 32 000 s. Per tio levels: 1–10 1 tim, 10–20 2 tim, 20–30 3,5 tim, 30–40 10 tim, 40–50 14 tim, 50–60 47 tim 16 min 40 s. Totalt till Lv60: 280 000 sekunder = 77 tim 46 min 40 s levande i ett liv. Varje enskild level kräver fortfarande mer tid än förra. Level ger ingen styrka, nollställs vid död, död/offline räknas inte, XP ger ingen level.
+Filer: js/sista-ljuset.js (v97-leveltrappa), index.html (?v=97), js/10-v11.js (BUILD 97), version.json, LOGG.md.
+
 ## v96 — Leveltrappa dubbel efter 30 (2026-12-28)
 Robin: dubbla efter 30. Överlevnadslevelns trappa är nu per tio levels: Lv1–10 tar 1 timme, 10–20 2 timmar, 20–30 3,5 timmar, efter 30 dubbelt mot förra förslaget: 30–40 10 timmar, 40–50 14 timmar, 50–60 19 timmar. Totalt till Lv60: 178 200 sekunder = 49,5 timmar levande i ett liv. Varje enskild level kräver fortfarande mer tid än förra (Lv1→2 4 min, Lv59→60 2 tim 18 min). Level ger ingen styrka, nollställs vid död, död/offline räknas inte, XP ger ingen level. Befintlig överlevnadstid räknas om mot trappan, så leveln kan sjunka vid uppdateringen.
 Filer: js/sista-ljuset.js (v96-leveltrappa), index.html (?v=96), js/10-v11.js (BUILD 96), version.json, LOGG.md.
