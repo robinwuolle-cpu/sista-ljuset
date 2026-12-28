@@ -13104,11 +13104,20 @@ function sl41DrawRoads(){
   g.strokeStyle='rgba(230,220,180,.5)';g.lineWidth=3;g.setLineDash([26,30]);
   g.beginPath();g.moveTo(330.5*T,360*T);g.lineTo(330.5*T,660*T);g.stroke();
   g.setLineDash([]);
+  g.fillStyle='#3c3f3d';g.fillRect(411.5*T,352*T,10*T,29*T); /* Kolonigatan port->Portgatan */
  }else if(Z.z==='lindbyn'){
   /* v84 Norrvagen asfalt till norra kanten, mitt 97,5 */
-  g.fillStyle='#4a4238';g.fillRect(94*T,0,7*T,90*T);
+  g.fillStyle='#4a4238';
+  g.fillRect(94*T,0,7*T,150*T);          /* Norrvagen hela */
+  g.fillRect(30*T,102*T,166*T,7*T);      /* Alvvagen */
+  g.fillRect(156*T,44*T,7*T,106*T);      /* Hamnvagen */
+  g.fillRect(56*T,140*T,7*T,38*T);       /* Bjorkvagen */
+  g.fillRect(30*T,172*T,31*T,7*T);
   g.strokeStyle='rgba(230,220,180,.45)';g.lineWidth=3;g.setLineDash([24,28]);
-  g.beginPath();g.moveTo(97.5*T,0);g.lineTo(97.5*T,90*T);g.stroke();g.setLineDash([]);
+  g.beginPath();g.moveTo(97.5*T,0);g.lineTo(97.5*T,150*T);g.stroke();
+  g.beginPath();g.moveTo(30*T,105.5*T);g.lineTo(196*T,105.5*T);g.stroke();
+  g.beginPath();g.moveTo(159.5*T,44*T);g.lineTo(159.5*T,150*T);g.stroke();
+  g.setLineDash([]);
  }else if(Z.z==='vagen'){
   const roadX=y=>105+Math.round(Math.sin(y/23)*9*Math.min(1,Math.min(y,210-y)/34)); /* v84: rak vid gränserna, mitt 105,5 */
   g.strokeStyle='#4a4238';g.lineWidth=9*T;g.lineCap='round';
@@ -16003,7 +16012,7 @@ try{const _mini71=mini;mini=function(){
     mc.beginPath();mc.moveTo(X(44),Y(a));mc.lineTo(s,Y(a));mc.stroke();
    }
    mc.setLineDash([]);
-   mc.fillStyle='#2e3230';mc.fillRect(X(325.5),Y(360),10*k,s);
+   mc.fillStyle='#2e3230';mc.fillRect(X(325.5),Y(360),10*k,s);mc.fillRect(X(411.5),Y(352),10*k,29*k);
    mc.strokeStyle='rgba(240,228,190,.85)';mc.lineWidth=1.4;mc.setLineDash([5,5]);
    mc.beginPath();mc.moveTo(X(330.5),Y(360));mc.lineTo(X(330.5),s);mc.stroke();mc.setLineDash([]);
   }else if(Z.z==='vagen'){
@@ -16020,9 +16029,11 @@ try{const _mini71=mini;mini=function(){
    mc.stroke();mc.setLineDash([]);
   }else if(Z.z==='lindbyn'){
    mc.fillStyle='#4a4238';
-   mc.fillRect(X(94),0,7*k,Y(90));
+   mc.fillRect(X(94),0,7*k,150*k);
    mc.fillRect(X(30),Y(102),166*k,7*k);
    mc.fillRect(X(156),Y(44),7*k,106*k);
+   mc.fillRect(X(56),Y(140),7*k,38*k);
+   mc.fillRect(X(30),Y(172),31*k,7*k);
   }
   /* spelarpricken ovanpå vägarna */
   mc.fillStyle='#fff';mc.strokeStyle='#1c4a7a';mc.lineWidth=2;
@@ -17475,7 +17486,7 @@ const STREETS={
    [436,'Sjukhusgatan'],[496,'Östra allén'],[556,'Industrigatan'],
    [616,'Ringvägen']],
   h:[[76,'Norra allén'],[136,'Apoteksgatan'],[196,'Polisgatan'],
-   [256,'Marknadsgatan'],[316,'Torggatan'],[366,'Portgatan'],
+   [256,'Marknadsgatan'],[316,'Torggatan'],[376,'Portgatan'],
    [436,'Hamnallén'],[496,'Verkstadsgatan'],[556,'Södra allén'],
    [616,'Sydgatan']]}};
 function streetAt(z,tx,ty){

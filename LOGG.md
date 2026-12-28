@@ -1,3 +1,8 @@
+## v85 · 2026-12-28 · Muse
+- Minimapen visar vägen någon helt annan stans på vissa ställen (Robin): svep alla zoner. Älvudden saknade Norrvägen söder om centrum, Björkvägen och sydvästra vägen på minimapen och asfalten i världen slutade vid centrum; Kolonigatan hade ingen väg från porten till Portgatan; Portgatan namngavs på y=366 men avenyn ligger på 376.
+- Fix: alla Älvuddens vägar (Norrvägen hela, Älvvägen, Hamnvägen, Björkvägen, sydvästra) som asfalt i världen och exakt samma rektanglar på minimapen; Kolonigatan väg port→Portgatan i världen + minimap; Portgatan på 376. Norrhamns avenyer/Storgatan och skogsvägen redan exakta sedan v84.
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 85), index.html (?v=85), version.json, LOGG.md.
+
 ## v84 · 2026-12-28 · Muse
 - Zonövergång inte på vägen (Robin skärmbilder v83): Storgatan fanns bara som namn på 330,5 men avenyerna ritas var 60:e ruta (316/376), så man landade mellan vägarna i Norrhamn helt utan väg. Skogsvägen svängde bort vid gränserna (mitt ~109,5 vid söderkanten mot övergångens 105,5) så bilen hamnade i vägkanten. Norrvägen i Älvudden saknade asfalt och minimapen visade gamla Lindbyn-vägen.
 - Fix: Storgatan riktig aveny (asfalt + mittlinje, mitt 330,5) från torget till södra gränsen i världen och minimapen; skogsvägens sväng tonas ut mot gränserna så mitten är 105,5 där övergången landar (gen, ritning och minimap samma formel); Norrvägen asfalt mitt 97,5 till norra kanten + minimapens Älvudden-vägar på riktiga lägen.
