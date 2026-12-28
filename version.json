@@ -2,6 +2,6 @@
  "name": "Sista Ljuset",
  "v": 101,
  "version": 101,
- "label": "Stökig HUD städad, hela UI-genomgången, ingen level-nedräkning",
- "note": "Lagerkoll liten pill under lagpillen med kort dygn (32·4d), varningar en ikonrad, smygtext kort, vapeninfo en gång på attackknappen, högerknappar med luft utan överlapp, HUD-piller döljs när panel är öppen, level visar bara Lv och stapel utan nedräkning. Alla lägen mätta för överlapp på mobil: spawn, koloni värsta fallet, strid, hus inne, loot, meny, väska, lag, anslagstavla, login landskap/porträtt."
+ "label": "Karaktär 48 vinklar, Zomboid-inspirerad",
+ "note": "Ny överlevare med realistiska proportioner i 48 vinklar: man/kvinna, 10 frisyrer, 7 skägg, ögonfärg och hudton i skaparen, linne/byxor/bälte, nya animationer för gång, löpning, sving, sikta/skjuta med båge och skjutvapen, block, sitt och död. Alla vapen hålls synligt."
 }

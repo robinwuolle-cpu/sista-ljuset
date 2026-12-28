@@ -25,6 +25,8 @@ function picker(){const cats=$('#mkCats');if(!cats)return;const C=Object.keys(CL
   catRow('cls','Klass',document.createTextNode((CI[cls]||'★')+' '+CL[cls].n),d=>{cls=C[(C.indexOf(cls)+d+C.length)%C.length];picker()},clsBody),
   el('div',{className:'mkRow'},el('b',{textContent:'Hår'}),stepper('Frisyr',HS,0),dots)];
  if(!fem)rows.push(el('div',{className:'mkRow'},el('b',{textContent:'Skägg'}),stepper('Skägg',BD,2)));
+ rows.push(el('div',{className:'mkRow'},el('b',{textContent:'Ögonfärg'}),stepper('Ögonfärg',['Svart','Blå','Grön','Gul','Röd','Lila','Vit','Brun','Grå'],4)));
+ rows.push(el('div',{className:'mkRow'},el('b',{textContent:'Hudton'}),stepper('Hudton',['Mellan','Ljus','Solbränd','Mörk'],3)));
  cats.replaceChildren(...rows);
  $('#mkSum').textContent=GEN[app[9]|0]+' · '+CL[cls].n;drawPrev()}
 (function prevLoop(){if(!$('#newF').hidden&&!$('#start').hidden)drawPrev();setTimeout(()=>requestAnimationFrame(prevLoop),40)})();
