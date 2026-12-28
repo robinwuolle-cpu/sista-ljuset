@@ -1,3 +1,11 @@
+## v76 — 2026-12-28 (Muse/Baxter) · TRANSPORTER CIRKELKÖRNING, EXAKT VINKEL
+- Robin: kör bilen i cirkel så ser du vad jag menar. Körde verkligen transportern i cirkel (tangentbord W+D, mobil 844x390) och ren cirkelbana 48 frames före/efter.
+- Syntes i cirkel: crossfade mellan 32 sprites gav spöken/dubbla fönsterkonturer, skärmrotation mot .82-projicerad geometri fick nos/bak att vobbla och längden pulsera, taket dominerade som låda i sidovy, hjulens slitbana försvann i front/bakvy.
+- Fix: karossen ritas vektoriellt i EXAKT vinkel varje frame (slJeepBody), ingen crossfade, inga vinkelbyten, kontinuerlig rotation. Tak smalare (±13) + takrännor, vindruta smalare, färre takräfflor, bredare synlig slitbana/fälg.
+- Test headless mobil: cirkelkörning tangentbord + 48-frame cirkel före/efter GIF/sheet, inga pageerrors. Skärmbilder/GIF i ~/workspace/sista-ljuset-v76/.
+- Obevisat: Robins iPhone-känsla.
+- Filer: js/sista-ljuset.js, js/10-v11.js (BUILD 76), index.html (?v=76), version.json, LOGG.md. Inga nya Firebase-regler.
+
 ## v75 — 2026-12-28 (Muse/Baxter) · TRANSPORTER I 32 VINKLAR
 - Robin: kan man göra 32 vinklar, motorhuv som flyger av etc; ändra designen på jeepen till transporter eller liknande; viktigt att den blir bra, granska hela transportern alla 32 vinklar/färger/skador/hjul/fönster/dörrar i spelstorlek mobil och animation, ingen låda.
 - Jeepen omgjord till Transporter-stil skåpbil/minibuss, egen design inga märken: kort sluttande nos, stor lutande vindruta, hög rak kaross med fönsterband och stolpar, skjutdörr höger med skena, delade bakdörrar med rutor, vertikala bakljus, takräfflor, speglar, hjulvalv, stötfångare/skyltar. Bara kameravända ytor.

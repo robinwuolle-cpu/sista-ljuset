@@ -799,7 +799,7 @@ function slJeepHpSync(j){
  j.hp=Math.max(0,Math.round(100-(d.front+d.rear+d.left+d.right+d.glass+d.door+d.hood)/7));
  return j.hp;
 }
-function slJeepSprite(colIdx,angIdx,j){
+function slJeepBody(q,colIdx,a,j){
  /* v75 Transporter-stil (Robin: jeepen blir transporter/skåpbil, 32
     vinklar, viktigt att den blir bra, ingen låda): egen design utan
     märken. Kort sluttande nos, stor lutande vindruta, hög rak
@@ -808,15 +808,8 @@ function slJeepSprite(colIdx,angIdx,j){
     Bara kameravända ytor ritas. 32 vinklar var 11,25 grad. */
  const d=j?slJeepDmg(j):{front:0,rear:0,left:0,right:0,glass:0,door:0,hood:0,trunk:0};
  const off=(j&&j.partOff)||{};
- const bk=v=>v>65?3:v>38?2:v>14?1:0;
- const key='v75_'+colIdx+'_'+angIdx+'_'+[d.front,d.rear,d.left,d.right,d.glass,d.door,d.hood,d.trunk].map(bk).join('')+(off.hood?'H':'')+(off.door?'D':'');
- if(slJeepCache[key])return slJeepCache[key];
- const keys=Object.keys(slJeepCache);
- if(keys.length>255)for(let i=0;i<64;i++)delete slJeepCache[keys[i]]; /* Sval: cache-tak */
  const col=SLJEEP_COLS[colIdx%SLJEEP_COLS.length][1];
- const a=angIdx*Math.PI/16,fx=Math.cos(a),fy=Math.sin(a),sx=-fy,sy=fx;
- const c=document.createElement('canvas');c.width=240;c.height=240;
- const q=c.getContext('2d');q.translate(120,128);
+ const fx=Math.cos(a),fy=Math.sin(a),sx=-fy,sy=fx;
  const pt=(fwd,side,up)=>[fx*fwd+sx*side,fy*fwd*.82+sy*side*.82-(up||0)];
  const poly=(pts,fill,stroke,lw)=>{q.beginPath();pts.forEach((p,i)=>i?q.lineTo(p[0],p[1]):q.moveTo(p[0],p[1]));
   q.closePath();if(fill){q.fillStyle=fill;q.fill()}
@@ -962,20 +955,26 @@ function slJeepSprite(colIdx,angIdx,j){
   dent(49,-8,29,9,d.hood);dent(49,9,28.6,8,d.hood*.8);
  }
  if(visF||Math.abs(fy)>.25){
-  face([[42,-17,31],[42,17,31],[30,16,53],[30,-16,53]],shade(col,lit(fx,fy)*.9),OUT,1.5);
-  face([[41,-15,34],[41,15,34],[31.5,14,50.5],[31.5,-14,50.5]],glassFill(false),'rgba(10,12,14,.72)',2.2);
+  face([[42,-17,31],[42,17,31],[30,14,53],[30,-14,53]],shade(col,lit(fx,fy)*.9),OUT,1.5);
+  face([[41,-15,34],[41,15,34],[31.5,12.5,50.5],[31.5,-12.5,50.5]],glassFill(false),'rgba(10,12,14,.72)',2.2);
   line([41.5,-12,35],[37,-5,44],'rgba(18,20,22,.85)',2.2);
   line([41.5,12,35],[37,5,44],'rgba(18,20,22,.85)',2.2);
   line([34,-13,49],[41,-4,36],'rgba(255,255,255,.38)',4);
   cracks(37,0,42,11,d.glass);cracks(39,-10,38,6.5,d.glass*.8);
  }
- face([[30,-15.5,54],[-50,-15.5,54],[-50,15.5,54],[30,15.5,54]],shade(col,1.14),OUT,1.8);
- for(const sd of[-10,-5,0,5,10])line([27,sd,54.4],[-47,sd,54.4],shade(col,.92),1.6);
+ face([[30,-13,54],[-50,-13,54],[-50,13,54],[30,13,54]],shade(col,1.05),OUT,1.8);
+ line([30,-16,52.5],[-50,-16,52.5],shade(col,.8),2);line([30,16,52.5],[-50,16,52.5],shade(col,.8),2);
+ for(const sd of[-7,0,7])line([27,sd,54.4],[-47,sd,54.4],shade(col,.9),1.4);
  line([-46,-18,54],[-47,-18.6,63],'rgba(25,25,28,.9)',1.6);
  {const p=pt(-47,-18.6,63);q.fillStyle='#222';q.beginPath();q.arc(p[0],p[1],1.8,0,6.29);q.fill()}
  if(visRr)mirror(1,true);else if(visL)mirror(-1,true);
  else{mirror(1,true);mirror(-1,true)}
- slJeepCache[key]=c;return c;
+}
+/* kompatibilitet: sprite i fast vinkel (tester/förhandsvisning) */
+function slJeepSprite(colIdx,angIdx,j){
+ const c=document.createElement('canvas');c.width=240;c.height=240;
+ const q=c.getContext('2d');q.translate(120,128);
+ slJeepBody(q,colIdx,angIdx*Math.PI/16,j);return c;
 }
 const slSparks=[];
 function slJeepCrashFx(j,localX,localY,sev){
@@ -993,9 +992,10 @@ function drawJeep(j){
  /* v71 (Robin: jeepen hackar mellan vinklarna): crossfade mellan de
     tva narmaste 18-vinkel-sprites i stallet for hardt byte var 20:e
     grad (geometrin poppade + residualrotationen nollstalldes). */
- const _f71=j.a/(Math.PI/16),_i0=Math.floor(_f71),_fr=_f71-_i0;
- const angIdx=((_i0%32)+32)%32,angIdx2=(angIdx+1)%32;
- const spr=slJeepSprite(j.col,angIdx,j),spr2=slJeepSprite(j.col,angIdx2,j);
+ /* v76 cirkelkörning (Robin): crossfade gav spöken/dubbla konturer och
+    skärmrotation mot den .82-projicerade geometrin fick nos/bak att
+    vobbla. Karossen ritas nu vektoriellt i EXAKT vinkel varje frame —
+    kontinuerlig rotation, inga vinkelbyten alls. */
  const sh33=j.slShake33?Math.max(0,1-(Date.now()-j.slShake33)/420):0;
  const x=Math.round(j.x+Math.sin(Date.now()/26)*3.2*sh33),
        y=Math.round(j.y+Math.cos(Date.now()/31)*1.8*sh33); /* v33 vaggar när zombies slår på den */
@@ -1030,17 +1030,17 @@ function drawJeep(j){
   if(near)draw(-sd*2.5,1.22,'#0e0f11'); /* hjulvalvets mörker bakom hjulet */
   draw(-sd*3.2,1,'#101114');            /* däckets innersida */
   draw(0,1,null,'#191a1e',.62);         /* slitbana (tjock ring) */
-  draw(sd*3.2,1,near?'#1b1c20':'#141518','rgba(0,0,0,.8)',.07); /* yttervägg */
-  draw(sd*3.4,.93,null,'rgba(90,94,100,.5)',.05,[.16,.13]);     /* mönster */
+  draw(sd*4.6,1,near?'#1b1c20':'#141518','rgba(0,0,0,.8)',.07); /* yttervägg */
+  draw(sd*4.8,.93,null,'rgba(90,94,100,.5)',.05,[.16,.13]);     /* mönster */
   g.save(); /* slitbanemönstret roterar med hjulet */
-  const cc=pt(fwd,side+sd*3.45,13.5);
+  const cc=pt(fwd,side+sd*4.85,13.5);
   g.transform(_fx*12.4,_fy*.82*12.4,0,-12.4,cc[0],cc[1]);
   g.strokeStyle='rgba(120,125,132,.55)';g.lineWidth=.09;g.setLineDash([.14,.12]);
   g.lineDashOffset=_wa;g.beginPath();g.arc(0,0,1,0,6.29);g.stroke();g.setLineDash([]);
   g.restore();
-  draw(sd*3.6,.56,near?'#8f959d':'#5c6066','rgba(10,10,12,.7)',.09); /* fälg */
+  draw(sd*5,.56,near?'#8f959d':'#5c6066','rgba(10,10,12,.7)',.09); /* fälg */
   if(near){ /* ekrar + navmuttrar snurrar synligt */
-   const hc=pt(fwd,side+sd*3.9,13.5);
+   const hc=pt(fwd,side+sd*5.3,13.5);
    g.save();g.transform(_fx*7.4,_fy*.82*7.4,0,-7.4,hc[0],hc[1]);
    g.strokeStyle='#4c5057';g.lineWidth=.17;g.lineCap='round';
    for(let i=0;i<5;i++){const t=_wa+i/5*6.283;
@@ -1052,11 +1052,7 @@ function drawJeep(j){
  };
  const nearSd=fx>=0?1:-1;
  wheel(38,-nearSd,false);wheel(-38,-nearSd,false); /* bortre sidan */
- const _step=Math.PI/16;
- g.save();g.globalAlpha*=1-_fr;g.rotate(_fr*_step);
- g.drawImage(spr,-120,-128);g.restore();
- if(_fr>.02){g.save();g.globalAlpha*=_fr;g.rotate(-(1-_fr)*_step);
-  g.drawImage(spr2,-120,-128);g.restore()}
+ slJeepBody(g,j.col,j.a,j);
  /* v20: ingen synlig förare/person i transportern (Robin) */
  wheel(38,nearSd,true);wheel(-38,nearSd,true); /* närliggande sidan */
  /* fladdrande dörr (halvöppen, slår i fartvind) — bara när höger sida syns */
@@ -1129,7 +1125,7 @@ function drawJeep(j){
   g.fillText('räckvidd ~'+(Math.max(0,j.fuel)/.015*4/1000).toFixed(1).replace('.',',')+' km',x,y-74);g.restore();
  }
 }
-window.SLjeepSprite=slJeepSprite;window.SLdrawJeep=drawJeep;window.SL75={angles:32,stepDeg:11.25,cache:()=>Object.keys(slJeepCache).length,cols:SLJEEP_COLS.map(c=>c[0])};
+window.SLjeepSprite=slJeepSprite;window.SLdrawJeep=drawJeep;window.SL75={angles:32,stepDeg:11.25,cache:()=>0,cols:SLJEEP_COLS.map(c=>c[0])};window.SL76={exactAngle:true,crossfade:false};
 try{const _ve=v5Ents;v5Ents=function(ents,vis,tm){_ve.apply(this,arguments);
  try{if(Z&&slOutdoor())for(const j of SL2.jeeps)
   if((j.z||'lindbyn')===Z.z&&vis({x:j.x,y:j.y},140))ents.push({y:j.y+22,d:()=>drawJeep(j)})}catch(e){}}}catch(e){}
