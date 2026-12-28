@@ -1,3 +1,10 @@
+## v83 · 2026-12-28 · Muse
+- Smygande spelare dold för motståndare (Robin): smyger en spelare ser motståndare varken namn eller hp-bar (och ingen minimap-prick) om spelaren inte är i combat.
+- Combat = gett/tagit skada (zombie/PvP) senaste 6 s eller zombie-aggro nära; avslöjar namn/hp, smyga igen efter striden döljer på nytt. Flaggan följer look-paketet (lk.slCbt), mottagaren avslöjar även lokalt vid hp-fall/sving.
+- Lagkamrater ser alltid namn/hp; eget namn/hp för en själv som förut.
+- Motståndare syns aldrig på minimapen (lag kvar); i stället fotstegsspår i världen med riktning (tå/häl) och färskhet (bleknar ~25 s), smygande mycket svagare/glesare spår, egna fotsteg ritas inte.
+- Filer: js/sista-ljuset.js, js/5-grafik.js, js/10-v11.js (BUILD 83), index.html (?v=83), version.json, LOGG.md.
+
 ## v82 · 2026-12-28 · Muse
 - Kolonin-skylten i Älvudden rättad 3 km → 3,7 km (Robin ja): 2,5 km till Norrhamn + 1,2 km därifrån till kolonin.
 - Alla skyltavstånd svepta konsekventa: Älvudden–Norrhamn 2,5 km (0,5+2,0 och 1,3+1,2 längs skogsvägen), Norrhamn–Kolonin 1,2 km, skogsvägens slut Kolonin 1,5 km (0,3+1,2). Inga andra fel.

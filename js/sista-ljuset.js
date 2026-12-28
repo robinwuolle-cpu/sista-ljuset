@@ -17592,3 +17592,122 @@ window.SL81={streetAt,crossAt,signs:()=>SIGNS.length,
 })();
 
 })();
+
+/* ===== v83 · Smygande spelare dold för motståndare (Robin
+   2026-12-28): smyger en spelare ser motståndare varken namn
+   eller hp-bar (och ingen minimap-prick) om spelaren inte är
+   i combat. Lagkamrater ser alltid namn/hp. Combat = gett
+   eller tagit skada (zombie eller PvP) senaste 6 s, eller
+   zombie med aggro nära; avslöjar namn/hp, smyga igen efter
+   striden döljer på nytt när combat-tiden gått ut. Eget
+   namn/hp syns för en själv som förut (staplarna uppe vänster).
+   Combat-flaggan följer med i look-paketet (lk.slCbt) så alla
+   ser samma sak; mottagaren avslöjar dessutom lokalt vid
+   hp-fall/sving hos peern (äldre klienter utan flaggan). */
+(function(){
+let combatUntil=0;
+const now=()=>performance.now();
+const mark=()=>{combatUntil=now()+6000};
+try{const _h=hurtP;hurtP=function(d){const r=_h.apply(this,arguments);
+ if(d>0&&P&&P.dead<=0)mark();return r}}catch(e){}
+try{const _p=pvpHit;pvpHit=function(){mark();
+ return _p.apply(this,arguments)}}catch(e){}
+try{const _m=hitMob;hitMob=function(){mark();
+ return _m.apply(this,arguments)}}catch(e){}
+function inCombat(){
+ if(now()<combatUntil)return true;
+ try{for(const m of mobs)if(m&&!m.dead&&m.aggro
+   &&Math.hypot(m.x-P.x,m.y-P.y)<220)return true}catch(e){}
+ return false}
+try{const _lk=lkFull;lkFull=function(){
+ const o=_lk.apply(this,arguments);
+ try{if(o){if(inCombat())o.slCbt=1;else delete o.slCbt}}catch(e){}
+ return o}}catch(e){}
+try{const _fl=fixLook;fixLook=function(l){
+ const o=_fl.apply(this,arguments);
+ try{if(l&&l.slCbt)o.slCbt=1}catch(e){}
+ return o}}catch(e){}
+/* mottagarlokal avslöjning: hp-fall eller sving hos peern */
+const seen=new Map(); /* id -> {hp,until} */
+setInterval(()=>{try{
+ if(typeof peers==='undefined')return;
+ for(const q of peers.values()){
+  if(!q)continue;
+  const e=seen.get(q.id)||{hp:q.hp,until:0};
+  if(q.hp<e.hp-.001||q.swing>0)e.until=now()+6000;
+  e.hp=q.hp;seen.set(q.id,e);
+ }
+}catch(e){}},200);
+function isMate(q){
+ try{if(P.party&&P.party.mem.some(x=>x.p===q.id))return true}catch(e){}
+ try{return SL25.state().members.some(m=>m.uid===q.by)}catch(e){}
+ return false}
+function hideTag(q){
+ try{
+  if(!q||!q.lk||!q.lk.slSneak)return false; /* smyger inte */
+  if(isMate(q))return false;                /* lag ser alltid */
+  if(q.lk.slCbt)return false;               /* i combat: avslöjad */
+  const e=seen.get(q.id);
+  if(e&&now()<e.until)return false;         /* lokal combat */
+  return true;
+ }catch(e){return false}}
+function hideDot(q){return !isMate(q)} /* motståndare aldrig på minimap, lag kvar (v78-overlay) */
+window.SL83={hideTag,hideDot,inCombat,mark,steps:()=>steps.length,
+ combatLeft:()=>Math.max(0,combatUntil-now())};
+})();
+
+/* ===== v83b · Fotsteg i stället för motståndare på minimap
+   (Robin 2026-12-28): motståndare syns aldrig på minimapen
+   (lagmedlemmar kvar), i stället lämnar andra spelare
+   fotstegsspår i världen: riktning ur tå/häl-formen och
+   färskhet ur styrkan (färska mörka, bleknar på ~25 s).
+   Smygande lämnar mycket svagare och glesare spår. Egna
+   fotsteg ritas inte. */
+(function(){
+const steps=[];window.__sl83steps=steps;
+const last=new Map();
+setInterval(()=>{try{
+ if(typeof peers==='undefined'||typeof Z==='undefined'||!Z)return;
+ for(const q of peers.values()){
+  if(!q||q.z!==Z.z||q.dead)continue;
+  const e=last.get(q.id);
+  if(!e){last.set(q.id,{x:q.x,y:q.y,side:1});continue}
+  const dx=q.x-e.x,dy=q.y-e.y,d=Math.hypot(dx,dy);
+  const sneak=q.lk&&q.lk.slSneak;
+  const stride=sneak?64:34;
+  if(d>=stride){
+   const a=Math.atan2(dy,dx);e.side=-e.side;
+   const px=-Math.sin(a)*7*e.side,py=Math.cos(a)*7*e.side;
+   steps.push({x:q.x+px,y:q.y+py,a,t:performance.now(),
+    sneak:!!sneak,z:q.z});
+   e.x=q.x;e.y=q.y;
+   if(steps.length>240)steps.splice(0,steps.length-240);
+  }
+ }
+ const cut=performance.now()-25000;
+ while(steps.length&&steps[0].t<cut)steps.shift();
+}catch(e){}},120);
+function drawSteps(){
+ try{
+  if(typeof Z==='undefined'||!Z)return;
+  const now=performance.now();
+  g.save();g.translate(-camX,-camY);
+  for(const s of steps){
+   if(s.z!==Z.z)continue;
+   const age=(now-s.t)/25000;if(age>=1)continue;
+   const base=s.sneak?.16:.5;
+   const al=base*(1-age);
+   g.save();g.translate(s.x,s.y);g.rotate(s.a);
+   g.fillStyle='rgba(28,20,12,'+al.toFixed(3)+')';
+   g.beginPath();g.ellipse(3,0,6.5,3.4,0,0,7);g.fill(); /* tå */
+   g.beginPath();g.ellipse(-5,0,3.6,2.8,0,0,7);g.fill(); /* häl */
+   g.restore();
+  }
+  g.restore();
+ }catch(e){}}
+try{const _d=drawMobIcons;drawMobIcons=function(){
+ drawSteps();return _d.apply(this,arguments)}}catch(e){}
+window.SL83steps={count:()=>steps.length,
+ list:()=>steps.map(s=>({x:s.x,y:s.y,a:s.a,sneak:s.sneak,
+  age:Math.round((performance.now()-s.t)/1000)}))};
+})();

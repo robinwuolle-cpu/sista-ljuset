@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 82,
- "version": 82,
- "label": "Kolonin-skylten rattad 3,7 km",
- "note": "Skylten i Alvudden sager Kolonin 3,7 km (2,5 till Norrhamn + 1,2 darifran), alla skyltavstand svepta konsekventa"
+ "v": 83,
+ "version": 83,
+ "label": "Smygande spelare dold for motstandare",
+ "note": "Smyger spelare ser motstandare varken namn eller hp-bar om inte i combat; lagkamrater ser alltid"
 }
