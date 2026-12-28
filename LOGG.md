@@ -1,3 +1,9 @@
+## v92 · 2026-12-28 · Muse
+- Minimap lagerordning hel (Robin godkände listan, zombies inne i hus döljs tills spelaren ser dem): minimapen ritas nu av EN funktion i ordningen hav, mark, vatten/älv, grannzonens kant, vägar, koloniram, hus/bas, skyltpunkter, zombies, bilar, lagmedlemmar (motståndare aldrig), spelaren, gatunamn, zonnamn/version/ping/tid. Rotorsak: zombies ritades i bas-mini() tidigt och målades över av hus (x2), vägar, bilmarkörer (x2), koloniram, gatunamn och titel/ping (x2), och pricken var ~1,8 px på mobilen. Nu röda prickar med mörk kant, större radie, kluster störst, över hus och vägar.
+- Zombie inne i hus syns på minimapen bara om spelaren är i samma hus eller ser den genom fönsterkonen (SL59.visible), samma princip som världen.
+- Motorrester (invasions-/demoncirkel, spårnoder, portaler, stationer, waypoints, dörrprickar, båtar, raidboss) och all dubbelritning (hus/bilar/spelare/texter x2-3) borta ur minimapen.
+- Filer: js/sista-ljuset.js (v92-minimap, SL81.signList), index.html (?v=92), js/10-v11.js (BUILD 92), version.json, LOGG.md.
+
 ## v91 · 2026-12-28 · Muse
 - Lagerordning minimap + varld (Robin): mark -> vag -> blod -> hus -> bil/figurer. Forut ritades minimapens vagar (v71) efter husen (v44) och bilmarkoren (v11), sa vagen malades over hus och bil. Nu ritas hus, bilmarkorer och spelarpricken om ovanpa vagarna som sista kartlager i alla zoner; varldens vag ligger i marklagret (v5Floor), blodet i marklagret under bilen (v77), hus/bil/figurer y-sorterade ovanpa.
 - Minimap titel/ikoner (Robin bild): gatunamnet lag rakt over zonnamn/version (y20) — flyttat till y42. Bilmarkoren klams inte langre in under titel-/pingfalten. Zonnamn + version upptill och ping/tid/fps nertill ritas om sist i egna morka falt sa inget overlappar eller doljer dem.

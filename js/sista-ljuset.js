@@ -17712,7 +17712,7 @@ try{const _dark81=drawWeather;drawWeather=function(){
  }catch(e){}
 }}catch(e){}
 window.SL86={branches:()=>window.SL86_BRANCHES,riverVagen:window.SL86_RIVER_VAGEN,riverNH:window.SL86_RIVER_NH,houses:()=>window.SL86_HOUSES};
-window.SL81={streetAt,crossAt,signs:()=>SIGNS.length,
+window.SL81={streetAt,crossAt,signs:()=>SIGNS.length,signList:()=>SIGNS,
  street:()=>{try{return streetAt(Z.z,P.x/T,P.y/T)}catch(e){return null}}};
 })();
 
@@ -18139,3 +18139,251 @@ try{const _mini91=mini;mini=function(){
  }catch(e){}
 }}catch(e){}
 window.SL91={layerOrder:'mark>vag>blod>hus>bil/figurer'};
+
+
+/* ===== v92 · MINIMAP LAGERORDNING HEL (Robin godkände listan
+   2026-12-28, zombies inne i hus döljs tills spelaren ser dem).
+   Rotorsak: zombies ritades i bas-mini() som lager ~7 av 20 och
+   målades över av hus (x2), vägar, bilmarkörer (x2), koloniram,
+   gatunamn och titel/ping (x2); pricken radie 4 på 208-canvas
+   som visas ~92 px = ~1,8 px på mobilen.
+   Nu ritas minimapen av EN funktion i godkänd ordning, underst
+   till överst: hav, mark, vatten/älv, grannzonens kant, vägar,
+   koloniram, hus/bas, skyltpunkter, zombies (röda med mörk kant,
+   större, kluster störst), bilar, lagmedlemmar (motståndare
+   aldrig), spelaren, gatunamn, zonnamn/version/ping/tid.
+   Motorrester (invasion/demoncirkel, spårnoder, portaler,
+   stationer, waypoints, dörrprickar, båtar, raidboss) och all
+   dubbelritning är borta ur minimapen. Zombie inne i hus syns
+   bara om spelaren är i samma hus eller ser den genom
+   fönsterkonen (SL59.visible), samma princip som världen. ===== */
+mini=function(){
+ try{
+  if(!Z||typeof mc==='undefined'||typeof P==='undefined'||!P)return;
+  const s=208,span=40,k=s/span,tx=P.x/T,ty=P.y/T;
+  const X=t=>(t-tx)*k+s/2,Y=t=>(t-ty)*k+s/2;
+  mc.save();mc.beginPath();mc.rect(0,0,s,s);mc.clip();
+  mc.imageSmoothingEnabled=false;
+  /* 1 hav/utanför zonen */
+  mc.fillStyle='#285a78';mc.fillRect(0,0,s,s);
+  /* 2 mark + 3 vatten/älv (terrängbilden) */
+  if(Z.mm)mc.drawImage(Z.mm,tx-span/2,ty-span/2,span,span,0,0,s,s);
+  /* 4 grannzonens kant + mörkning */
+  try{if(typeof miniNb==='function')miniNb()}catch(e){}
+  /* vattenlinjer (älven) före vägarna så broar ligger över */
+  if(Z.z==='norrhamn'&&window.SL86_RIVER_NH){
+   mc.strokeStyle='#2a5a72';mc.lineWidth=4.4*k;mc.lineCap='round';
+   mc.beginPath();
+   for(let y=185;y<660;y+=8){const px=X(window.SL86_RIVER_NH(y)+.5),py=Y(y);
+    y===185?mc.moveTo(px,py):mc.lineTo(px,py)}
+   mc.stroke();
+  }else if(Z.z==='vagen'&&window.SL86_RIVER_VAGEN){
+   mc.strokeStyle='#2a5a72';mc.lineWidth=5*k;mc.lineCap='round';
+   mc.beginPath();
+   for(let y=2;y<208;y+=4){const px=X(window.SL86_RIVER_VAGEN(y)+.5),py=Y(y);
+    y===2?mc.moveTo(px,py):mc.lineTo(px,py)}
+   mc.stroke();
+  }
+  /* 5 vägar: asfalt och grus + mittlinjer (v71/v84/v85-geometri) */
+  if(Z.z==='norrhamn'){
+   mc.fillStyle='#2e3230';
+   for(let a=76;a<660;a+=60){
+    mc.fillRect(X(a-5),0,10*k,s);
+    mc.fillRect(X(44),Y(a-5),616*k,10*k);
+   }
+   mc.fillRect(X(325.5),Y(360),10*k,s);       /* Storgatan */
+   mc.fillRect(X(411.5),Y(352),10*k,29*k);    /* Kolonigatan */
+   mc.strokeStyle='rgba(240,228,190,.85)';mc.lineWidth=1.4;
+   mc.setLineDash([5,5]);
+   for(let a=76;a<660;a+=60){
+    mc.beginPath();mc.moveTo(X(a),0);mc.lineTo(X(a),s);mc.stroke();
+    mc.beginPath();mc.moveTo(X(44),Y(a));mc.lineTo(s,Y(a));mc.stroke();
+   }
+   mc.beginPath();mc.moveTo(X(330.5),Y(360));mc.lineTo(X(330.5),s);mc.stroke();
+   mc.setLineDash([]);
+  }else if(Z.z==='vagen'){
+   mc.strokeStyle='#a08a64';mc.lineWidth=2.6*k;mc.lineJoin='round';
+   for(const path of (window.SL86_BRANCHES||[])){
+    mc.beginPath();
+    path.forEach(([px,py],i)=>i?mc.lineTo(X(px+.5),Y(py+.5)):mc.moveTo(X(px+.5),Y(py+.5)));
+    mc.stroke()}
+   const roadX=y=>105+Math.round(Math.sin(y/23)*9*Math.min(1,Math.min(y,210-y)/34));
+   mc.strokeStyle='#33302a';mc.lineWidth=9*k;mc.lineCap='round';
+   mc.beginPath();
+   for(let y=2;y<208;y+=4){const px=X(roadX(y)+.5),py=Y(y);
+    y===2?mc.moveTo(px,py):mc.lineTo(px,py)}
+   mc.stroke();
+   mc.strokeStyle='rgba(240,228,190,.8)';mc.lineWidth=1.3;
+   mc.setLineDash([5,5]);mc.beginPath();
+   for(let y=2;y<208;y+=4){const px=X(roadX(y)+.5),py=Y(y);
+    y===2?mc.moveTo(px,py):mc.lineTo(px,py)}
+   mc.stroke();mc.setLineDash([]);
+  }else if(Z.z==='lindbyn'){
+   mc.fillStyle='#4a4238';
+   mc.fillRect(X(94),0,7*k,150*k);            /* Norrvägen */
+   mc.fillRect(X(30),Y(102),166*k,7*k);       /* Älvvägen */
+   mc.fillRect(X(156),Y(44),7*k,106*k);       /* Hamnvägen */
+   mc.fillRect(X(56),Y(140),7*k,38*k);        /* Björkvägen */
+   mc.fillRect(X(30),Y(172),31*k,7*k);
+  }
+  /* 6 koloniram under byggnaderna */
+  if(Z.z==='norrhamn'){
+   mc.strokeStyle='#ffd66a';mc.lineWidth=2;
+   mc.strokeRect(X(386),Y(292),61*k,68*k);
+   mc.fillStyle='#ffd66a';mc.font='700 10px system-ui';
+   mc.textAlign='center';mc.textBaseline='alphabetic';
+   mc.fillText('🏰',Math.max(10,Math.min(s-10,X(416))),
+    Math.max(48,Math.min(s-34,Y(292)-3)));
+  }
+  /* 7 hus, huset man är i ljusare, basen guld med 🏠 */
+  if(typeof slOutdoor==='function'&&slOutdoor()&&window.SL91H){
+   const[a,b]=window.SL91H.range(Z.z),hi=window.SL91H.at();
+   for(let i=a;i<b;i++){const H=window.SL91H.H[i];
+    const rx=(H.x0-tx)*k+s/2,ry=(H.y0-ty)*k+s/2,rw=H.w*k,rh=H.h*k;
+    if(rx+rw<0||ry+rh<0||rx>s||ry>s)continue;
+    mc.fillStyle=i===SL2.baseHouse?'#ffd34d'
+     :i===hi?'#ffe9c4':'rgba(240,220,180,.92)';
+    mc.fillRect(rx,ry,rw,rh);
+    mc.strokeStyle='rgba(40,26,14,.9)';mc.lineWidth=1.4;
+    mc.strokeRect(rx,ry,rw,rh);
+    if(i===SL2.baseHouse){mc.font='13px sans-serif';
+     mc.textAlign='center';mc.textBaseline='middle';
+     mc.fillText('🏠',rx+rw/2,ry+rh/2);mc.textBaseline='alphabetic'}
+   }
+  }
+  /* 8 skyltpunkter */
+  if(window.SL81&&SL81.signList){
+   mc.fillStyle='#ffe9a8';
+   for(const [z,sx,sy] of SL81.signList()){
+    if(z!==Z.z)continue;
+    const px=X(sx),py=Y(sy);
+    if(px<-4||py<-4||px>s+4||py>s+4)continue;
+    mc.beginPath();mc.arc(px,py,2.6,0,6.29);mc.fill();
+   }
+  }
+  /* 9 zombies: röda med mörk kant, större, kluster störst.
+     Inne i hus dolda tills spelaren ser dem (samma hus/kon). */
+  let zomShown=0,zomHidden=0;
+  if(typeof mobs!=='undefined')for(const m of mobs){
+   if(!m||m.dead||m.stealth)continue;
+   if(!(m.t===1||m.slTurned))continue;
+   const dx=X(m.x/T),dy=Y(m.y/T);
+   if(dx<-12||dx>s+12||dy<-12||dy>s+12)continue;
+   if(window.SL91H&&SL91H.at(m.x,m.y)>=0
+      &&window.SL59&&!SL59.visible(m.x,m.y)){zomHidden++;continue}
+   const r=m.slCluster?9:m.wb?10:m.rare?7.5:6;
+   mc.beginPath();mc.arc(dx,dy,r,0,6.29);
+   mc.fillStyle=m.wb?'#ff2050':m.rare?'#ff8a1e':'#e0303f';mc.fill();
+   mc.strokeStyle='rgba(30,0,6,.95)';mc.lineWidth=2;mc.stroke();
+   zomShown++;
+  }
+  window.__sl92zom={shown:zomShown,hidden:zomHidden};
+  /* 10 bilar */
+  if(typeof SL2!=='undefined'&&SL2.jeeps
+     &&typeof slOutdoor==='function'&&slOutdoor())
+   for(const j of SL2.jeeps){if((j.z||'lindbyn')!==Z.z)continue;
+    const bx=Math.max(13,Math.min(s-13,X(j.x/T)));
+    const by=Math.max(76,Math.min(s-34,Y(j.y/T)));
+    mc.beginPath();mc.arc(bx,by,12,0,6.29);
+    mc.fillStyle='rgba(253,246,224,.94)';mc.fill();
+    mc.strokeStyle=SLJEEP_COLS[j.col%SLJEEP_COLS.length][1];
+    mc.lineWidth=3;mc.stroke();
+    mc.font='13px sans-serif';mc.textAlign='center';
+    mc.textBaseline='middle';mc.fillText('🚙',bx,by+1);
+    mc.textBaseline='alphabetic'}
+  /* 11 lagmedlemmar gröna, namn i stor karta; motståndare aldrig */
+  const mates=new Set();
+  try{for(const m of SL25.state().members)mates.add(m.uid)}catch(e){}
+  const big=document.getElementById('mini')
+   &&document.getElementById('mini').classList.contains('sl78Big');
+  if(mates.size&&typeof peers!=='undefined')
+   for(const q of peers.values()){
+    if(!q||q.z!==Z.z||!mates.has(q.by))continue;
+    if(window.SL59&&!SL59.visible(q.x,q.y))continue;
+    const px=Math.max(8,Math.min(s-8,X(q.x/T))),
+     py=Math.max(8,Math.min(s-8,Y(q.y/T)));
+    mc.fillStyle='#7dff9a';mc.strokeStyle='#0c3a18';
+    mc.lineWidth=1.6;mc.beginPath();mc.arc(px,py,5,0,6.29);
+    mc.fill();mc.stroke();
+    if(big&&q.n){mc.fillStyle='#dfffd8';
+     mc.font='700 9px system-ui';mc.textAlign='center';
+     mc.fillText(String(q.n).slice(0,10),px,py-8)}
+   }
+  /* 12 spelaren överst av figurerna */
+  mc.fillStyle='#fff';mc.strokeStyle='#1c4a7a';mc.lineWidth=2;
+  mc.beginPath();mc.arc(s/2,s/2,4.4,0,6.29);mc.fill();mc.stroke();
+  /* 13 gatunamn */
+  if(window.SL81){
+   const st=SL81.streetAt(Z.z,tx,ty),cr=SL81.crossAt(Z.z,tx,ty);
+   const label=cr||(st?st.n:null);
+   if(label){
+    mc.font='800 11px system-ui';mc.textAlign='center';
+    mc.textBaseline='alphabetic';
+    const w=mc.measureText(label).width+16;
+    mc.fillStyle='rgba(16,24,18,.78)';
+    mc.beginPath();mc.roundRect(s/2-w/2,42,w,18,9);mc.fill();
+    mc.fillStyle='#eaf4e2';mc.fillText(label,s/2,55);
+   }
+  }
+  /* 14 zonnamn + version upptill, ping/tid/fps nertill (v91-fälten) */
+  const zk=String(Z.z||'');
+  const name=((typeof ZN!=='undefined'&&ZN[zk])
+   ||(zk.startsWith('lindhus')?'Lindbyn':zk)).toUpperCase();
+  const gr=mc.createLinearGradient(0,0,0,40);
+  gr.addColorStop(0,'rgba(5,3,4,.88)');
+  gr.addColorStop(.78,'rgba(5,3,4,.72)');
+  gr.addColorStop(1,'rgba(5,3,4,0)');
+  mc.fillStyle=gr;mc.fillRect(0,0,s,40);
+  mc.textAlign='center';mc.textBaseline='middle';
+  try{mc.letterSpacing='2px'}catch(e){}
+  let fs=17;mc.font='800 '+fs+'px Cinzel,serif';
+  while(mc.measureText(name).width>186&&fs>10){
+   fs--;mc.font='800 '+fs+'px Cinzel,serif'}
+  mc.shadowColor='rgba(0,0,0,.9)';mc.shadowBlur=4;mc.shadowOffsetY=1;
+  mc.lineWidth=4;mc.strokeStyle='#000';mc.lineJoin='round';
+  mc.strokeText(name,104,13);
+  const gg=mc.createLinearGradient(0,3,0,24);
+  gg.addColorStop(0,'#ffe9a8');gg.addColorStop(.5,'#f6c453');
+  gg.addColorStop(1,'#c98f1f');
+  mc.fillStyle=gg;mc.fillText(name,104,13);
+  try{mc.letterSpacing='1px'}catch(e){}
+  mc.font='700 10px Cinzel,serif';mc.globalAlpha=.95;mc.lineWidth=3;
+  const vt='v'+(typeof BUILD!=='undefined'?BUILD:'');
+  mc.strokeText(vt,104,29);mc.fillStyle='#fff';mc.fillText(vt,104,29);
+  mc.globalAlpha=1;mc.shadowBlur=0;mc.shadowOffsetY=0;
+  const gr2=mc.createLinearGradient(0,s,0,s-30);
+  gr2.addColorStop(0,'rgba(5,3,4,.88)');
+  gr2.addColorStop(.72,'rgba(5,3,4,.72)');
+  gr2.addColorStop(1,'rgba(5,3,4,0)');
+  mc.fillStyle=gr2;mc.fillRect(0,s-30,s,30);
+  let tid='--:--';try{const d=new Date();
+   tid=String(d.getHours()).padStart(2,'0')+':'
+    +String(d.getMinutes()).padStart(2,'0')}catch(e){}
+  const pv=window.__pingVal||null,rv=window.__rtcVal||null;
+  const rtcOn=!!(rv&&rv.ms!=null&&Date.now()-rv.at<6000);
+  const pt=rtcOn?rv.ms+' ms':(pv?pv.text:'— ms');
+  const pc=rtcOn?rv.color:(pv?pv.color:'#a89c88');
+  const showFps=typeof SETG==='undefined'||SETG.fps;
+  const ft=showFps?Math.round(typeof fpsA!=='undefined'?fpsA:0)+' fps':null;
+  const fc=(typeof fpsA!=='undefined'&&fpsA<38)?'#ff8a8a':'#fff';
+  const segs=[{t:pt,c:pc,fs:12},{t:tid,c:'#fff',fs:17}];
+  if(ft)segs.push({t:ft,c:fc,fs:12});
+  const sep=' · ';
+  mc.font='700 12px Cinzel,serif';const sw=mc.measureText(sep).width;
+  let tot=sw*(segs.length-1);
+  for(const g2 of segs){mc.font='700 '+g2.fs+'px Cinzel,serif';
+   g2.w=mc.measureText(g2.t).width;tot+=g2.w}
+  let x0=104-tot/2;mc.textAlign='left';mc.strokeStyle='#000';
+  mc.lineWidth=3.5;
+  segs.forEach((g2,i)=>{
+   if(i){mc.font='700 12px Cinzel,serif';
+    mc.strokeText(sep,x0,s-13);mc.fillStyle='#fff';
+    mc.fillText(sep,x0,s-13);x0+=sw}
+   mc.font='700 '+g2.fs+'px Cinzel,serif';
+   mc.strokeText(g2.t,x0,s-13);mc.fillStyle=g2.c;
+   mc.fillText(g2.t,x0,s-13);x0+=g2.w});
+  mc.restore();
+ }catch(e){}
+};
+window.SL92={layerOrder:'hav>mark>vatten>grannzon>vagar>koloniram>hus>skyltar>zombies>bilar>lag>spelare>gatunamn>titel/ping',
+ zom:()=>window.__sl92zom||null};

@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 91,
- "version": 91,
- "label": "Lagerordning minimap",
- "note": "Vagen under husen, bilen over vagen, titel/version/ping i egna falt"
+ "v": 92,
+ "version": 92,
+ "label": "Minimap lagerordning hel",
+ "note": "En minimap-funktion: zombies over hus/vag, inne i hus dolda tills sedda, motorrester och dubbelritning borta"
 }
