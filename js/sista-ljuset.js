@@ -17840,16 +17840,33 @@ window.SL83steps={count:()=>steps.length,
 })();
 
 
-/* ===== v86b · ÖVERLEVNADSLEVEL (Robin 2026-12-28): dör man
+/* ===== v86b/v95 · ÖVERLEVNADSLEVEL (Robin 2026-12-28): dör man
    förlorar man sin level. Level betyder inget för styrka,
-   bara indikation hur länge man levt: +1 per 5 minuters
-   överlevnad i ett liv, tak Lv 60 (efter ~5 timmar), nollställs
-   vid död. Visas Lv 60 Namn vid health bar (egen HUD + andra
-   spelares namn/hp), andra ser den via peer-paketets level,
-   smygande dold som namn/hp (v83 hideTag). XP ger ingen level. */
+   bara indikation hur länge man levt i ett liv. Varje level
+   kräver mer tid än förra (v95): Lv1->2 2,5 min, sedan
+   +20 sekunder per level, Lv59->60 21 min 50 s. Totalt till
+   Lv60 = 43 070 s = 11 tim 58 min levande i ett liv.
+   Tid till nästa level visas i HUD vid Lv, stapeln visar
+   framsteg inom aktuell level. Nollställs vid död, död/offline
+   räknas inte. Visas Lv 60 Namn vid health bar, andra ser den
+   via peer-paketets level, smygande dold som namn/hp.
+   XP ger ingen level. */
 (function(){
-const PER=300; /* sekunder per level */
-const lvlOf=sec=>Math.min(60,1+Math.floor(Math.max(0,sec||0)/PER));
+const MAXLV=60;
+const needOf=lv=>lv>=MAXLV?0:150+20*(lv-1); /* sek lv -> lv+1 */
+const CUM=[0,0];for(let lv=1;lv<MAXLV;lv++)CUM[lv+1]=CUM[lv]+needOf(lv);
+const TOTAL=CUM[MAXLV];
+function lvlOf(sec){sec=Math.max(0,sec||0);let lv=1;
+ while(lv<MAXLV&&sec>=CUM[lv+1])lv++;return lv}
+function info(sec){sec=Math.max(0,sec||0);const lv=lvlOf(sec);
+ const start=CUM[lv],need=needOf(lv),into=Math.min(need,sec-start);
+ return{level:lv,sec:sec,into:into,need:need,
+  nextIn:lv>=MAXLV?0:Math.max(0,CUM[lv+1]-sec),
+  progress:lv>=MAXLV?1:(need?into/need:1),total:TOTAL}}
+function fmt(sec){sec=Math.ceil(Math.max(0,sec||0));
+ if(sec<60)return sec+' s';const m=Math.ceil(sec/60);
+ if(m<60)return m+' min';const h=Math.floor(m/60),r=m%60;
+ return h+' tim'+(r?' '+r+' min':'')}
 function sync(msgUp){
  try{
   if(typeof hero==='undefined'||!hero)return;
@@ -17858,10 +17875,12 @@ function sync(msgUp){
   if(hero.lvl!==lv){
    const up=lv>hero.lvl;hero.lvl=lv;hero.xp=0;hero.sp=0;
    try{dirty=1;save()}catch(e){}
-   if(msgUp&&up&&typeof msg==='function')
-    msg('Lv '+lv+' — överlevt '+Math.floor(SL2.survSec/60)
-     +' min i ett liv. Level ger ingen styrka, dör du börjar den om.');
-   try{drawHUD()}catch(e){}
+   if(msgUp&&up&&typeof msg==='function'){
+    const inf=info(SL2.survSec);
+    msg('Lv '+lv+' — överlevt '+fmt(SL2.survSec)+' i ett liv.'
+     +(lv<MAXLV?' Nästa level om '+fmt(inf.nextIn)+'.':' Maxlevel.')
+     +' Level ger ingen styrka, dör du börjar den om.')}
+   try{if(typeof hud==='function')hud(true)}catch(e){}
   }
  }catch(e){}
 }
@@ -17879,13 +17898,21 @@ setInterval(()=>{
   if(P.dead>0)return; /* död tid räknas inte */
   SL2.survSec=(SL2.survSec||0)+1;
   sync(true);
-  if(++tick%10===0)try{localStorage.setItem('sl_state_v4',JSON.stringify(SL2))}catch(e){}
+  if(++tick%5===0)try{if(typeof hud==='function')hud(true)}catch(e){} /* tid till nästa level tickar */
+  if(tick%10===0)try{localStorage.setItem('sl_state_v4',JSON.stringify(SL2))}catch(e){}
  }catch(e){}
 },1000);
 sync(false);
-window.SL86level={level:()=>lvlOf(SL2.survSec),sec:()=>SL2.survSec||0,
- per:PER,setSec:v=>{SL2.survSec=Math.max(0,v|0);sync(false);try{localStorage.setItem('sl_state_v4',JSON.stringify(SL2))}catch(e){}
+const api={level:()=>lvlOf(SL2.survSec),sec:()=>SL2.survSec||0,
+ need:needOf,cum:lv=>CUM[Math.max(1,Math.min(MAXLV,lv|0||1))],
+ total:TOTAL,info:()=>info(SL2.survSec),fmt:fmt,
+ nextIn:()=>info(SL2.survSec).nextIn,
+ progress:()=>info(SL2.survSec).progress,
+ setSec:v=>{SL2.survSec=Math.max(0,v|0);sync(false);
+  try{localStorage.setItem('sl_state_v4',JSON.stringify(SL2))}catch(e){}
+  try{if(typeof hud==='function')hud(true)}catch(e){}
   return lvlOf(SL2.survSec)}};
+window.SL86level=api;window.SL95level=api;
 })();
 
 

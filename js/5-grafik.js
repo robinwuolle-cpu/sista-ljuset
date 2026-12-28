@@ -2153,7 +2153,9 @@ function hud(force){const now=performance.now();const _hw=(typeof thermLvl==='fu
  $('#hud').classList.toggle('low-health',P.dead<=0&&P.hp>0&&P.hp<S.mhp*.25);
  setW('#hpI',Math.max(0,P.hp/S.mhp*100));setT('#hpT',Math.ceil(Math.max(0,P.hp))+' / '+Math.round(S.mhp));
  setW('#mpI',Math.max(0,P.mp/S.mmp*100));setT('#mpT',String(Math.floor(P.mp)));setT('#lvB',String(hero.lvl));setT('#nmT',hero.name);drawPortrait();
- setT('#lvT','Lv '+hero.lvl+(isNight()?' · natt':''));setW('#xpB',hero.lvl>=60?100:Math.min(100,((window.SL2&&SL2.survSec||0)%300)/3));setT('#goldT',hero.gold+' guld'+(hero.sp||talPts()>talUsed()?' · ✦ poäng':''));
+ {const _li=(window.SL95level&&SL95level.info)?SL95level.info():null;
+ setT('#lvT','Lv '+hero.lvl+(_li?(hero.lvl>=60?' · max':' · nästa om '+SL95level.fmt(_li.nextIn)):(isNight()?' · natt':'')));
+ setW('#xpB',_li?Math.min(100,_li.progress*100):(hero.lvl>=60?100:0))}setT('#goldT',hero.gold+' guld'+(hero.sp||talPts()>talUsed()?' · ✦ poäng':''));
  setT('#zone',z);setT('#potN',String(hero.pots));
  setT('#online',tot?(n?n+' här':'0 här')+' · '+tot+' online':(navigator.onLine===false?'Offline · sparas lokalt':'Ensam här'));
  const abs=abList();for(let i=0;i<5;i++){const b=$('#bA'+i),a=abs[i];if(!a){b.hidden=true;continue}b.hidden=false;const locked=hero.lvl<a.lvl||a.t==='nospec';const bsc=i===0&&a.t==='basic'; // plats 1 kan ha en vanlig förmåga (t.ex. Heligt ljus) – då gäller P.acd[0], inte grundattackens P.scd
