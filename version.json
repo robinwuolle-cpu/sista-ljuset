@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 87,
- "version": 87,
- "label": "Infektion = forvandling, inget botemedel",
- "note": "Medicin bromsar bara. Dod infekterad: 5 zombies utanfor kolonin, forvandlad kropp inne i kolonin. Infekterade far skjutas som forsiktighet"
+ "v": 88,
+ "version": 88,
+ "label": "Affisch vid inloggningen",
+ "note": "Affischen i spelgrafik som bakgrund pa inloggningen och startskarmen, anpassad landskap/portratt med knapparna synliga"
 }
