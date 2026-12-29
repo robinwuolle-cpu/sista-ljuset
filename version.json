@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 105,
- "version": 105,
- "label": "Huvudkaraktär 36 vinklar",
- "note": "Main karaktär efter Robins bild: muskulös man och kvinna, mörk t-shirt med grå kant, jeans, sneakers, spretigt hår, 36 vinklar, hårfärg/skägg/frisyrer/ögonfärg/hudton, animationer och vapen."
+ "v": 106,
+ "version": 106,
+ "label": "Huvudkaraktär detaljer",
+ "note": "Ansikte, käke, näsa, ögon, öron, hårklumpar, händer med fingrar och proportioner omgjorda efter referensen. Man och kvinna i 36 vinklar med pixel-yta och sprite-cache."
 }
