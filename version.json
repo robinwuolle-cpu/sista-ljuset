@@ -1,7 +1,7 @@
 {
  "name": "Sista Ljuset",
- "v": 106,
- "version": 106,
- "label": "Huvudkaraktär detaljer",
- "note": "Ansikte, käke, näsa, ögon, öron, hårklumpar, händer med fingrar och proportioner omgjorda efter referensen. Man och kvinna i 36 vinklar med pixel-yta och sprite-cache."
+ "v": 107,
+ "version": 107,
+ "label": "Ångra senaste karaktär och zombie",
+ "note": "Huvudkaraktären återställd till före v101/v102/v105/v106 och zombies till före v103/v104. HUD-städningen, leveltrappan och övriga system behållna."
 }
